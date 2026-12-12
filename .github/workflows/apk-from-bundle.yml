@@ -1,10 +1,14 @@
 name: apk-from-bundle
 
-# Builds the APK straight from the history carried in family-quiz-main.bundle,
-# without touching main. The bundle is the source of truth until main is repaired.
+# Builds the APK from the history carried in family-quiz-main.bundle, without
+# touching main, and publishes it as a release asset so there is a public link.
 on:
   workflow_dispatch:
     inputs:
+      tag:
+        description: release tag to publish under
+        required: true
+        default: v0.1.0
       build_name:
         description: version name (blank keeps pubspec)
         required: false
@@ -15,7 +19,7 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -27,13 +31,14 @@ jobs:
           fetch-depth: 1
 
       - name: read the bundle and check out its main
+        id: src
         run: |
           set -e
           sha256sum family-quiz-main.bundle
           git fetch ./family-quiz-main.bundle 'refs/heads/main:refs/remotes/bundle/main'
           git checkout refs/remotes/bundle/main
           echo "building commit: $(git rev-parse HEAD)"
-          ls -la assets/bank/img | head -5
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
         with:
@@ -73,16 +78,31 @@ jobs:
           echo "flutter build apk --release $ARGS"
           flutter build apk --release $ARGS
 
-      - name: signer certificate
+      - name: name the apk and print the signer
         run: |
+          set -e
           APK=build/app/outputs/flutter-apk/app-release.apk
-          ls -l "$APK"
+          cp "$APK" build/app/outputs/flutter-apk/family-quiz.apk
+          ls -l build/app/outputs/flutter-apk/family-quiz.apk
+          sha256sum build/app/outputs/flutter-apk/family-quiz.apk
           BT=$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "$APK"
 
-      - name: keep the apk
+      - name: publish the release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: ليلة ألعاب العيلة ${{ inputs.tag }}
+          target_commitish: main
+          files: build/app/outputs/flutter-apk/family-quiz.apk
+          fail_on_unmatched_files: true
+          body: |
+            APK مبني من ${{ steps.src.outputs.commit }} (عبر family-quiz-main.bundle).
+            نزّل family-quiz.apk من تحت وثبّته. التحديث بينزل فوق القديم من غير مسح.
+
+      - name: keep the apk as a workflow artifact too
         uses: actions/upload-artifact@v4
         with:
           name: family-quiz-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/family-quiz.apk
           if-no-files-found: error
