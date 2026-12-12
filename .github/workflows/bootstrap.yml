@@ -1,0 +1,25 @@
+name: bootstrap
+# One-off: fast-forward main to the history carried in family-quiz-main.bundle.
+# Manual only. Delete this file and the bundle once main is at the bundle's commit.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: fast-forward main to the bundle
+        run: |
+          set -e
+          git config user.name "bootstrap"
+          git config user.email "bootstrap@users.noreply.github.com"
+          echo "before: $(git rev-parse origin/main 2>/dev/null || git rev-parse HEAD)"
+          git fetch --no-tags ./family-quiz-main.bundle main
+          TARGET=$(git rev-parse FETCH_HEAD)
+          echo "bundle main: $TARGET"
+          git push origin "$TARGET:refs/heads/main" --force
+          echo "pushed $TARGET to main"
