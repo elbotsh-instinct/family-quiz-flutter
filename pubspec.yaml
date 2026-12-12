@@ -1,0 +1,47 @@
+name: family_quiz
+description: "ليلة الألعاب — لعبة المسابقة العائلية"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+# Foundation rule: no third-party packages in the skeleton. Three agents build in
+# parallel on top of this tree, so every dependency added here is a shared
+# decision. Add one only when a feature truly needs it, and record it in README.
+dependencies:
+  flutter:
+    sdk: flutter
+  # Flutter 3.47+ moved Material and Cupertino out of the SDK. These two are the
+  # current canonical imports; `package:flutter/material.dart` is deprecated.
+  material_ui: ^1.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    # Question bank. Shape is identical to the HTML game's bank.json.
+    - assets/bank/
+
+  fonts:
+    # Cairo: UI and body text. Instanced from the variable font at 400/600/800.
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-400.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-600.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-800.ttf
+          weight: 800
+    # Baloo Bhaijaan 2: display / titles only. Rounded and warm, and it shapes
+    # Arabic joins cleanly at large sizes (Reem Kufi did not — the ع and ي
+    # collided in "العيلة").
+    - family: Baloo
+      fonts:
+        - asset: assets/fonts/Baloo-700.ttf
+          weight: 700
