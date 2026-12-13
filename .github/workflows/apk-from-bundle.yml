@@ -61,6 +61,12 @@ jobs:
             exit 1
           fi
 
+      - name: verify the bundle before anything reads it
+        run: |
+          set -euo pipefail
+          git bundle verify family-quiz-main.bundle
+          echo "bundle verified"
+
       - name: read the bundle and check out its main
         id: src
         run: |
@@ -100,6 +106,14 @@ jobs:
           echo "key.properties written"
 
       - run: flutter pub get
+
+      - name: analyze and test the app before building it
+        run: |
+          set -euo pipefail
+          # The goldens compare rendered pixels, so they are only meaningful on the machine whose
+          # fonts produced them. They stay a deliberate act by the lane; this gate covers the rest.
+          flutter analyze
+          flutter test --exclude-tags golden
 
       - name: build the release apk
         run: |
