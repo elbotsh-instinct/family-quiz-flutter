@@ -17,6 +17,10 @@ on:
         description: version code (blank keeps pubspec)
         required: false
         default: ""
+      bundle_sha256:
+        description: sha256 the reassembled bundle must have (blank skips the check)
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -29,6 +33,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
+      - name: reassemble the bundle from its parts
+        env:
+          EXPECT: ${{ inputs.bundle_sha256 }}
+        run: |
+          set -euo pipefail
+          parts=$(ls family-quiz-main.bundle.part* 2>/dev/null | sort || true)
+          if [ -z "$parts" ]; then
+            echo "no parts present; using the committed family-quiz-main.bundle as it is"
+            exit 0
+          fi
+          cat $parts > family-quiz-main.bundle
+          echo "reassembled from: $parts"
+          got=$(sha256sum family-quiz-main.bundle | cut -d' ' -f1)
+          echo "bundle sha256 $got ($(wc -c < family-quiz-main.bundle) bytes)"
+          if [ -n "$EXPECT" ] && [ "$got" != "$EXPECT" ]; then
+            echo "REFUSING: the reassembled bundle is not the one this dispatch expects"
+            echo "expected $EXPECT"
+            exit 1
+          fi
 
       - name: read the bundle and check out its main
         id: src
