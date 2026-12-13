@@ -133,13 +133,32 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME/build-tools/"*/ | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "$APK"
 
+      - name: write the update manifest the app reads
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | cut -d+ -f1)
+          echo "manifest version: $VERSION"
+          if [ -n "${{ inputs.build_name }}" ] && [ "${{ inputs.build_name }}" != "$VERSION" ]; then
+            echo "REFUSING: build_name ${{ inputs.build_name }} is not the pubspec version $VERSION,"
+            echo "so update.json would name a version the APK is not."
+            exit 1
+          fi
+          python3 tool/write_update_manifest.py \
+            --version "$VERSION" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/" \
+            --apk universal=build/app/outputs/flutter-apk/family-quiz.apk \
+            --out build/update.json
+          cat build/update.json
+
       - name: publish the release asset
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
           name: ليلة ألعاب العيلة ${{ inputs.tag }}
           target_commitish: main
-          files: build/app/outputs/flutter-apk/family-quiz.apk
+          files: |
+            build/app/outputs/flutter-apk/family-quiz.apk
+            build/update.json
           fail_on_unmatched_files: true
           body: |
             APK مبني من ${{ steps.src.outputs.commit }} (عبر family-quiz-main.bundle).
