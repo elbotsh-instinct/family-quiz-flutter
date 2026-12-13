@@ -39,13 +39,20 @@ jobs:
           EXPECT: ${{ inputs.bundle_sha256 }}
         run: |
           set -euo pipefail
-          parts=$(ls family-quiz-main.bundle.part* 2>/dev/null | sort || true)
-          if [ -z "$parts" ]; then
+          # The upload page prefixes every file it takes with "<n>-", so the parts on main are
+          # 1-family-quiz-main.bundle.part0 and 2-family-quiz-main.bundle.part1. Match either
+          # shape, and order by the part number rather than by the prefix.
+          parts=$(ls *family-quiz-main.bundle.part* 2>/dev/null | sort -t. -k3 -V || true)
+          if [ -n "$parts" ]; then
+            cat $parts > family-quiz-main.bundle
+            echo "reassembled from: $parts"
+          else
             echo "no parts present; using the committed family-quiz-main.bundle as it is"
-            exit 0
           fi
-          cat $parts > family-quiz-main.bundle
-          echo "reassembled from: $parts"
+          if [ ! -f family-quiz-main.bundle ]; then
+            echo "REFUSING: there is no family-quiz-main.bundle and no parts to build one from"
+            exit 1
+          fi
           got=$(sha256sum family-quiz-main.bundle | cut -d' ' -f1)
           echo "bundle sha256 $got ($(wc -c < family-quiz-main.bundle) bytes)"
           if [ -n "$EXPECT" ] && [ "$got" != "$EXPECT" ]; then
