@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.4 — content pack and updater
+
+- App 0.1.4+5, built from bundle commit `580e777`.
+- Bank v493: 5,316 questions across 21 categories, and 162 pictures bundled inside the app.
+- The in-app updater: reads `update.json`, downloads the APK, checks size and sha256, and hands that
+  exact file to the system installer. It refuses a downgrade and leaves no file behind when a check
+  fails. Its first real exercise by a person is this release.
+- Content pack path: `content.json` on the same origin as `bank.json`, pointing at a versioned zip
+  that the app installs and prunes. A missing or bad pack leaves the previous one in place, and the
+  app says nothing on launch.
+- Adversarial update tests — cut-off download, wrong size, wrong bytes, downgrade offered, manifest
+  unreachable then reachable, correct bytes — and a live content test against the published files.
+- Gate at +223 tests.
+
+## 0.1.3 — first published build with update.json
+
+- APK built from bundle commit `e77a33a` and published as a release, with `update.json` beside it so
+  the in-app updater has something to read.
+- Signed with the same certificate as 0.1.2, so it installs over the previous build without
+  uninstalling and keeps the saved game.
+
+## 0.1.2 and 0.1.1 — build-only releases
+
+- Both shipped an APK built from the bundle. The release notes for these two record only the build
+  commit — `5423a39` for 0.1.2 and `3b76c7d` for 0.1.1 — so this changelog records the same and
+  nothing more, rather than inventing detail that was never written down.
+
 ## 0.1.0 — skeleton
 
 - Flutter app shell: `FamilyQuizApp`, `AppScope`, bootstrap that loads the bank before the first frame.
