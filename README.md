@@ -1,13 +1,48 @@
-# ليلة الألعاب — Flutter app
+Native Flutter build of the family quiz game. This repository ships the app that goes on the
+phone. The HTML game in `elbotsh-instinct/family-quiz-bank` keeps shipping on its own and its
+code is untouched by this project, though both now play the same question bank: the app was three
+bank versions behind and now carries v493.
 
-Native Flutter build of the family quiz game. This repository is the
-**foundation**: app shell, navigation, theme, bank loading, mode registry, tests
-and CI. It is not a port — the HTML game in `elbotsh-instinct/family-quiz-bank`
-keeps shipping on its own and is untouched by this project.
+Current release: **0.1.4+5**. كويز العيلة is complete and playable. المليونير and مينيجيمز are
+registered modes whose screens are still placeholder cards — the seam is there, the game is not —
+and they are next. The bank is v493 with 5,316 questions across 21 categories, and 162 pictures
+are bundled.
 
-Status: skeleton runs, three modes registered, bank loaded from the real
-`bank.json` (v449, 5,301 questions, 21 categories). Mode screens are
-placeholders waiting for their owners.
+## How this repository builds
+
+The APK is not built from a source tree in this repository's history. It is built by GitHub Actions
+from a git bundle carried in parts at the root.
+
+Dispatch `.github/workflows/apk-from-bundle.yml` with the sha256 the reassembled bundle must have.
+The workflow reassembles the bundle from the parts (`ls *family-quiz-main.bundle.part* | sort -t. -k3 -V`,
+then `cat` in order), verifies that hash and refuses to continue if it does not match, builds the
+APK from the bundle, and publishes the release plus `update.json` — the file the installed app's
+updater reads.
+
+**The parts.** `1-family-quiz-main.bundle.part0` through `4-...part3` are one git bundle split into
+pieces of about 3.5 MB, because the browser upload page will not take a 14 MB file. The numeric
+prefix is not decoration: the upload page adds it. Do not rename the parts to tidy them — the glob
+and the sort depend on that shape, and a renamed set will not reassemble.
+
+**The rule that matters.** Never add a part without removing the old set in the same change. The
+workflow concatenates every file the glob matches, so three old parts and four new ones become seven
+files that concatenate into nonsense and the sha256 check refuses. It fails loudly rather than
+shipping a wrong build, but it costs a cycle. A part is replaced by uploading a file that produces
+the same path, which is what the upload page's counter does.
+
+**Where the app's source lives right now.** Only inside the parts. They reassemble to bundle commit
+`580e777`, version 0.1.4, and that tree is not in this repository's history — neither was the v0.1.3
+tree before it, `e77a33a`, which sits inside the same bundle as an ancestor. The parts are the only
+copy of the app's source on the remote: if they are damaged and no other copy exists, the source is
+gone.
+
+**Recovering the source without any tooling from this repo.**
+
+```bash
+cat 1-*part0 2-*part1 3-*part2 4-*part3 > family-quiz-main.bundle
+sha256sum family-quiz-main.bundle   # 47144f751c81c6cdfe6e713d8c1c602d149e08233be09f85cf809a2d7b4aac96  (0.1.4)
+git clone family-quiz-main.bundle
+```
 
 ## Quick start
 
@@ -129,9 +164,9 @@ contrast guarantees and RTL rules: `docs/design-tokens.md`.
 
 ## Known gaps
 
-- Mode screens are placeholders; the three mode agents replace them.
-- Bank images (`fl/…`, `lm/…`, `rb/…`) are not bundled; the loader carries the
-  paths, nothing renders them yet.
-- No persistence yet (scores, seen questions across sessions) and no audio.
+- المليونير and مينيجيمز are registered with placeholder screens; only كويز العيلة is a finished game.
 - Release signing still uses the debug keystore; a real keystore is needed
   before a store upload.
+- No audio.
+- The app's source lives only in the bundle parts described above, not in this
+  repository's history.
