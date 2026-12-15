@@ -75,3 +75,12 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider, which is what lets the system installer read the downloaded
+    // APK. The Flutter embedding already carries androidx.core into the APK at
+    // runtime; naming it here is what puts it on the Kotlin compile classpath,
+    // so MainActivity can import it. This is an Android library, not a Dart
+    // package: the app's Dart dependencies are unchanged.
+    implementation("androidx.core:core-ktx:1.13.1")
+}

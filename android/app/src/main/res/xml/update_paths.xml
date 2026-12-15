@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What the system installer is allowed to read from this app: the update folder
+  and nothing else. getApplicationSupportDirectory() on Android is filesDir, and
+  the updater writes to files/updates, so this is the whole of it.
+-->
+<paths>
+    <files-path name="updates" path="updates/" />
+</paths>

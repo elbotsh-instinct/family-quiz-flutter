@@ -1,4 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Both of these are release-manifest permissions, and both were missing.
+         Flutter's template declares INTERNET only in the debug manifest, so a
+         release build could not open a socket at all: the update check and the
+         content pack fetch would fail on every phone and blame the network. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 8 and later gate installing a package on this permission. The
+         install intent opens nothing without it, so the app holds it and the
+         native side asks for the per-app allowance the first time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="ليلة الألعاب"
         android:name="${applicationName}"
@@ -30,6 +39,19 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- The only file the system installer may read from this app: the
+             proven APK in files/updates. The authority has to match the string
+             MainActivity builds, or every install fails with an
+             IllegalArgumentException at the moment someone taps. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
