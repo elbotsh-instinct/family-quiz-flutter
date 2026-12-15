@@ -2,7 +2,6 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/bank/bank_images.dart';
 import 'package:family_quiz/core/bank/file_bank_source.dart';
-import 'package:family_quiz/core/performance/quality_probe.dart';
 import 'package:family_quiz/core/performance/quality_tier.dart';
 import 'package:family_quiz/core/widgets/warm_background.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +13,7 @@ void main() {
   test('boot carries the resolved tier into the app state', () async {
     final AppState state = await AppBootstrap.run(
       source: const FileBankSource(kBankAssetPath),
-      qualityProbe: const StubQualityProbe(QualityTier.low),
+      quality: const QualityProfile(QualityTier.low),
     );
     expect(state.quality.tier, QualityTier.low);
   });

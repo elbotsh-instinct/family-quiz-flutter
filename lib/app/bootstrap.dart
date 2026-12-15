@@ -9,7 +9,6 @@ import 'package:family_quiz/core/content/content_pack_store.dart';
 import 'package:family_quiz/core/content/pack_bank_source.dart';
 import 'package:family_quiz/core/modes/mode_registrations.dart';
 import 'package:family_quiz/core/modes/mode_registry.dart';
-import 'package:family_quiz/core/performance/quality_probe.dart';
 import 'package:family_quiz/core/performance/quality_tier.dart';
 
 import 'package:flutter/foundation.dart';
@@ -50,15 +49,13 @@ Future<ActivePack?> findInstalledPack(ContentPackStore? store) async {
 abstract final class AppBootstrap {
   static Future<AppState> run({
     BankSource? source,
-    QualityProbe? qualityProbe,
+    QualityProfile? quality,
     BankImages? images,
     ActivePack? pack,
     ContentPackStore? store,
   }) async {
     final ModeRegistry registry = buildModeRegistry();
-    final QualityProfile quality = QualityProfile(
-      await resolveQualityProbe(probe: qualityProbe).resolve(),
-    );
+    final QualityProfile profile = quality ?? resolveQualityProfile();
     // Always through PackBankSource, so the label says which source answered
     // even when a caller injected one: "bundled" and "pack vN" must never be
     // confused in a support conversation.
@@ -94,7 +91,7 @@ abstract final class AppBootstrap {
           images: resolver,
           contentVersion: active?.version,
           bankLoadDuration: watch.elapsed,
-          quality: quality,
+          quality: profile,
         );
       } on Object catch (error, stack) {
         if (active == null) {
@@ -106,7 +103,7 @@ abstract final class AppBootstrap {
             images: resolver,
             bankError: error.toString(),
             bankLoadDuration: watch.elapsed,
-            quality: quality,
+            quality: profile,
           );
         }
         // The pack that installed cleanly cannot be read now. One bad pack must

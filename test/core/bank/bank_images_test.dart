@@ -8,7 +8,6 @@ import 'package:family_quiz/core/bank/bank_loader.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/bank/bank_source.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
-import 'package:family_quiz/core/performance/quality_probe.dart';
 import 'package:family_quiz/core/performance/quality_tier.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,7 +130,7 @@ void main() {
       final AppState state = await AppBootstrap.run(
         source: StringBankSource(bankJson(version: 'v9'), label: 'test-bank'),
         images: BankImageResolver(bundledRefs: const <String>{'fl/ae'}),
-        qualityProbe: const StubQualityProbe(QualityTier.low),
+        quality: const QualityProfile(QualityTier.low),
       );
 
       expect(state.bank!.totalQuestions, 2);
@@ -148,7 +147,7 @@ void main() {
 
       final AppState state = await AppBootstrap.run(
         pack: pack,
-        qualityProbe: const StubQualityProbe(QualityTier.low),
+        quality: const QualityProfile(QualityTier.low),
       );
 
       expect(state.contentVersion, 'v9');
@@ -166,7 +165,7 @@ void main() {
       final AppState state = await AppBootstrap.run(
         source: StringBankSource(bankJson(version: 'v449'), label: 'assets/bank/bank.json'),
         images: BankImageResolver(bundledRefs: const <String>{'fl/ae'}),
-        qualityProbe: const StubQualityProbe(QualityTier.low),
+        quality: const QualityProfile(QualityTier.low),
       );
       expect(state.contentVersion, isNull);
       expect(state.bankError, isNull, reason: 'boot must not swallow a failure');

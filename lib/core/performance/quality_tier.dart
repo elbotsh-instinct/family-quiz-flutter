@@ -34,6 +34,24 @@ enum QualityTier {
   }
 }
 
+/// The tier this run plays at, decided once, here.
+///
+/// There is no device probe. RAM class and core count would cost a plugin and a
+/// platform channel to answer a question that is answered once, and a half-built
+/// quality system is worse than a constant. A build that needs another tier says
+/// so:
+///
+/// ```bash
+/// flutter run --dart-define=QUALITY_TIER=low
+/// flutter test --dart-define=QUALITY_TIER=low
+/// ```
+QualityProfile resolveQualityProfile({String? override}) {
+  final QualityTier? forced = QualityTier.fromWire(override ?? _defineOverride);
+  return QualityProfile(forced ?? QualityTier.medium);
+}
+
+const String _defineOverride = String.fromEnvironment('QUALITY_TIER');
+
 /// The single value the rest of the app reads.
 ///
 /// Widgets ask the profile, not the device: `AppScope.of(context).quality`.

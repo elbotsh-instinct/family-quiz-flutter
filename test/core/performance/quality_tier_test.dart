@@ -1,4 +1,3 @@
-import 'package:family_quiz/core/performance/quality_probe.dart';
 import 'package:family_quiz/core/performance/quality_tier.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,26 +49,18 @@ void main() {
     });
   });
 
-  group('probe', () {
-    test('the stub answers with what it was given', () async {
-      expect(await const StubQualityProbe(QualityTier.high).resolve(), QualityTier.high);
-      expect(await const StubQualityProbe().resolve(), QualityTier.medium);
+  group('the one decision', () {
+    test('without an override the run is the middle tier', () {
+      expect(resolveQualityProfile().tier, QualityTier.medium);
     });
 
-    test('an explicit override wins over the probe', () async {
-      final QualityProbe probe = resolveQualityProbe(
-        probe: const StubQualityProbe(QualityTier.high),
-        override: 'low',
-      );
-      expect(await probe.resolve(), QualityTier.low);
+    test('an override decides the tier', () {
+      expect(resolveQualityProfile(override: 'low').tier, QualityTier.low);
+      expect(resolveQualityProfile(override: 'high').tier, QualityTier.high);
     });
 
-    test('a nonsense override falls back to the probe', () async {
-      final QualityProbe probe = resolveQualityProbe(
-        probe: const StubQualityProbe(QualityTier.high),
-        override: 'potato',
-      );
-      expect(await probe.resolve(), QualityTier.high);
+    test('a nonsense override falls back to the middle tier', () {
+      expect(resolveQualityProfile(override: 'potato').tier, QualityTier.medium);
     });
   });
 }
