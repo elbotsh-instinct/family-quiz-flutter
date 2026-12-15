@@ -4,6 +4,7 @@ import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/widgets/character_sprite.dart';
+import 'package:family_quiz/features/characters/widgets/missing_atlas_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The host on a screen: one cell of `assets/characters/host.webp`.
@@ -48,6 +49,10 @@ class HostFigure extends StatefulWidget {
 class _HostFigureState extends State<HostFigure> {
   late bool _ready = CharacterAtlasCache.instance.atlasOf(CharacterId.host) != null;
 
+  /// The atlas could not be decoded. Without this the box stayed empty for ever:
+  /// the figure loads itself, the load failed, and nothing on screen said so.
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -57,15 +62,27 @@ class _HostFigureState extends State<HostFigure> {
   }
 
   Future<void> _load() async {
-    await CharacterAtlasCache.instance.preload(<CharacterId>[CharacterId.host]);
-    if (mounted) {
-      setState(() => _ready = true);
+    try {
+      await CharacterAtlasCache.instance.preload(<CharacterId>[CharacterId.host]);
+      if (mounted) {
+        setState(() => _ready = true);
+      }
+    } on Object {
+      // A missing file, a broken grid or a decode failure all end the same way
+      // here, and all of them are the loud kind: the project's rule is that a
+      // character with no art says which one is missing, never a blank space.
+      if (mounted) {
+        setState(() => _failed = true);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final Size box = HostFigure.boxOf(widget.height);
+    if (_failed) {
+      return MissingAtlasTile(id: CharacterId.host, height: widget.height);
+    }
     if (!_ready) {
       // Exactly the figure's box, so nothing jumps when he lands.
       return SizedBox(width: box.width, height: box.height);
