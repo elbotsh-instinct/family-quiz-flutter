@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.7 — the update installs again
+## 0.1.8 — the update installs again
 
-- App 0.1.7+8. The APK is signed with the family release key on the runner, the same key that
+- App 0.1.8+9. The APK is signed with the family release key on the runner, the same key that
   signed 0.1.0 through 0.1.5, so a phone that already has the app installs this one in place and
   keeps its data.
 - Why 0.1.6 failed to install: it was the first build made on the runner, and the runner had no
