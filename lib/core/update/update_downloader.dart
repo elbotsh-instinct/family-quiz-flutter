@@ -141,11 +141,24 @@ class UpdateDownloader {
         final _Sha256Accumulator digest = _Sha256Accumulator();
         int received = 0;
         final int total = asset.bytes;
+        bool oversized = false;
         await for (final List<int> chunk in open(asset.url)) {
           received += chunk.length;
+          if (received > total) {
+            // The manifest said how big this APK is. Reading past it is the
+            // server handing over more than the update, so the stream is
+            // dropped there instead of filling the phone first.
+            oversized = true;
+            break;
+          }
           digest.add(chunk);
           sink.add(chunk);
           yield UpdateDownloadProgress(received: received, total: total);
+        }
+        if (oversized) {
+          lastError = 'الحجم عدّى المتوقع: أكتر من $total بايت';
+          lastWasCorrupt = true;
+          continue;
         }
         await sink.flush();
         await sink.close();

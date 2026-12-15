@@ -7,11 +7,26 @@ import 'package:crypto/crypto.dart';
 import 'package:family_quiz/core/content/content_manifest.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The most a pack may unpack to, whatever the download weighed.
+const int kMaxUnpackedContentBytes = 256 * 1024 * 1024;
+
+/// How many times its own size a pack may unpack to. Images barely compress, so
+/// a real pack sits near one; a zip bomb sits in the thousands.
+const int kMaxUnpackRatio = 20;
+
 /// Fetches bytes for a pack. An interface so tests never touch the network.
 abstract interface class ContentFetcher {
   /// Whole body of [url]. [onProgress] reports bytes received against the
   /// expected total when the server sends one.
-  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress});
+  ///
+  /// [maxBytes] is the size the manifest promised. The body is abandoned the
+  /// moment it passes that number, so a server cannot hand over more than the
+  /// download was ever meant to weigh.
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  });
 }
 
 /// The real fetcher: `dart:io`, no package, a 20 s connect timeout, and any
@@ -20,7 +35,11 @@ class HttpClientContentFetcher implements ContentFetcher {
   const HttpClientContentFetcher();
 
   @override
-  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress}) async {
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async {
     final HttpClient client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
       final HttpClientRequest request = await client.getUrl(url);
@@ -32,6 +51,9 @@ class HttpClientContentFetcher implements ContentFetcher {
       final BytesBuilder builder = BytesBuilder(copy: false);
       await for (final List<int> chunk in response) {
         builder.add(chunk);
+        if (maxBytes != null && builder.length > maxBytes) {
+          throw ContentPackException('التحميل عدّى الحجم المتوقع ($maxBytes بايت)');
+        }
         onProgress?.call(builder.length, total);
       }
       return builder.takeBytes();
@@ -146,7 +168,11 @@ class ContentPackStore {
       await part.delete();
     }
 
-    final Uint8List bytes = await fetcher.fetch(manifest.archive.url, onProgress: onProgress);
+    final Uint8List bytes = await fetcher.fetch(
+      manifest.archive.url,
+      onProgress: onProgress,
+      maxBytes: manifest.archive.bytes,
+    );
     if (bytes.length != manifest.archive.bytes) {
       throw ContentPackException(
         'المحتوى نزل ${bytes.length} بايت والمفروض ${manifest.archive.bytes}',
@@ -166,6 +192,22 @@ class ContentPackStore {
       archive = ZipDecoder().decodeBytes(bytes);
     } on Object catch (error) {
       throw ContentPackException('الملف مش zip صالح: $error');
+    }
+    // A zip says how big its files are before any of them are written, and a
+    // small zip can claim a huge unpacking: four mebibytes of zeros weighs a
+    // few kilobytes compressed. The total is checked against both the archive's
+    // own size and a ceiling before a byte reaches the disk.
+    int unpacked = 0;
+    for (final ArchiveFile file in archive) {
+      if (!file.isFile) {
+        continue;
+      }
+      unpacked += file.size;
+      if (unpacked > kMaxUnpackedContentBytes || unpacked > bytes.length * kMaxUnpackRatio) {
+        throw ContentPackException(
+          'المحتوى بيفك لـ $unpacked بايت من ${bytes.length} بايت، وده أكبر من المسموح',
+        );
+      }
     }
     await staging.create(recursive: true);
     for (final ArchiveFile file in archive) {

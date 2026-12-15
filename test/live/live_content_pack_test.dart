@@ -27,7 +27,11 @@ class _DroppedFetcher implements ContentFetcher {
   final int after;
 
   @override
-  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress}) async {
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async {
     final HttpClient client = HttpClient();
     final HttpClientResponse response = await (await client.getUrl(url)).close();
     final List<int> got = <int>[];

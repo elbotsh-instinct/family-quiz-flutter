@@ -48,7 +48,11 @@ class FakeFetcher implements ContentFetcher {
   Uri? requested;
 
   @override
-  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress}) async {
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async {
     requested = url;
     final Exception? fail = failure;
     if (fail != null) {

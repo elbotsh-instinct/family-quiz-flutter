@@ -24,7 +24,11 @@ class _ManifestFetcher implements ContentFetcher {
   final Exception? failure;
 
   @override
-  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress}) async {
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async {
     final Exception? fail = failure;
     if (fail != null) {
       throw fail;

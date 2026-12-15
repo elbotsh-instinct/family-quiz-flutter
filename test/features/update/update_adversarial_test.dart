@@ -108,7 +108,11 @@ class _StaticFetcher implements ContentFetcher {
   final String body;
 
   @override
-  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress}) async =>
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async =>
       Uint8List.fromList(body.codeUnits);
 }
 
@@ -363,7 +367,11 @@ class _LiveFetcher implements ContentFetcher {
   const _LiveFetcher();
 
   @override
-  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress}) async {
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async {
     final HttpClient client = HttpClient();
     try {
       final HttpClientRequest request = await client.getUrl(url);
