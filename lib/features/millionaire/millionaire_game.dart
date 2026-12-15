@@ -289,23 +289,31 @@ class MillionaireGame extends ChangeNotifier {
 
   /// What the studio would have voted: the right answer most of the time, and
   /// the split getting tighter as the ladder climbs.
+  ///
+  /// Only the answers still on the board are polled, so a share never lands on
+  /// one خمسين-خمسين took away, and the wrong answers are drawn in a fresh order
+  /// first, so the biggest share does not always sit right after the right one
+  /// and give the answer away.
   List<int> _audienceVote(MillionaireQuestion current) {
     final int correctShare = switch (current.tier) {
       'easy' => 55 + _random.nextInt(26),
       'medium' => 45 + _random.nextInt(26),
       _ => 35 + _random.nextInt(26),
     };
-    final int remaining = 100 - correctShare;
-    final int firstWrong = (current.correctIndex + 1) % 4;
-    final int secondWrong = (current.correctIndex + 2) % 4;
-    final int thirdWrong = (current.correctIndex + 3) % 4;
-    final int firstShare = (remaining * (40 + _random.nextInt(21)) / 100).round();
-    final int secondShare = ((remaining - firstShare) * (40 + _random.nextInt(21)) / 100).round();
+    final List<int> wrong = <int>[
+      for (int i = 0; i < 4; i++)
+        if (i != current.correctIndex && !_removed.contains(i)) i,
+    ]..shuffle(_random);
     final List<int> votes = List<int>.filled(4, 0);
     votes[current.correctIndex] = correctShare;
-    votes[firstWrong] = firstShare;
-    votes[secondWrong] = secondShare;
-    votes[thirdWrong] = remaining - firstShare - secondShare;
+    int left = 100 - correctShare;
+    for (int k = 0; k < wrong.length; k += 1) {
+      final int share = k == wrong.length - 1
+          ? left
+          : (left * (40 + _random.nextInt(21)) / 100).round();
+      votes[wrong[k]] = share;
+      left -= share;
+    }
     return votes;
   }
 
