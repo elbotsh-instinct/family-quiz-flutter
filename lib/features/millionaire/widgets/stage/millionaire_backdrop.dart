@@ -1,11 +1,32 @@
+import 'dart:math' as math;
+
 import 'package:family_quiz/core/widgets/screen_placeholder.dart';
+import 'package:family_quiz/features/millionaire/millionaire_timing.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_palette.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_parallax.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_studio_bands.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The studio behind the screen, as an asset — never drawn here.
-class MillionaireBackdrop extends StatelessWidget {
+///
+/// The studio is real geometry lit in a 3D tool by another lane; this file only
+/// composites the still they deliver. Until the first still lands, [assetPath]
+/// is null and the slot shows an honest placeholder with the numbers the art
+/// has to arrive at, so the swap is one path and no layout moves.
+///
+/// The agreed frame (asked, waiting on their confirmation):
+/// * a full-screen still per ladder band — five bands: rungs 1–3, 4–6, 7–9,
+///   10–12, 13–15 — 1080 × 2400, sRGB PNG. The app lays out at 412 × 915, which
+///   is 9:19.98, so 9:19.5 (1080 × 2340) would crop about 1% of the height and
+///   walk the ground line off the plates. Every still must survive the 9:19.5 to
+///   9:21 range: a 360-wide phone and a tall one then get the same room and only
+///   the crop changes;
+/// * a ground line the studio names (36% from the top is the proposal, not a
+///   settled number) and a safe rectangle it returns;
+/// * the left quarter of the width is covered from about a third of the way
+///   down by the ladder rail, so the rail stays inside the band the studio
+///   names and the host stays clear of it.
+class MillionaireBackdrop extends StatefulWidget {
   const MillionaireBackdrop({
     super.key,
     required this.dim,
@@ -38,8 +59,45 @@ class MillionaireBackdrop extends StatelessWidget {
   /// the whole audience, so it keeps the bottom instead.
   final Alignment alignment;
 
+  /// The same mapping, for a screen that only has a rung.
+  static int bandForRung(int rung) => MillionaireStudioBands.bandOf(rung);
+
+  @override
+  State<MillionaireBackdrop> createState() => _MillionaireBackdropState();
+}
+
+/// The studio is a still, and a still is a photograph: the lights never move and
+/// the crowd never breathes, which is what the phone showed. Two motions are
+/// added over the picture, both small enough to read as life rather than as an
+/// effect:
+///
+/// * the lights sweep - the frame slides ±1.2% of the width on a 12 s cycle,
+///   about 2.5 px a second at 390 wide;
+/// * the crowd breathes - the frame swells 0.8% from its ground line, one
+///   breath every 3 s.
+///
+/// Both move the picture only; the host, the plates and the rail sit above it.
+/// The 2% overscan is why the pan never shows an edge.
+class _MillionaireBackdropState extends State<MillionaireBackdrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: MillionaireTiming.studioCycle,
+  )..repeat();
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final double dim = widget.dim;
+    final String? assetPath = widget.assetPath;
+    final int level = widget.level;
+    final Alignment alignment = widget.alignment;
+    final Map<MillionaireLayer, String> layerPaths = widget.layerPaths;
     final String? path = assetPath;
     final Widget backdrop;
     if (layerPaths.isNotEmpty) {
@@ -85,7 +143,27 @@ class MillionaireBackdrop extends StatelessWidget {
             stops: <double>[0, 0.92, 1],
           ).createShader(bounds),
           blendMode: BlendMode.dstIn,
-          child: backdrop,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final double w = constraints.maxWidth.isFinite ? constraints.maxWidth : 0;
+              return AnimatedBuilder(
+                animation: _sweep,
+                builder: (BuildContext context, Widget? child) {
+                  final double t = _sweep.value;
+                  final double pan = math.sin(t * 2 * math.pi) * 0.012 * w;
+                  final double breathe = 1.02 + 0.008 * math.sin(t * 2 * math.pi * 4);
+                  return Transform(
+                    alignment: Alignment.bottomCenter,
+                    transform: Matrix4.identity()
+                      ..translateByDouble(pan, 0, 0, 1)
+                      ..scaleByDouble(breathe, breathe, 1, 1),
+                    child: child,
+                  );
+                },
+                child: backdrop,
+              );
+            },
+          ),
         ),
       ),
     );

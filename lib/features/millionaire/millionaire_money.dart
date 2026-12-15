@@ -1,4 +1,11 @@
 /// Money as this mode prints it: Arabic-Indic digits, grouped with the Arabic
+/// thousands separator, and the pound.
+///
+/// This reverses the earlier rule, and the reversal is his: on 15 Dec 2026 he
+/// asked for «هندية ١٢٣ مع جنيه» — the ladder, the cheque and the question
+/// number in the digits an Arabic player reads without translating. The bank's
+/// content stays Western («1854», «1859»), because the bank is content and not
+/// chrome; the two are separated by shape and by weight, not by typeface.
 library;
 
 /// `٠١٢٣٤٥٦٧٨٩`, indexed by the Western digit they stand for.

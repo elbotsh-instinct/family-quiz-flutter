@@ -110,7 +110,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     await settleImages(tester);
   }
 
@@ -205,7 +206,8 @@ void main() {
     await tester.pump(MillionaireTiming.cheque * 0.75);
     expect(offsetOf(), greaterThan(0));
 
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(offsetOf(), moreOrLessEquals(0, epsilon: 0.5));
     expect(tester.widget<Opacity>(find.byKey(kMillionaireChequeKey)).opacity, 1);
   });

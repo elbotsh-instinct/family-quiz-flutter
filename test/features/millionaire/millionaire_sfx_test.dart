@@ -55,7 +55,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     expect(sfx.cues, contains(MillionaireCue.questionIn));
 
@@ -104,7 +105,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
     await tester.pump();

@@ -46,7 +46,10 @@ void main() {
   Future<void> show(WidgetTester tester, MillionaireGame game) async {
     await useViewport(tester, const Size(390, 844));
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     await settleImages(tester);
   }
 
@@ -76,7 +79,10 @@ void main() {
     await show(tester, game);
 
     await tester.tap(find.text(MillionaireStrings.takeMoney));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
 
     expect(game.isOver, isTrue);
     expect(game.banked, banked);

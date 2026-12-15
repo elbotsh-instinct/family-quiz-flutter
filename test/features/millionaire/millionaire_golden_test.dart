@@ -78,7 +78,10 @@ void main() {
     await tester.pumpWidget(
       millionaireFrame(MillionaireStartScreen(onStart: (_) {}, compact: true)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The start screen is the studio now, not a ScreenFrame, so the frame fill
     // check has nothing to measure: the ladder card is the body, and it is the
     // thing that would be a strip if the layout collapsed.
@@ -93,7 +96,10 @@ void main() {
     await useViewport(tester, const Size(412, 915));
     final MillionaireGame game = newGame(bank);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
@@ -107,7 +113,10 @@ void main() {
     await useViewport(tester, const Size(412, 915));
     final MillionaireGame game = newGame(bank);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
@@ -115,7 +124,10 @@ void main() {
     await tester.tap(find.byType(LozengePlate).at(2));
     // The confirm is a bar under the question now, and it grows in: settle it
     // before aiming at «نهائي», or the tap lands on a half-drawn row.
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('نهائي'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 900));
@@ -133,7 +145,10 @@ void main() {
     await useViewport(tester, const Size(412, 915));
     final MillionaireGame game = newGame(bank);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
@@ -156,13 +171,19 @@ void main() {
     await useViewport(tester, const Size(412, 915));
     final MillionaireGame game = newGame(bank);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
 
     await tester.tap(find.byType(MillionaireLadderRail));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/millionaire_rail_open_android.png'),
@@ -184,7 +205,10 @@ void main() {
     await tester.pumpWidget(
       millionaireFrame(MillionaireEndScreen(game: game, onPlayAgain: () {}, onExit: () {})),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The end of a run is the room now, not a ScreenFrame, so the frame fill
     // check has nothing to measure: the ladder is the body of the screen, and
     // it is the thing that would be a strip if the layout collapsed.
@@ -199,7 +223,10 @@ void main() {
     await useViewport(tester, const Size(800, 1280));
     final MillionaireGame game = newGame(bank);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
@@ -232,7 +259,10 @@ void main() {
       game.next();
     }
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
@@ -247,7 +277,10 @@ void main() {
     await useViewport(tester, const Size(412, 915));
     final MillionaireGame game = newGame(bank);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
@@ -274,7 +307,10 @@ void main() {
 
     final MillionaireGame game = newGame(bank);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     // The studio backdrop is an asset: an undecoded Image.asset paints the room
     // navy, and a golden taken then bakes a blank band in as the expected state.
     await settleImages(tester);
@@ -298,7 +334,10 @@ void main() {
         game.next();
       }
       await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-      await tester.pumpAndSettle();
+      await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
 
       final String expected = millionaireMoney(kMillionaireAmounts[rung - 1]);
       final MillionaireLadderRail rail = tester.widget<MillionaireLadderRail>(

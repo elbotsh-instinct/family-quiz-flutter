@@ -64,7 +64,10 @@ void main() {
       round: bank.deal(random: Random(7)),
     );
     await tester.pumpWidget(frame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     return game;
   }
 
@@ -74,7 +77,10 @@ void main() {
     final MillionaireGame game = await pumpScreen(tester);
     final MillionaireQuestion question = game.question!;
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.fiftyFifty)).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
 
     expect(game.removed.length, 2);
     // The plate is still in the tree at 16% — it was taken away, not deleted,
@@ -93,7 +99,10 @@ void main() {
   testWidgets('the audience puts a share on every plate', (WidgetTester tester) async {
     final MillionaireGame game = await pumpScreen(tester);
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
 
     expect(game.audience, isNotNull);
     for (final int share in game.audience!) {
@@ -108,7 +117,10 @@ void main() {
   testWidgets('the friend says one answer out loud', (WidgetTester tester) async {
     final MillionaireGame game = await pumpScreen(tester);
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.phone)).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
 
     final int suggested = game.phone!;
     expect(find.text(MillionaireStrings.phoneLead), findsOneWidget);
@@ -119,7 +131,10 @@ void main() {
     final MillionaireGame game = await pumpScreen(tester);
     final String before = game.question!.prompt;
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.change)).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
 
     expect(game.question!.prompt, isNot(before));
     expect(find.text(game.question!.prompt), findsOneWidget);

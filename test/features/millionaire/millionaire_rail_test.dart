@@ -49,7 +49,10 @@ void main() {
   Future<void> show(WidgetTester tester, Size size, MillionaireGame game) async {
     await useViewport(tester, size);
     await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
     await settleImages(tester);
   }
 
@@ -111,7 +114,10 @@ void main() {
           const Scaffold(body: SizedBox.expand(child: MillionaireLadderCard(litRung: 10))),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+    // A live studio never settles: advance the clock by a second instead of
+    // waiting for a quiet tree that no longer exists.
+    await tester.pump(const Duration(seconds: 1));
 
       // The amount is the point of the row; on a 25 px row the pound is not
       // worth the four digits it pushes off.

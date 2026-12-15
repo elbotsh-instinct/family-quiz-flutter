@@ -104,14 +104,16 @@ void main() {
     }
 
     await tester.pumpWidget(probe(1));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     await expectLater(
       find.byType(SizedBox).first,
       matchesGoldenFile('goldens/parallax_probe_rung1.png'),
     );
 
     await tester.pumpWidget(probe(15));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     await expectLater(
       find.byType(SizedBox).first,
       matchesGoldenFile('goldens/parallax_probe_rung15.png'),
@@ -137,7 +139,8 @@ void main() {
     );
 
     await tester.pumpWidget(probe(1));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     double scaleNow() {
       final Transform transform = tester.widget<Transform>(

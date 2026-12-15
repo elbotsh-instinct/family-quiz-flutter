@@ -37,6 +37,7 @@ class HostFigure extends StatefulWidget {
   /// Dimmed while the set is pushed back (a lock, a silence).
   final double opacity;
 
+  /// The box a host of [height] occupies, for a screen laying out around him.
   static Size boxOf(double height) =>
       Size(height * AtlasGeometry.nominalCellWidth / AtlasGeometry.nominalCellHeight, height);
 
@@ -66,6 +67,7 @@ class _HostFigureState extends State<HostFigure> {
   Widget build(BuildContext context) {
     final Size box = HostFigure.boxOf(widget.height);
     if (!_ready) {
+      // Exactly the figure's box, so nothing jumps when he lands.
       return SizedBox(width: box.width, height: box.height);
     }
     final Widget figure = CharacterSprite(
