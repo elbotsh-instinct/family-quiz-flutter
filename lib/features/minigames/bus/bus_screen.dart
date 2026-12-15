@@ -282,30 +282,28 @@ class _BusScreenState extends State<BusScreen> {
       case BusPhase.play:
         // The tile grows with the phone: a fixed stamp in the middle of a tall
         // band is the same dead space in a smaller box.
-        final double tile = (MediaQuery.sizeOf(context).height * 0.30).clamp(150.0, 264.0);
+        final double letterHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(240.0, 460.0);
         // The letter is the biggest thing on the screen, but a solid cream square
         // the height of the band was a lamp in the room: it pulled the eye off
         // the clock and the categories, and left a dead band of its own surface
         // under the «الحرف» label. A brass tile at a fixed size carries the letter
         // and the categories sit right under it, and the card sizes to them both
         // instead of standing on empty background.
-        // The card sits on the buttons, not in the middle of the band: centred,
-        // it left a gap of nothing between itself and the row that belongs with
-        // it, and the spare height now sits above, under the header.
-        return Align(
-          alignment: Alignment.bottomCenter,
+        // The letter is the one thing two teams stare at from across a table, so
+        // the card is tall and as wide as the column: a small square in the
+        // middle of a tall phone is the wrong size for the job, and growing the
+        // card to swallow the height with nothing in it would be the wrong fix.
+        // The categories sit right under it and the buttons stay at the bottom.
+        return Center(
           child: MiniPlate(
             label: MinigamesStrings.busLetterLabel,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints.tightFor(width: tile, height: tile),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: LayoutBuilder(
+                SizedBox(
+                  height: letterHeight,
+                  child: LayoutBuilder(
                         builder: (BuildContext context, BoxConstraints constraints) {
                           final double size = fitSizeForBlock(
                             game.letter,
@@ -335,8 +333,6 @@ class _BusScreenState extends State<BusScreen> {
                             ),
                           );
                         },
-                      ),
-                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
