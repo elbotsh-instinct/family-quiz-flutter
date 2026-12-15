@@ -49,7 +49,9 @@ app.*.map.json
 
 # Golden-run output: diff images and captured frames are build products, not
 # fixtures. The expected images under goldens/ stay tracked.
-test/visual/failures/
+# A failing golden writes its diff here. Only images a test reads on purpose
+# belong in git, so every failures directory under test/ is ignored.
+test/**/failures/
 *Diff*.png
 *testImage*.png
 full_3x.png
