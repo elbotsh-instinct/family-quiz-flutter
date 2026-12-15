@@ -8,6 +8,9 @@ import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/bank_picture.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
@@ -61,6 +64,8 @@ class _RoadScreenState extends State<RoadScreen> {
   /// False until the two names are in, so the race never starts on a default
   /// nobody chose.
   bool _started = false;
+  /// The explanation runs before the clock does, and again on request.
+  bool _intro = false;
 
   /// Set when a tier had no question left to deal, so the dial can say so.
   String? _tierNote;
@@ -135,8 +140,15 @@ class _RoadScreenState extends State<RoadScreen> {
       _ownsGame = true;
       _game = _newGame(bank);
       _started = true;
+      _intro = true;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  /// The explanation is over: the ready screen takes the stage and the game
+  /// still waits for its own start button.
+  void _introDone() {
+    setState(() => _intro = false);
   }
 
   void _restart() {
@@ -195,6 +207,24 @@ class _RoadScreenState extends State<RoadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final MiniIdentity identity = kMiniIdentities['road']!;
+    if (_intro) {
+      return MiniIntro(
+        identity: identity,
+        beats: introBeatsFor('road'),
+        onDone: _introDone,
+      );
+    }
+    return MiniIntroReplay(
+      identity: identity,
+      visible: _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
+      onReplay: () => setState(() => _intro = true),
+      child: _buildInner(context),
+    );
+  }
+
+  /// The screen itself: the names, the ready state and the round.
+  Widget _buildInner(BuildContext context) {
     if (!_started) {
       return DuelNames(
         onStart: _start,

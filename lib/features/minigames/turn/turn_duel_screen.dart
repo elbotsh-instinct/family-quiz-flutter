@@ -7,6 +7,9 @@ import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
@@ -66,6 +69,8 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   /// disposed notifier.
   bool _ownsGame = false;
   bool _started = false;
+  /// The explanation runs before the clock does, and again on request.
+  bool _intro = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -116,12 +121,17 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       _ownsGame = true;
       _game = _newGame();
       _started = true;
+      _intro = true;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
 
   /// A second round starts on its own: the rules were read before the first
   /// one, and a table playing five rounds should not tap «ابدأ» five times.
+  void _introDone() {
+    setState(() => _intro = false);
+  }
+
   void _restart() {
     _clock?.cancel();
     setState(() {
@@ -251,6 +261,24 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final MiniIdentity identity = kMiniIdentities[widget.kind == TurnDuelKind.chain ? 'chain' : 'mara']!;
+    if (_intro) {
+      return MiniIntro(
+        identity: identity,
+        beats: introBeatsFor(widget.kind == TurnDuelKind.chain ? 'chain' : 'mara'),
+        onDone: _introDone,
+      );
+    }
+    return MiniIntroReplay(
+      identity: identity,
+      visible: _game == null || _game!.phase != TurnDuelPhase.play,
+      onReplay: () => setState(() => _intro = true),
+      child: _buildInner(context),
+    );
+  }
+
+  /// The screen itself: the names, the ready state and the round.
+  Widget _buildInner(BuildContext context) {
     if (!_started) {
       return DuelNames(
         onStart: _start,

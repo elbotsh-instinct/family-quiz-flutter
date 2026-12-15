@@ -302,4 +302,84 @@ abstract final class MinigamesStrings {
   static String roadAsked(int count) => '${arNum(count)} سؤال في السباق';
 
   static String roadPoints(int points) => '${arNum(points)} نقطة';
+
+
+  // ---- the intros
+  //
+  // One explanation per game, played before the clock starts. There is no
+  // narrator, so every caption is read while something moves: short enough to
+  // read in about two seconds, and never a paragraph.
+  static const String introLabel = 'إزاي بتتلعب';
+  static const String introSkip = 'دوس في أي حتة تتخطّى';
+  static const String introReplay = 'شوف الشرح';
+  static const String introStop = 'أوقف';
+  static const String introBidLabel = 'المزايدة';
+  static const String bidIntroTopicLabel = 'الموضوع';
+  static const String bidIntroRaiseLabel = 'زوّد';
+  static String introNumber(int value) => arNum(value);
+
+  // الطريق
+  static const String roadIntroOne = 'كل لاعب على طريقه';
+  static const String roadIntroTwo = 'صح؟ خطوة قدام';
+  static const String roadIntroThree = 'غلط؟ ترجع ورا';
+  static const String roadIntroFour = 'أول واحد يوصل يكسب';
+  static const String roadIntroWin = 'وصل';
+
+  // صح أو غلط
+  static const String tfIntroOne = 'جملة بتظهر في النص';
+  static const String tfIntroStatement = 'الدجاجة بتحط بيض';
+  static const String tfIntroStatementLabel = 'الجملة';
+  static const String tfIntroTwo = 'صح ولا غلط؟ دوس الأول';
+  static const String tfIntroTrue = 'صح';
+  static const String tfIntroFalse = 'غلط';
+  static const String tfIntroThree = 'الصح +١، والغلط −١';
+  static const String tfIntroPlus = '+١';
+  static const String tfIntroMinus = '−١';
+
+  // بازر
+  static const String buzzIntroOne = '٣، ٢، ١… وبعدها السؤال';
+  static String buzzIntroCount(int value) => arNum(value);
+  static const String buzzIntroTwo = 'اللي يدوس الأول يجاوب';
+  static const String buzzIntroTap = 'دوس';
+  static const String buzzIntroThree = 'عنده ١٠ ثواني';
+  static const String buzzIntroFour = 'غلط؟ التاني بياخدها';
+
+  // المزايدة
+  static const String bidIntroOne = 'موضوع ورقم';
+  static const String bidIntroTopic = 'دول عربية';
+  static const String bidIntroTwo = 'زوّد: ١ أو ٢ أو ٥';
+  static const String bidIntroThree = 'اللي بيقف بيوقف اللي بعده';
+  static const String bidIntroRaise = '+٥';
+  static const String bidIntroFour = 'وعنده ٦٠ ثانية ينفّذ';
+
+  // الذكر بالدور
+  static const String maraIntroOne = 'موضوع واحد للجولة';
+  static const String maraIntroTopic = 'حيوانات';
+  static const String maraIntroTwo = 'دورك تقول كلمة';
+  static const String maraIntroThree = 'التكرار بيخسّرك';
+  static const String maraIntroFour = '١٠ ثواني وخلاص';
+
+  // أطول سلسلة
+  static const String chainIntroOne = 'حرف في الأول';
+  static const String chainIntroTwo = 'كل دور كلمة بالحرف ده';
+  static const String chainIntroThree = 'الحرف بيطلع واحد كل دور';
+  static const String chainIntroFour = 'اللي يكرّر أو يغلط يخسر';
+  static const String chainIntroTurnOne = 'دور ١';
+  static const String chainIntroTurnTwo = 'دور ٢';
+  static const String chainIntroLose = 'خسر';
+
+  // مين أنا
+  static const String whoIntroOne = 'شوف الكلمة، وبلاش تنطقها';
+  static const String whoIntroTwo = 'فريقك يشرح من غير ما ينطقها';
+  static const String whoIntroWord = 'برتقالة';
+  static const String whoIntroThree = 'جابها؟ نقطة وورقة جديدة';
+  static const String whoIntroFour = 'عدّي؟ ورقة جديدة بلا نقطة';
+  static const String whoIntroFive = '٦٠ ثانية';
+
+  // أتوبيس
+  static const String busIntroOne = 'حرف، وخمس خانات';
+  static const String busIntroTwo = 'املا: اسم، حيوان، نبات…';
+  static const String busIntroThree = 'الخانة ١٠ نقط، والناقصة ٥';
+  static const String busIntroFour = 'الحرف صعب؟ بدّله';
+  static const String busIntroSwap = 'حرف تاني';
 }

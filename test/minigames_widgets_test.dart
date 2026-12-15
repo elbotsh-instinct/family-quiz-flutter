@@ -11,6 +11,9 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
 import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/mini_game.dart';
 import 'package:family_quiz/features/minigames/minigames_root.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
@@ -809,6 +812,82 @@ void main() {
       );
       expect(find.text(MinigamesStrings.chainFactAlternate), findsOneWidget);
       expect(find.text(MinigamesStrings.chainFactLose), findsOneWidget);
+    });
+  });
+
+  group('الانترو', () {
+    testWidgets('بيطلع قبل اللعب، ودوسة واحدة بتعديه', (WidgetTester tester) async {
+      await pump(
+        tester,
+        TurnDuelScreen(kind: TurnDuelKind.chain, onExit: () {}),
+        const Size(412, 915),
+      );
+      // شاشة الأسماء الأول
+      await tester.tap(find.text(MinigamesStrings.bidStart));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(MiniIntro), findsOneWidget, reason: 'الانترو لازم ييجي قبل الجولة');
+      expect(find.text(MinigamesStrings.introLabel), findsOneWidget);
+      expect(find.text(MinigamesStrings.bidStart), findsNothing, reason: 'اللعبة ما تبدأش قبل الانترو');
+      // دوسة واحدة في أي حتة
+      await tester.tap(find.byType(MiniIntro));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(MiniIntro), findsNothing);
+      expect(find.text(MinigamesStrings.chainReadyLabel), findsOneWidget);
+      expect(find.text(MinigamesStrings.bidStart), findsOneWidget);
+    });
+
+    testWidgets('بيقدّم لوحده من غير دوس', (WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: MiniIntro(
+              identity: kMiniIdentities['chain']!,
+              beats: introBeatsFor('chain'),
+              onDone: () {},
+            ),
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text(MinigamesStrings.chainIntroOne), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(MinigamesStrings.chainIntroTwo), findsOneWidget);
+      expect(find.text(MinigamesStrings.chainIntroOne), findsNothing);
+    });
+
+    testWidgets('«شوف الشرح» بيرجّع الانترو من شاشة اللعبة', (WidgetTester tester) async {
+      await pump(
+        tester,
+        TurnDuelScreen(kind: TurnDuelKind.chain, onExit: () {}),
+        const Size(412, 915),
+      );
+      await tester.tap(find.text(MinigamesStrings.bidStart));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byType(MiniIntro));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(MinigamesStrings.introReplay), findsOneWidget);
+      await tester.tap(find.text(MinigamesStrings.introReplay));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(MiniIntro), findsOneWidget);
+    });
+
+    testWidgets('كل لعبة ليها كابشنات قصيرة (٢٨ حرف كحد أقصى)', (WidgetTester tester) async {
+      for (final String id in <String>['road', 'tf', 'buzz', 'bid', 'mara', 'chain', 'who', 'bus']) {
+        final List<MiniIntroBeat> beats = introBeatsFor(id);
+        expect(beats.length, greaterThanOrEqualTo(3), reason: '$id: أقل من ٣ خطوات');
+        for (final MiniIntroBeat beat in beats) {
+          expect(
+            beat.caption.runes.length,
+            lessThanOrEqualTo(28),
+            reason: '$id: «${beat.caption}» أطول من سطر يتقري في ثانيتين',
+          );
+          expect(beat.caption.trim(), beat.caption);
+          expect(RegExp('[0-9]').hasMatch(beat.caption), isFalse, reason: '$id: رقم لاتيني في «${beat.caption}»');
+        }
+      }
     });
   });
 }

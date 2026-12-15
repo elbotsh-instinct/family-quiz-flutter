@@ -1,0 +1,615 @@
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The eight explanations, one per game.
+///
+/// Each beat fills the stage with the game's own furniture, the way the real
+/// screen is laid out: what is being talked about at the top, the thing you act
+/// on in the middle, and what it is worth at the bottom. The beat animates one
+/// of those three; the rest stay put, so the picture has a frame instead of a
+/// small diagram floating in the middle of the screen.
+List<MiniIntroBeat> introBeatsFor(String id) {
+  final MiniIdentity identity = kMiniIdentities[id] ?? kMiniIdentities['road']!;
+  final List<MiniIntroBeat> beats = <MiniIntroBeat>[];
+  switch (id) {
+    case 'road':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.roadIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoLane(t: 0.02, identity: identity, s: s),
+            DemoLane(t: 0.10, identity: identity, s: s),
+            DemoLane(t: 0.05, identity: identity, s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.roadIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoLane(t: t, identity: identity, s: s),
+            DemoLane(t: 0.06 + t * 0.4, identity: identity, s: s),
+            DemoLane(t: 0.04 + t * 0.2, identity: identity, s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.roadIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoLane(t: t, identity: identity, s: s, back: true),
+            DemoLane(t: 0.5, identity: identity, s: s),
+            DemoLane(t: 0.3, identity: identity, s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.roadIntroFour,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoLane(t: t, identity: identity, s: s),
+            DemoLane(t: 0.2 + t * 0.3, identity: identity, s: s),
+            DemoLane(t: 0.1 + t * 0.2, identity: identity, s: s),
+            _pop(t, 0.55, MiniChip(label: MinigamesStrings.roadIntroWin, accent: true, scale: s)),
+          ]),
+        ),
+      ]);
+    case 'tf':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.tfIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoPlate(
+              t: t,
+              identity: identity,
+              text: MinigamesStrings.tfIntroStatement,
+              size: 16,
+              label: MinigamesStrings.tfIntroStatementLabel,
+              s: s,
+            ),
+            DemoPair(
+              t: t * 0.5,
+              identity: identity,
+              labels: <String>[MinigamesStrings.tfIntroTrue, MinigamesStrings.tfIntroFalse],
+              s: s,
+            ),
+            DemoChips(
+              t: t * 0.4,
+              identity: identity,
+              labels: <String>[MinigamesStrings.tfIntroPlus, MinigamesStrings.tfIntroMinus],
+              s: s,
+            ),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.tfIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.tfIntroStatement,
+                size: 34,
+                label: MinigamesStrings.tfIntroStatementLabel,
+                s: s,
+              ),
+            ),
+            DemoPair(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.tfIntroTrue, MinigamesStrings.tfIntroFalse],
+              s: s,
+            ),
+            _dim(
+              DemoChips(
+                t: 1,
+                identity: identity,
+                labels: <String>[MinigamesStrings.tfIntroPlus, MinigamesStrings.tfIntroMinus],
+                s: s,
+              ),
+            ),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.tfIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.tfIntroStatement,
+                size: 34,
+                label: MinigamesStrings.tfIntroStatementLabel,
+                s: s,
+              ),
+            ),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.tfIntroPlus, MinigamesStrings.tfIntroMinus],
+              s: s,
+            ),
+            _dim(
+              DemoPair(
+                t: 1,
+                identity: identity,
+                labels: <String>[MinigamesStrings.tfIntroTrue, MinigamesStrings.tfIntroFalse],
+                s: s,
+              ),
+            ),
+          ]),
+        ),
+      ]);
+    case 'buzz':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.buzzIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoClock(t: t, identity: identity, total: 3, s: s),
+            DemoPair(
+              t: t * 0.6,
+              identity: identity,
+              labels: <String>[MinigamesStrings.buzzIntroTap, MinigamesStrings.buzzIntroTap],
+              s: s,
+            ),
+            _dim(DemoChips(t: 1, identity: identity, labels: <String>[MinigamesStrings.tfIntroPlus], s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.buzzIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoClock(t: 0.3, identity: identity, total: 3, s: s),
+            DemoPair(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.buzzIntroTap, MinigamesStrings.buzzIntroTap],
+              s: s,
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.tfIntroPlus], s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.buzzIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoClock(t: t, identity: identity, total: 10, s: s),
+            DemoPair(
+              t: 1,
+              identity: identity,
+              labels: <String>[MinigamesStrings.buzzIntroTap, MinigamesStrings.buzzIntroTap],
+              s: s,
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.buzzIntroTap], s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.buzzIntroFour,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoClock(t: 0.6, identity: identity, total: 10, s: s),
+            DemoPair(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.tfIntroTrue, MinigamesStrings.tfIntroFalse],
+              tapAt: 1,
+              s: s,
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.tfIntroPlus], s: s),
+          ]),
+        ),
+      ]);
+    case 'bid':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.bidIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoPlate(
+              t: t,
+              identity: identity,
+              text: MinigamesStrings.bidIntroTopic,
+              size: 30,
+              label: MinigamesStrings.bidIntroTopicLabel,
+              s: s,
+            ),
+            DemoRaise(t: 0, identity: identity, values: const <int>[10], s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.bidIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.bidIntroTopic,
+                size: 30,
+                label: MinigamesStrings.bidIntroTopicLabel,
+                s: s,
+              ),
+            ),
+            DemoRaise(t: t, identity: identity, values: const <int>[10, 12, 14, 17, 20], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.bidIntroRaiseLabel, MinigamesStrings.introStop],
+              s: s,
+            ),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.bidIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.bidIntroTopic,
+                size: 30,
+                label: MinigamesStrings.bidIntroTopicLabel,
+                s: s,
+              ),
+            ),
+            DemoRaise(t: 1, identity: identity, values: const <int>[20], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.bidIntroRaiseLabel, MinigamesStrings.introStop],
+              s: s,
+            ),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.bidIntroFour,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoClock(t: t, identity: identity, total: 60, s: s),
+            _dim(
+              DemoRaise(t: 1, identity: identity, values: const <int>[20], s: s),
+            ),
+            _dim(
+              DemoChips(
+                t: 1,
+                identity: identity,
+                labels: <String>[MinigamesStrings.bidIntroRaiseLabel, MinigamesStrings.introStop],
+                s: s,
+              ),
+            ),
+          ]),
+        ),
+      ]);
+    case 'mara':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.maraIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoPlate(
+              t: t,
+              identity: identity,
+              text: MinigamesStrings.maraIntroTopic,
+              size: 34,
+              label: MinigamesStrings.tfIntroStatementLabel,
+              s: s,
+            ),
+            _dim(DemoWords(t: 0, identity: identity, words: const <String>['قطة'], s: s)),
+            _dim(DemoClock(t: 0.15, identity: identity, total: 10, s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.maraIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.maraIntroTopic,
+                size: 34,
+                label: MinigamesStrings.tfIntroStatementLabel,
+                s: s,
+              ),
+            ),
+            DemoWords(t: t, identity: identity, words: const <String>['قطة'], s: s),
+            _dim(DemoClock(t: 0.15, identity: identity, total: 10, s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.maraIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.maraIntroTopic,
+                size: 34,
+                label: MinigamesStrings.tfIntroStatementLabel,
+                s: s,
+              ),
+            ),
+            DemoWords(
+              t: t,
+              identity: identity,
+              words: const <String>['قطة', 'حصان', 'قطة'],
+              strike: true,
+              s: s,
+            ),
+            _dim(DemoClock(t: 0.15, identity: identity, total: 10, s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.maraIntroFour,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.maraIntroTopic,
+                size: 34,
+                label: MinigamesStrings.tfIntroStatementLabel,
+                s: s,
+              ),
+            ),
+            _dim(DemoWords(t: 1, identity: identity, words: const <String>['قطة'], s: s)),
+            DemoClock(t: t, identity: identity, total: 10, s: s),
+          ]),
+        ),
+      ]);
+    case 'chain':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.chainIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoPlate(t: t, identity: identity, text: 'ص', size: 72, s: s),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroTurnOne], s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.chainIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(DemoPlate(t: 1, identity: identity, text: 'ص', size: 72, s: s)),
+            DemoWords(t: t, identity: identity, words: const <String>['صقر', 'صاروخ'], s: s),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroTurnTwo], s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.chainIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoPlate(
+              t: t,
+              identity: identity,
+              text: t > 0.5 ? 'ض' : 'ص',
+              size: 72,
+              s: s,
+            ),
+            _dim(
+              DemoWords(t: 1, identity: identity, words: const <String>['صقر', 'صاروخ'], s: s),
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroTurnOne], s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.chainIntroFour,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(DemoPlate(t: 1, identity: identity, text: 'ص', size: 72, s: s)),
+            DemoWords(
+              t: t,
+              identity: identity,
+              words: const <String>['صقر', 'صاروخ', 'صقر'],
+              strike: true,
+              s: s,
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroLose], s: s),
+          ]),
+        ),
+      ]);
+    case 'who':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.whoIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoPlate(
+              t: t,
+              identity: identity,
+              text: MinigamesStrings.whoIntroWord,
+              size: 44,
+              label: MinigamesStrings.whoHandoffLabel,
+              s: s,
+            ),
+            _dim(DemoClock(t: 0.25, identity: identity, total: 60, s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.whoIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.whoIntroWord,
+                size: 44,
+                label: MinigamesStrings.whoHandoffLabel,
+                s: s,
+              ),
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.whoReady], s: s),
+            _dim(DemoClock(t: 0.25, identity: identity, total: 60, s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.whoIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.whoIntroWord,
+                size: 44,
+                label: MinigamesStrings.whoHandoffLabel,
+                s: s,
+              ),
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.whoGotIt], s: s),
+            _dim(DemoClock(t: 0.25, identity: identity, total: 60, s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.whoIntroFour,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.whoIntroWord,
+                size: 44,
+                label: MinigamesStrings.whoHandoffLabel,
+                s: s,
+              ),
+            ),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.whoSkip], s: s),
+            _dim(DemoClock(t: 0.25, identity: identity, total: 60, s: s)),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.whoIntroFive,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoClock(t: t, identity: identity, total: 60, s: s),
+            _dim(
+              DemoPlate(
+                t: 1,
+                identity: identity,
+                text: MinigamesStrings.whoIntroWord,
+                size: 44,
+                label: MinigamesStrings.whoHandoffLabel,
+                s: s,
+              ),
+            ),
+          ]),
+        ),
+      ]);
+    case 'bus':
+      beats.addAll(<MiniIntroBeat>[
+        MiniIntroBeat(
+          caption: MinigamesStrings.busIntroOne,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            DemoPlate(t: t, identity: identity, text: 'ب', size: 72, s: s),
+            DemoGrid(
+              t: t * 0.6,
+              identity: identity,
+              cells: const <String>['بنت', 'بقرة', 'بصل', 'بحر', 'بلح', 'باب'],
+              s: s,
+            ),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.busIntroTwo,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(DemoPlate(t: 1, identity: identity, text: 'ب', size: 72, s: s)),
+            DemoGrid(
+              t: t,
+              identity: identity,
+              cells: const <String>['بنت', 'بقرة', 'بصل', 'بحر', 'بلح', 'باب'],
+              s: s,
+            ),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: const <String>['اسم', 'حيوان', 'نبات'],
+              s: s,
+            ),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.busIntroThree,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(
+              DemoGrid(
+                t: 1,
+                identity: identity,
+                cells: const <String>['بنت', 'بقرة', 'بصل', 'بحر', 'بلح', 'باب'],
+                s: s,
+              ),
+            ),
+            DemoChips(t: t, identity: identity, labels: const <String>['١٠', '٥', '٠'], s: s),
+          ]),
+        ),
+        MiniIntroBeat(
+          caption: MinigamesStrings.busIntroFour,
+          build: (BuildContext context, double t, double s) => _stage(<Widget>[
+            _dim(DemoPlate(t: 1, identity: identity, text: 'ب', size: 72, s: s)),
+            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.busIntroSwap], s: s),
+            _dim(
+              DemoGrid(
+                t: 1,
+                identity: identity,
+                cells: const <String>['بنت', 'بقرة', 'بصل', 'بحر', 'بلح', 'باب'],
+                s: s,
+              ),
+            ),
+          ]),
+        ),
+      ]);
+  }
+  return beats;
+}
+
+/// The stage as the game lays it out: what is being talked about, the thing you
+/// act on, what it is worth. Spread over the whole height so the frame is used
+/// instead of a small cluster in the middle of it.
+Widget _stage(List<Widget> zones) {
+  return Column(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      for (final Widget zone in zones) Center(child: zone),
+    ],
+  );
+}
+
+/// Furniture that is present but not what this beat is about.
+Widget _dim(Widget child) {
+  return Opacity(opacity: 0.42, child: child);
+}
+
+/// Something that arrives late in a beat, once there is room for it.
+Widget _pop(double t, double at, Widget child) {
+  final double p = ((t - at) / 0.25).clamp(0.0, 1.0);
+  return Opacity(
+    opacity: p,
+    child: Transform.scale(scale: 0.85 + 0.15 * p, child: child),
+  );
+}
+
+/// «شوف الشرح»: a quiet way back to the explanation, on the game's own screen.
+///
+/// It sits in the corner while the game is being set up or has just finished,
+/// and disappears while a round is live so nothing can be tapped by accident.
+class MiniIntroReplay extends StatelessWidget {
+  const MiniIntroReplay({
+    super.key,
+    required this.identity,
+    required this.visible,
+    required this.onReplay,
+    required this.child,
+  });
+
+  final MiniIdentity identity;
+  final bool visible;
+  final VoidCallback onReplay;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: <Widget>[
+        child,
+        if (visible)
+          Positioned(
+            top: AppSpacing.xs,
+            left: AppSpacing.xs,
+            child: TextButton.icon(
+              onPressed: onReplay,
+              icon: Icon(Icons.play_circle_outline_rounded, size: 18, color: identity.accent),
+              label: Text(
+                MinigamesStrings.introReplay,
+                style: AppTypography.textTheme.labelMedium?.copyWith(color: identity.accent),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

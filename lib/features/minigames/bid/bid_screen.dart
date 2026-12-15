@@ -8,6 +8,9 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
@@ -58,6 +61,8 @@ class _BidScreenState extends State<BidScreen> {
   /// disposed notifier.
   bool _ownsGame = false;
   bool _started = false;
+  /// The explanation runs before the clock does, and again on request.
+  bool _intro = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -119,8 +124,13 @@ class _BidScreenState extends State<BidScreen> {
       _game = _newGame();
       _started = true;
       _ready = true;
+      _intro = true;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _introDone() {
+    setState(() => _intro = false);
   }
 
   void _restart() {
@@ -193,6 +203,24 @@ class _BidScreenState extends State<BidScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final MiniIdentity identity = kMiniIdentities['bid']!;
+    if (_intro) {
+      return MiniIntro(
+        identity: identity,
+        beats: introBeatsFor('bid'),
+        onDone: _introDone,
+      );
+    }
+    return MiniIntroReplay(
+      identity: identity,
+      visible: _game == null || _game!.phase != BidPhase.bidding,
+      onReplay: () => setState(() => _intro = true),
+      child: _buildInner(context),
+    );
+  }
+
+  /// The screen itself: the names, the ready state and the round.
+  Widget _buildInner(BuildContext context) {
     if (!_started) {
       return DuelNames(
         onStart: _start,
@@ -270,6 +298,8 @@ class _BidScreenState extends State<BidScreen> {
     // cap follows the phone's width, so a 320 phone gets a digit about 110 tall.
     final Size screen = MediaQuery.sizeOf(context);
     final double cap = (screen.width / 412 * 190).clamp(120.0, 190.0);
+    // On a short phone the plate keeps the number and the two facts a bidder
+    // needs; whose turn it is is already lit on his own half.
     final bool roomForAll = screen.height >= 700;
     return MiniPlate(
       padding: EdgeInsets.symmetric(

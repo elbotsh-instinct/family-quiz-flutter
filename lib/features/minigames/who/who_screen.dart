@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/who/who_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
@@ -39,6 +42,8 @@ class _WhoScreenState extends State<WhoScreen> {
   /// False until the two team names are in, so a turn never starts on a default
   /// nobody chose.
   bool _started = false;
+  /// The explanation runs before the clock does, and again on request.
+  bool _intro = false;
   List<String> _names = <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
 
   @override
@@ -78,6 +83,10 @@ class _WhoScreenState extends State<WhoScreen> {
       _left = _game!.seconds;
       _started = true;
     });
+  }
+
+  void _introDone() {
+    setState(() => _intro = false);
   }
 
   void _runClock() {
@@ -156,6 +165,24 @@ class _WhoScreenState extends State<WhoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final MiniIdentity identity = kMiniIdentities['who']!;
+    if (_intro) {
+      return MiniIntro(
+        identity: identity,
+        beats: introBeatsFor('who'),
+        onDone: _introDone,
+      );
+    }
+    return MiniIntroReplay(
+      identity: identity,
+      visible: _game == null || _game!.phase != WhoPhase.play,
+      onReplay: () => setState(() => _intro = true),
+      child: _buildInner(context),
+    );
+  }
+
+  /// The screen itself: the names, the ready state and the round.
+  Widget _buildInner(BuildContext context) {
     if (!_started) {
       return DuelNames(
         onStart: _start,

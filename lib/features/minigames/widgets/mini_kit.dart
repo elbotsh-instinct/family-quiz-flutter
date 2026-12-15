@@ -158,15 +158,19 @@ class MiniClock extends StatelessWidget {
 
 /// One fact, as a chip rather than a run-on line.
 class MiniChip extends StatelessWidget {
-  const MiniChip({super.key, required this.label, this.accent = false});
+  const MiniChip({super.key, required this.label, this.accent = false, this.scale = 1});
 
   final String label;
   final bool accent;
 
+  /// Grows the chip for the intro stage, where a chip is the subject rather
+  /// than a footnote.
+  final double scale;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md * scale, vertical: AppSpacing.sm * scale),
       decoration: BoxDecoration(
         color: accent
             ? AppColors.brass.withValues(alpha: 0.14)
@@ -178,6 +182,7 @@ class MiniChip extends StatelessWidget {
         label,
         style: AppTypography.textTheme.labelMedium?.copyWith(
           color: accent ? AppColors.brassSoft : AppColors.creamDim,
+          fontSize: (AppTypography.textTheme.labelMedium?.fontSize ?? 12) * scale,
         ),
       ),
     );
@@ -265,6 +270,7 @@ class MiniAction extends StatelessWidget {
     this.primary = false,
     this.danger = false,
     this.icon,
+    this.scale = 1,
   });
 
   final String label;
@@ -272,6 +278,9 @@ class MiniAction extends StatelessWidget {
   final bool primary;
   final bool danger;
   final IconData? icon;
+
+  /// Grows the button for the intro stage.
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -296,15 +305,15 @@ class MiniAction extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 56),
+            constraints: BoxConstraints(minHeight: 56 * scale),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.md * scale),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (icon != null) ...<Widget>[
-                  Icon(icon, size: 20, color: colour),
-                  const SizedBox(width: AppSpacing.xs),
+                  Icon(icon, size: 20 * scale, color: colour),
+                  SizedBox(width: AppSpacing.xs * scale),
                 ],
                 // A label is allowed to shrink: «كرّر / غلط» with its icon is
                 // wider than half a 320dp row, and a Row with a fixed Text in it
@@ -323,6 +332,7 @@ class MiniAction extends StatelessWidget {
                           : primary
                           ? AppColors.brassSoft
                           : AppColors.creamDim,
+                      fontSize: (AppTypography.textTheme.titleMedium?.fontSize ?? 16) * scale,
                     ),
                   ),
                 ),

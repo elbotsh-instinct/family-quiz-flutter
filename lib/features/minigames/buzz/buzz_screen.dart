@@ -9,6 +9,9 @@ import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
@@ -68,6 +71,8 @@ class _BuzzScreenState extends State<BuzzScreen> {
   /// disposed notifier.
   bool _ownsGame = false;
   bool _started = false;
+  /// The explanation runs before the clock does, and again on request.
+  bool _intro = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -120,9 +125,16 @@ class _BuzzScreenState extends State<BuzzScreen> {
     setState(() {
       _names = <String>[one, two];
       _ownsGame = true;
-      _game = _newGame()..start();
+      // The countdown waits for the explanation to finish.
+      _game = _newGame();
       _started = true;
+      _intro = true;
     });
+  }
+
+  void _introDone() {
+    setState(() => _intro = false);
+    _game?.start();
     _runCountdown();
   }
 
@@ -245,6 +257,24 @@ class _BuzzScreenState extends State<BuzzScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final MiniIdentity identity = kMiniIdentities['buzz']!;
+    if (_intro) {
+      return MiniIntro(
+        identity: identity,
+        beats: introBeatsFor('buzz'),
+        onDone: _introDone,
+      );
+    }
+    return MiniIntroReplay(
+      identity: identity,
+      visible: _game == null || _game!.phase == BuzzPhase.ready || _game!.phase == BuzzPhase.finished,
+      onReplay: () => setState(() => _intro = true),
+      child: _buildInner(context),
+    );
+  }
+
+  /// The screen itself: the names, the ready state and the round.
+  Widget _buildInner(BuildContext context) {
     if (!_started) {
       return DuelNames(
         onStart: _start,

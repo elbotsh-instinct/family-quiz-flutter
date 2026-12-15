@@ -4,6 +4,9 @@ import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/bus/bus_game.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
@@ -38,6 +41,8 @@ class _BusScreenState extends State<BusScreen> {
   Timer? _clock;
   int _left = 120;
   bool _started = false;
+  /// The explanation runs before the clock does, and again on request.
+  bool _intro = false;
 
   /// «وقّف» ends the writing for both teams, so it takes two taps: the first one
   /// asks, the second one stops. A single stray tap used to throw the round away
@@ -83,6 +88,10 @@ class _BusScreenState extends State<BusScreen> {
       _left = _game!.seconds;
       _started = true;
     });
+  }
+
+  void _introDone() {
+    setState(() => _intro = false);
   }
 
   void _runClock() {
@@ -189,6 +198,24 @@ class _BusScreenState extends State<BusScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final MiniIdentity identity = kMiniIdentities['bus']!;
+    if (_intro) {
+      return MiniIntro(
+        identity: identity,
+        beats: introBeatsFor('bus'),
+        onDone: _introDone,
+      );
+    }
+    return MiniIntroReplay(
+      identity: identity,
+      visible: _game == null || _game!.phase != BusPhase.play,
+      onReplay: () => setState(() => _intro = true),
+      child: _buildInner(context),
+    );
+  }
+
+  /// The screen itself: the names, the ready state and the round.
+  Widget _buildInner(BuildContext context) {
     if (!_started) {
       return DuelNames(
         onStart: _start,
