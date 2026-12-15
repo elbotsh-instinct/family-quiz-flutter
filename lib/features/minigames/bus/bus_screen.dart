@@ -221,7 +221,7 @@ class _BusScreenState extends State<BusScreen> {
               _header(game),
               const SizedBox(height: AppSpacing.sm),
               Expanded(child: _middle(game)),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.md),
               _footer(game),
             ],
           ),
@@ -289,7 +289,11 @@ class _BusScreenState extends State<BusScreen> {
         // under the «الحرف» label. A brass tile at a fixed size carries the letter
         // and the categories sit right under it, and the card sizes to them both
         // instead of standing on empty background.
-        return Center(
+        // The card sits on the buttons, not in the middle of the band: centred,
+        // it left a gap of nothing between itself and the row that belongs with
+        // it, and the spare height now sits above, under the header.
+        return Align(
+          alignment: Alignment.bottomCenter,
           child: MiniPlate(
             label: MinigamesStrings.busLetterLabel,
             child: Column(

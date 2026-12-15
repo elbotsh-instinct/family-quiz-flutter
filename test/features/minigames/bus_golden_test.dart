@@ -60,7 +60,12 @@ void main() {
 
   testWidgets('bus play at 412x915', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
-    await shoot(tester, newGame()..reveal(), 'bus_play_android');
+    // Band off, on purpose: the letter card sizes to the letter and its
+    // categories, and the spare height of a tall phone sits above it under the
+    // header rather than being swallowed by an inflated card. A card stretched
+    // to fill the screen put the letter at the top and the categories at the
+    // bottom of a box the height of the phone, which reads worse than the air.
+    await shoot(tester, newGame()..reveal(), 'bus_play_android', band: false);
   });
 
   testWidgets('bus score at 412x915', (WidgetTester tester) async {
