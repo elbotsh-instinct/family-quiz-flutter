@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.7 — the update installs again
+
+- App 0.1.7+8. The APK is signed with the family release key on the runner, the same key that
+  signed 0.1.0 through 0.1.5, so a phone that already has the app installs this one in place and
+  keeps its data.
+- Why 0.1.6 failed to install: it was the first build made on the runner, and the runner had no
+  keystore, so Gradle fell back to the debug key. Android refuses an update whose signing
+  certificate differs from the installed copy and says "App not installed".
+- The workflow now refuses to build without the keystore secret, and after the build it checks the
+  APK's certificate SHA-256 against the release key and fails if they differ. Neither failure can
+  publish a release.
+
 ## 0.1.4 — content pack and updater
 
 - App 0.1.4+5, built from bundle commit `580e777`.

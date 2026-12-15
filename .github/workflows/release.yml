@@ -3,6 +3,13 @@ name: release
 # A tag is the only thing that produces a build. The app updates itself from
 # `releases/latest/download/update.json`, so a release that is missing that file
 # is a release the phone cannot see.
+#
+# The APK must carry the family release key on every build. Android refuses to
+# install an update whose signing certificate differs from the installed copy
+# ("App not installed"), so a runner that quietly falls back to the debug key
+# breaks every phone that already has the app. The keystore is not in the repo;
+# it arrives as the ANDROID_SIGNING_BUNDLE_B64 secret, and both the missing
+# secret and a wrong signing identity fail the run instead of shipping.
 on:
   push:
     tags:
@@ -11,6 +18,11 @@ on:
 
 permissions:
   contents: write
+
+env:
+  # SHA-256 of the family release certificate (CN=Family Quiz). The build is
+  # checked against it before anything is published.
+  RELEASE_CERT_SHA256: 49963a91bb7c2e3a6304ae31e2ea353b2159ac882aaa1ce4c8e8e8113702ebf8
 
 jobs:
   apk:
@@ -28,6 +40,19 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Unpack the signing keystore
+        env:
+          SIGNING_BUNDLE_B64: ${{ secrets.ANDROID_SIGNING_BUNDLE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIGNING_BUNDLE_B64:-}" ]; then
+            echo "::error::ANDROID_SIGNING_BUNDLE_B64 is empty. Not building: without it the release is debug-signed and every installed phone rejects the update."
+            exit 1
+          fi
+          echo "$SIGNING_BUNDLE_B64" | base64 -d | tar xz -C android
+          test -f android/key.properties || { echo "::error::android/key.properties missing from the signing bundle"; exit 1; }
+          test -f android/app/family-quiz-release.jks || { echo "::error::the keystore is missing from the signing bundle"; exit 1; }
+
       - name: Resolve dependencies
         run: flutter pub get
 
@@ -39,6 +64,18 @@ jobs:
 
       - name: Build the release APK
         run: flutter build apk --release
+
+      - name: Check the signing identity
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          if [ "$ACTUAL" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error::The APK is signed by $ACTUAL, not the family release key. Installing it over an existing copy would fail."
+            exit 1
+          fi
+          echo "signed by the family release key: $ACTUAL"
 
       - name: Write update.json
         run: |
