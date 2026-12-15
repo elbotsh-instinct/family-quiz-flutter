@@ -8,6 +8,7 @@ import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,7 +124,7 @@ class _BusScreenState extends State<BusScreen> {
       return;
     }
     game.reveal();
-    unawaited(SoundService.instance.play(SoundCue.tap));
+    MiniSound.fire(MiniCue.busPencil);
     if (game.timed) {
       _left = game.seconds;
       _runClock();
@@ -151,7 +152,7 @@ class _BusScreenState extends State<BusScreen> {
     _clock?.cancel();
     _clock = null;
     game.stop();
-    unawaited(SoundService.instance.play(SoundCue.stamp));
+    MiniSound.fire(MiniCue.busSlap);
   }
 
   void _newLetter() {
@@ -160,7 +161,7 @@ class _BusScreenState extends State<BusScreen> {
       return;
     }
     game.newLetter();
-    unawaited(SoundService.instance.play(SoundCue.tap));
+    MiniSound.fire(MiniCue.busSheet);
   }
 
   void _clear(int category, int team) {
@@ -187,7 +188,11 @@ class _BusScreenState extends State<BusScreen> {
       return;
     }
     game.done();
-    unawaited(SoundService.instance.play(game.winner == null ? SoundCue.stamp : SoundCue.win));
+    if (game.winner == null) {
+      MiniSound.fire(MiniCue.busStamp);
+    } else {
+      unawaited(SoundService.instance.play(SoundCue.win));
+    }
   }
 
   @override

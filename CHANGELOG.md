@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.14 — every game with its own sound
+
+- The mini-games now play the fifteen effects that arrived in 0.1.13. A palm lands on the desk when a
+  choice is locked in صح أو غلط, with a bell for a right answer and a thud for a wrong one. The hammer
+  comes down on every bid in المزايدة. The stamp presses onto the sheet in أتوبيس and a pen crosses it
+  when the answers go up. A card turns as the tablet is handed over in مين أنا, a tile goes down in
+  أطول سلسلة, a stone in الذكر بالدور, a step onto a cell in الطريق, the light and the button in
+  سؤال السرعة, and one tick per second wherever the clock already ticked.
+- Five moments are silent on purpose, because their own sound has not been made yet: the horn on a
+  wrong answer in الطريق, the wooden stop on «أوقف», the letter sliding into the slot in أطول سلسلة,
+  and the paper slide and the flat palm in أتوبيس. Each of those names stays in the map, so the file
+  can be dropped in later without touching a game.
+- Four tests now hold the map to the files: every moment has an entry, every entry points at a file
+  that is in the app, every effect file has a moment behind it, and the silent list is exactly those
+  five. A name deleted from the map fails the build instead of quietly losing a sound.
+- A win still uses the app's own win cue, which has no sound file yet, so a win is the system click
+  until a win sound is recorded.
+
 ## 0.1.13 — every game in its own room
 
 - The mini-games' intros are now eight different spaces rather than one scene in eight tints: asphalt

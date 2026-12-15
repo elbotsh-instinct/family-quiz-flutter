@@ -12,6 +12,7 @@ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/tf/tf_game.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -134,7 +135,7 @@ class _TfScreenState extends State<TfScreen> {
     if (right == null) {
       return;
     }
-    unawaited(SoundService.instance.play(right ? SoundCue.correct : SoundCue.wrong));
+    MiniSound.fire(right ? MiniCue.tfRight : MiniCue.tfWrong);
     if (game.phase != TfPhase.reveal) {
       return;
     }

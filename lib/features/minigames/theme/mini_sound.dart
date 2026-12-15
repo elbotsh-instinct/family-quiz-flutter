@@ -88,40 +88,65 @@ abstract final class MiniCue {
   ];
 }
 
-/// What each placement plays today.
+/// What each placement plays.
 ///
-/// The app already has one sound service and one set of cue files, so a
-/// placement does not invent a player: it names a moment and says which
-/// existing cue that moment uses. The audio lane can add a per-game cue to
-/// [SoundCue] later and change one line here; nothing in a game moves.
-const Map<String, SoundCue> kMiniCueSound = <String, SoundCue>{
+/// Every name in [MiniCue] is here, including the ones whose own sound has not
+/// been made yet: those are null on purpose, and the game is silent at that
+/// moment rather than borrowing a sound from another moment. A name dropped
+/// from this map is a cue nobody will ever remember to add back.
+const Map<String, SoundCue?> kMiniCueSound = <String, SoundCue?>{
+  // The caption arrives, the player skips: the app's own tap, not an effect.
   MiniCue.captionIn: SoundCue.tap,
   MiniCue.introSkip: SoundCue.tap,
   MiniCue.introDone: SoundCue.tap,
-  MiniCue.roadStep: SoundCue.tap,
-  MiniCue.roadBack: SoundCue.wrong,
+
+  // ---- الطريق: the walk
+  MiniCue.roadStep: SoundCue.fxStep,
+  // The horn on a wrong answer is still missing: silence until it lands.
+  MiniCue.roadBack: null,
   MiniCue.roadWin: SoundCue.win,
-  MiniCue.tfFlip: SoundCue.tap,
-  MiniCue.tfPaddle: SoundCue.tap,
-  MiniCue.tfRight: SoundCue.correct,
-  MiniCue.tfWrong: SoundCue.wrong,
-  MiniCue.buzzLight: SoundCue.tap,
-  MiniCue.buzzPress: SoundCue.stamp,
-  MiniCue.buzzTick: SoundCue.tick,
-  MiniCue.bidGavel: SoundCue.stamp,
-  MiniCue.bidStop: SoundCue.tap,
-  MiniCue.maraToken: SoundCue.tap,
-  MiniCue.maraTick: SoundCue.tick,
-  MiniCue.chainTile: SoundCue.stamp,
-  MiniCue.chainSlot: SoundCue.tap,
-  MiniCue.chainWrong: SoundCue.wrong,
-  MiniCue.whoPass: SoundCue.tap,
-  MiniCue.whoTick: SoundCue.tick,
+
+  // ---- صح أو غلط: the referee's desk
+  MiniCue.tfFlip: SoundCue.fxFlip,
+  MiniCue.tfPaddle: SoundCue.fxSlap,
+  MiniCue.tfRight: SoundCue.fxRing,
+  MiniCue.tfWrong: SoundCue.fxThud,
+
+  // ---- سؤال السرعة: the studio
+  MiniCue.buzzLight: SoundCue.fxClick,
+  MiniCue.buzzPress: SoundCue.fxBuzzPress,
+  MiniCue.buzzTick: SoundCue.fxTick,
+
+  // ---- المزايدة: the auction
+  MiniCue.bidGavel: SoundCue.fxKnock,
+  // The wooden stop on «أوقف» is still missing.
+  MiniCue.bidStop: null,
+
+  // ---- الذكر بالدور: the cloth table
+  MiniCue.maraToken: SoundCue.fxStone,
+  MiniCue.maraTick: SoundCue.fxTick,
+
+  // ---- أطول سلسلة: the rail
+  MiniCue.chainTile: SoundCue.fxTile,
+  // The slot slide is still missing.
+  MiniCue.chainSlot: null,
+  MiniCue.chainWrong: SoundCue.fxBuzzWrong,
+
+  // ---- مين أنا: the room
+  MiniCue.whoPass: SoundCue.fxPageTurn,
+  MiniCue.whoTick: SoundCue.fxTick,
+  // The cheer when the word gets through needs a real recording. Until it
+  // lands the app's own right-answer chime stands in, because it is a sound
+  // made for exactly this, not a borrowed one.
   MiniCue.whoCorrect: SoundCue.correct,
-  MiniCue.busSheet: SoundCue.tap,
-  MiniCue.busStamp: SoundCue.stamp,
-  MiniCue.busPencil: SoundCue.tap,
-  MiniCue.busSlap: SoundCue.stamp,
+
+  // ---- أتوبيس كومبليت: the paper
+  // The paper slide is still missing.
+  MiniCue.busSheet: null,
+  MiniCue.busStamp: SoundCue.fxPress,
+  MiniCue.busPencil: SoundCue.fxPen,
+  // A palm flat on the table is still missing.
+  MiniCue.busSlap: null,
 };
 
 /// The seam between the games and the sound files.

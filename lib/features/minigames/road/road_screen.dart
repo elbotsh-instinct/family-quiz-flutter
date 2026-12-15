@@ -14,6 +14,7 @@ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -182,7 +183,7 @@ class _RoadScreenState extends State<RoadScreen> {
       return;
     }
     final bool right = game.answer(choice);
-    unawaited(SoundService.instance.play(right ? SoundCue.correct : SoundCue.wrong));
+    MiniSound.fire(right ? MiniCue.roadStep : MiniCue.roadBack);
     _beat?.cancel();
     if (game.phase == RoadPhase.finished) {
       _beat = Timer(const Duration(milliseconds: 700), () {

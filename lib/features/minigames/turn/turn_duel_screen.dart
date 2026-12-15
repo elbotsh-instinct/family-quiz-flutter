@@ -12,6 +12,7 @@ import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
@@ -224,7 +225,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       return;
     }
     game.say();
-    unawaited(SoundService.instance.play(SoundCue.tap));
+    MiniSound.fire(
+      widget.kind == TurnDuelKind.chain ? MiniCue.chainTile : MiniCue.maraToken,
+    );
     _runClock();
   }
 
@@ -236,7 +239,13 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     _clock?.cancel();
     _clock = null;
     game.bad();
-    unawaited(SoundService.instance.play(SoundCue.wrong));
+    if (widget.kind == TurnDuelKind.chain) {
+      // أطول سلسلة has its own buzzer. الذكر بالدور has no wrong sound of its
+      // own yet, so it keeps the app's until the audio lane makes one.
+      MiniSound.fire(MiniCue.chainWrong);
+    } else {
+      unawaited(SoundService.instance.play(SoundCue.wrong));
+    }
   }
 
   /// Takes back the last «قلت»: a mis-tap on the count button must not become a
@@ -362,7 +371,13 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                     : MinigamesStrings.bidChangeTopic,
                 onTap: () {
                   game.newPrompt();
-                  unawaited(SoundService.instance.play(SoundCue.tap));
+                  if (widget.kind == TurnDuelKind.chain) {
+                    // The letter sliding into the slot: silent until that sound
+                    // is made, rather than a tap standing in for it.
+                    MiniSound.fire(MiniCue.chainSlot);
+                  } else {
+                    unawaited(SoundService.instance.play(SoundCue.tap));
+                  }
                 },
               ),
             ),

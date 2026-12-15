@@ -25,6 +25,57 @@ enum SoundCue {
 
   /// A stamp landing — the one place the motion rules allow an overshoot.
   stamp,
+
+  // ---- The mini-games' fifteen effects.
+  //
+  // Each one is a file in assets/audio. Which moment plays which is the
+  // mini-games' business, in features/minigames/theme/mini_sound.dart; this
+  // list only says what the app can play.
+
+  /// A palm flat on a desk.
+  fxSlap,
+
+  /// A hammer coming down.
+  fxKnock,
+
+  /// A rubber stamp pressed onto paper.
+  fxPress,
+
+  /// A card turned and handed over.
+  fxPageTurn,
+
+  /// A tile laid into a row.
+  fxTile,
+
+  /// A stone set down on a table.
+  fxStone,
+
+  /// One second of a countdown.
+  fxTick,
+
+  /// A right answer: one small bell.
+  fxRing,
+
+  /// A wrong answer: a thud under the plate.
+  fxThud,
+
+  /// A buzzer under a thumb.
+  fxBuzzPress,
+
+  /// One step onto a cell.
+  fxStep,
+
+  /// A plate flipping over.
+  fxFlip,
+
+  /// A pen crossing paper.
+  fxPen,
+
+  /// Lighter than a button: a light coming on.
+  fxClick,
+
+  /// The buzzer for a word that was wrong.
+  fxBuzzWrong,
 }
 
 /// What the service needs from one cue's player, and nothing else.
@@ -92,6 +143,21 @@ class SoundService {
     SoundCue.wrong: 'assets/audio/wrong.wav',
     SoundCue.win: 'assets/audio/win.wav',
     SoundCue.stamp: 'assets/audio/stamp.wav',
+    SoundCue.fxSlap: 'assets/audio/ml_fx_paddle_slap.wav',
+    SoundCue.fxKnock: 'assets/audio/ml_fx_hammer_knock.wav',
+    SoundCue.fxPress: 'assets/audio/ml_fx_stamp_press.wav',
+    SoundCue.fxPageTurn: 'assets/audio/ml_fx_paper_turn.wav',
+    SoundCue.fxTile: 'assets/audio/ml_fx_tile_click.wav',
+    SoundCue.fxStone: 'assets/audio/ml_fx_stone_click.wav',
+    SoundCue.fxTick: 'assets/audio/ml_fx_tick.wav',
+    SoundCue.fxRing: 'assets/audio/ml_fx_ring_right.wav',
+    SoundCue.fxThud: 'assets/audio/ml_fx_thud_wrong.wav',
+    SoundCue.fxBuzzPress: 'assets/audio/ml_fx_button_press.wav',
+    SoundCue.fxStep: 'assets/audio/ml_fx_step_cell.wav',
+    SoundCue.fxFlip: 'assets/audio/ml_fx_card_turn.wav',
+    SoundCue.fxPen: 'assets/audio/ml_fx_pen_paper.wav',
+    SoundCue.fxClick: 'assets/audio/ml_fx_light_click.wav',
+    SoundCue.fxBuzzWrong: 'assets/audio/ml_fx_buzzer_wrong.wav',
   };
 
   final AssetBundle _bundle;
@@ -184,12 +250,27 @@ class SoundService {
       switch (cue) {
         case SoundCue.tap:
         case SoundCue.tick:
+        case SoundCue.fxPageTurn:
+        case SoundCue.fxTile:
+        case SoundCue.fxStone:
+        case SoundCue.fxTick:
+        case SoundCue.fxBuzzPress:
+        case SoundCue.fxStep:
+        case SoundCue.fxFlip:
+        case SoundCue.fxPen:
+        case SoundCue.fxClick:
           await HapticFeedback.selectionClick();
         case SoundCue.correct:
         case SoundCue.win:
+        case SoundCue.fxRing:
           await HapticFeedback.mediumImpact();
         case SoundCue.wrong:
         case SoundCue.stamp:
+        case SoundCue.fxSlap:
+        case SoundCue.fxKnock:
+        case SoundCue.fxPress:
+        case SoundCue.fxThud:
+        case SoundCue.fxBuzzWrong:
           await HapticFeedback.heavyImpact();
       }
     } catch (error) {

@@ -7,6 +7,7 @@ import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/who/who_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
@@ -110,7 +111,7 @@ class _WhoScreenState extends State<WhoScreen> {
       return;
     }
     game.startTurn();
-    unawaited(SoundService.instance.play(SoundCue.tap));
+    MiniSound.fire(MiniCue.whoPass);
   }
 
   /// The explainer is holding the tablet: the clock starts and the first word

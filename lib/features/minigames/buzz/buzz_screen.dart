@@ -14,6 +14,7 @@ import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -154,7 +155,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
   void _runCountdown() {
     _stopClocks();
     setState(() => _count = 3);
-    unawaited(SoundService.instance.play(SoundCue.tick));
+    MiniSound.fire(MiniCue.buzzTick);
     _countdownTick = Timer.periodic(const Duration(milliseconds: 700), (
       Timer timer,
     ) {
@@ -164,7 +165,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
       }
       if (_count > 1) {
         setState(() => _count--);
-        unawaited(SoundService.instance.play(SoundCue.tick));
+        MiniSound.fire(MiniCue.buzzTick);
         return;
       }
       timer.cancel();
@@ -176,7 +177,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
             return;
           }
           _game?.arm();
-          unawaited(SoundService.instance.play(SoundCue.stamp));
+          MiniSound.fire(MiniCue.buzzLight);
         },
       );
     });
@@ -199,7 +200,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
       }
       return;
     }
-    unawaited(SoundService.instance.play(SoundCue.tap));
+    MiniSound.fire(MiniCue.buzzPress);
     _startAnswerClock();
   }
 

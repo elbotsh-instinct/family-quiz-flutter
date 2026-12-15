@@ -13,6 +13,7 @@ import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -143,7 +144,7 @@ class _BidScreenState extends State<BidScreen> {
       return;
     }
     game.raise(player, amount);
-    unawaited(SoundService.instance.play(SoundCue.tap));
+    MiniSound.fire(MiniCue.bidGavel);
   }
 
   void _stop(int player) {
@@ -154,7 +155,7 @@ class _BidScreenState extends State<BidScreen> {
     game.stop(player);
     if (game.phase == BidPhase.naming) {
       setState(_ticked.clear);
-      unawaited(SoundService.instance.play(SoundCue.stamp));
+      MiniSound.fire(MiniCue.bidStop);
       _runClock(game);
     }
   }
