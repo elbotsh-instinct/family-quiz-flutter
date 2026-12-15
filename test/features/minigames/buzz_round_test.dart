@@ -1,5 +1,6 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +28,9 @@ void main() {
     // The names screen: start on the defaults.
     expect(find.text(MinigamesStrings.startRace), findsOneWidget);
     await tester.tap(find.text(MinigamesStrings.startRace));
+    await tester.pump();
+    // The intro runs before the clock does: one tap anywhere gets past it.
+    await tester.tap(find.byType(MiniIntro));
     await tester.pump();
 
     for (int round = 0; round < 3; round++) {
@@ -60,6 +64,9 @@ void main() {
     await tester.pumpWidget(quizFrame(BuzzScreen(onExit: () {}), state: state));
     await tester.pumpAndSettle();
     await tester.tap(find.text(MinigamesStrings.startRace));
+    await tester.pump();
+    // The intro runs before the clock does: one tap anywhere gets past it.
+    await tester.tap(find.byType(MiniIntro));
     await tester.pump();
 
     // Tap during the countdown: both players, so the question is dropped.
