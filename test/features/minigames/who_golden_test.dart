@@ -4,6 +4,7 @@ library;
 import 'dart:math';
 
 import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
@@ -46,7 +47,15 @@ void main() {
   /// spilled out of the card and was cut off at the screen edge.
   void expectNumberInsideCard(WidgetTester tester, WhoGame game) {
     final Rect card = tester.getRect(find.byType(MiniPlate));
-    final Rect number = tester.getRect(find.text('${game.got[game.turn]}'));
+    // The count is drawn in the app's own digits, so the finder has to ask for
+    // them: looking for a Latin numeral found nothing and the assertion failed
+    // for a reason that had nothing to do with the layout it measures.
+    final Rect number = tester.getRect(
+      find.descendant(
+        of: find.byType(MiniPlate),
+        matching: find.text(arabicDigits('${game.got[game.turn]}')),
+      ),
+    );
     final Rect turnLine = tester.getRect(
       find.text(MinigamesStrings.whoTimeUp(game.teams[game.turn])),
     );
@@ -105,7 +114,9 @@ void main() {
 
   testWidgets('who play at 412x915', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
-    final WhoGame game = newGame()..startTurn();
+    final WhoGame game = newGame()
+      ..startTurn()
+      ..beginTurn();
     game.gotIt();
     game.gotIt();
     game.skip();
@@ -118,14 +129,18 @@ void main() {
       random: Random(3),
       teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
       words: <String>['توم وجيري'],
-    )..startTurn();
+    )
+      ..startTurn()
+      ..beginTurn();
     game.gotIt();
     await shoot(tester, game, 'who_play_320_android');
   });
 
   testWidgets('who summary at 412x915', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
-    final WhoGame game = newGame()..startTurn();
+    final WhoGame game = newGame()
+      ..startTurn()
+      ..beginTurn();
     game.gotIt();
     game.gotIt();
     game.timeUp();
@@ -135,7 +150,9 @@ void main() {
 
   testWidgets('who summary at 320x568', (WidgetTester tester) async {
     await useViewport(tester, const Size(320, 568));
-    final WhoGame game = newGame()..startTurn();
+    final WhoGame game = newGame()
+      ..startTurn()
+      ..beginTurn();
     game.gotIt();
     game.gotIt();
     game.timeUp();
