@@ -1,3 +1,6 @@
+@Tags(<String>['golden'])
+library;
+
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/modes/mode_registry.dart';

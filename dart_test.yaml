@@ -1,6 +1,7 @@
 tags:
   golden:
-    description: Golden-image tests; run explicitly with --update-goldens.
+    description: Golden-image tests; run them deliberately with the golden tag.
+    skip: "golden: run it deliberately with `flutter test --run-skipped -t golden`"
   live:
     description: Talks to the published site; never part of the default run.
     skip: "live: run it deliberately with `flutter test --run-skipped -t live`"

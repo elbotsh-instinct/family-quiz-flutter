@@ -1,3 +1,6 @@
+@Tags(<String>['golden'])
+library;
+
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';

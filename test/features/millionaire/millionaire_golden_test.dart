@@ -1,3 +1,6 @@
+@Tags(<String>['golden'])
+library;
+
 import 'dart:io';
 import 'dart:math';
 

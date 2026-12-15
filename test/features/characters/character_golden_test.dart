@@ -1,3 +1,6 @@
+@Tags(<String>['golden'])
+library;
+
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
