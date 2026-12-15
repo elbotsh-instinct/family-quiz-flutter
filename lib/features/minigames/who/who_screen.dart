@@ -12,12 +12,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «مين أنا؟» on screen: one word, a ring of sixty seconds and two big taps.
-///
-/// The rules live in [WhoGame]; this file draws them and owns the two things the
-/// rules cannot: the clock that ticks and the sounds. The phone is held by the
-/// team that is explaining, so the word is the largest thing on it and the two
-/// taps are wide enough for a thumb holding the phone one-handed.
 class WhoScreen extends StatefulWidget {
   const WhoScreen({super.key, required this.onExit, this.game});
 

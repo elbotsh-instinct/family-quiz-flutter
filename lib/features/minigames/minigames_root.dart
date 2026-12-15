@@ -16,7 +16,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One evening: three games back to back, the wins adding up.
 class _Evening {
   _Evening({required this.names, required this.queue});
 

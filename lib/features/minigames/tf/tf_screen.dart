@@ -16,12 +16,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «صح أو غلط بالسرعة» on screen: ten statements, both players on the same one.
-///
-/// The rules live in [TfGame]; this file draws them and owns the beat between a
-/// verdict and the next statement. Each player gets a full-width row with the two
-/// taps, so a phone held between two people has a target for each of them and no
-/// one has to reach across the screen.
 class TfScreen extends StatefulWidget {
   const TfScreen({super.key, required this.onExit, this.game, this.seatStore});
 

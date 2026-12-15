@@ -18,12 +18,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «سؤال السرعة» on screen: the countdown, the question and the two buzzers.
-///
-/// The rules live in [BuzzGame]; this file owns the clocks (the 3-2-1, the pause
-/// before the question, the ten seconds to answer) and the sounds. The countdown
-/// is the biggest thing on the screen because it is read at arm's length across a
-/// table, and a locked-out player is told in words why, not just dimmed.
 class BuzzScreen extends StatefulWidget {
   const BuzzScreen({
     super.key,

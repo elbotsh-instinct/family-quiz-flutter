@@ -12,11 +12,16 @@ import 'package:material_ui/material_ui.dart';
 @immutable
 class MiniIdentity {
   const MiniIdentity({
+    required this.id,
     required this.accent,
     required this.curve,
     required this.pulse,
     required this.motif,
   });
+
+  /// Which game this is. The identity carries it so a screen that already holds
+  /// an identity can find its theme without being told twice.
+  final String id;
 
   /// The one colour this game owns. Muted on purpose, so eight of them still
   /// sit inside the warm room instead of turning it into a paint box.
@@ -72,48 +77,56 @@ enum MiniMotif {
 /// One identity per game id, so a screen asks for its own and nothing else.
 const Map<String, MiniIdentity> kMiniIdentities = <String, MiniIdentity>{
   'road': MiniIdentity(
+    id: 'road',
     accent: Color(0xFF8AAE74),
     curve: Curves.easeInOutCubic,
     pulse: Duration(milliseconds: 1400),
     motif: MiniMotif.lane,
   ),
   'tf': MiniIdentity(
+    id: 'tf',
     accent: Color(0xFF5FA8AE),
     curve: Curves.easeOutBack,
     pulse: Duration(milliseconds: 900),
     motif: MiniMotif.snap,
   ),
   'buzz': MiniIdentity(
+    id: 'buzz',
     accent: Color(0xFFD9614F),
     curve: Curves.easeOutExpo,
     pulse: Duration(milliseconds: 760),
     motif: MiniMotif.burst,
   ),
   'bid': MiniIdentity(
+    id: 'bid',
     accent: AppColors.brass,
     curve: Curves.easeInOutQuint,
     pulse: Duration(milliseconds: 1150),
     motif: MiniMotif.gavel,
   ),
   'mara': MiniIdentity(
+    id: 'mara',
     accent: Color(0xFFB07FC0),
     curve: Curves.easeOutSine,
     pulse: Duration(milliseconds: 1600),
     motif: MiniMotif.turn,
   ),
   'chain': MiniIdentity(
+    id: 'chain',
     accent: Color(0xFFC98B3E),
     curve: Curves.easeOutQuad,
     pulse: Duration(milliseconds: 1000),
     motif: MiniMotif.rung,
   ),
   'who': MiniIdentity(
+    id: 'who',
     accent: Color(0xFF9DBA63),
     curve: Curves.easeInOutSine,
     pulse: Duration(milliseconds: 1200),
     motif: MiniMotif.handoff,
   ),
   'bus': MiniIdentity(
+    id: 'bus',
     accent: Color(0xFF6A8FC0),
     curve: Curves.easeOutCirc,
     pulse: Duration(milliseconds: 1300),

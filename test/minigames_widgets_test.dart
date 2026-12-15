@@ -1,9 +1,3 @@
-// Assertions, not pictures.
-//
-// Every check in this file reads a value off the widget tree: a font size, a
-// height, a count, the letter on the ladder, or the absence of a layout
-// overflow. None of them compares a screenshot, so none of them can pass just
-// because the picture was written by the same run.
 import 'dart:math';
 
 import 'package:family_quiz/core/theme/app_theme.dart';
@@ -17,6 +11,8 @@ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/mini_game.dart';
 import 'package:family_quiz/features/minigames/minigames_root.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_screen.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
@@ -889,5 +885,40 @@ void main() {
         }
       }
     });
+  });
+
+  // The sound hooks exist now so wiring the effects is a file drop. This asserts
+  // the moments, not the files: the beat's cue goes off as the beat starts, and
+  // skipping says so before it says it is done.
+  testWidgets('الانترو بيعلّم الكيوهات في وقتها', (WidgetTester tester) async {
+    MiniSound.reset();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: MiniIntro(
+          identity: kMiniIdentities['road']!,
+          beats: introBeatsFor('road'),
+          autoPlay: false,
+          onDone: () {},
+        ),
+      ),
+    ));
+    expect(MiniSound.didFire(MiniCue.roadStep), isTrue,
+        reason: 'أول خطوة في انترو الطريق لازم تفير كيو الخطوة');
+    await tester.tap(find.byType(MiniIntro));
+    await tester.pump();
+    expect(MiniSound.fired, contains(MiniCue.introSkip));
+    expect(MiniSound.fired, contains(MiniCue.introDone));
+    MiniSound.reset();
+  });
+
+  // A theme has to change the space, not just the tint: every game must name a
+  // different room, and the two games that share a screen must not share one.
+  test('كل لعبة ليها مساحة مختلفة واللي بيشاركوا شاشة مش بيشاركوا مساحة', () {
+    final Set<MiniSpace> spaces = kMiniThemes.values.map((MiniTheme t) => t.space).toSet();
+    expect(spaces.length, kMiniThemes.length, reason: 'مفيش مساحتين متكررين');
+    expect(kMiniThemes['mara']!.space, isNot(kMiniThemes['chain']!.space));
+    expect(kMiniThemes.length, 8);
   });
 }

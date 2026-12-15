@@ -12,12 +12,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «أتوبيس كومبليت» on screen: the letter, the seven boxes, then the table where
-/// the two teams agree what each answer is worth.
-///
-/// The writing is on paper, so the screen's job is the letter and the scoring.
-/// The letter is the largest thing on it while the teams are writing; the table
-/// is the whole screen while they are judging.
 class BusScreen extends StatefulWidget {
   const BusScreen({super.key, required this.onExit, this.game});
 
@@ -321,8 +315,14 @@ class _BusScreenState extends State<BusScreen> {
         // middle of a tall phone is the wrong size for the job, and growing the
         // card to swallow the height with nothing in it would be the wrong fix.
         // The categories sit right under it and the buttons stay at the bottom.
-        return Center(
-          child: MiniPlate(
+        // The card sits at the foot of the sheet, not in the middle of it: the
+        // ruled paper above it is the page the teams write on, and a sheet with
+        // nothing under the card looks like a mistake.
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: MiniPlate(
             label: MinigamesStrings.busLetterLabel,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -372,6 +372,7 @@ class _BusScreenState extends State<BusScreen> {
                   children: <Widget>[for (final String category in game.categories) _chip(category)],
                 ),
               ],
+            ),
             ),
           ),
         );

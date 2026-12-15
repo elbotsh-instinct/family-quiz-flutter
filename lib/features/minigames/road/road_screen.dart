@@ -18,12 +18,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «الطريق» on screen: the track, the dial and the question card.
-///
-/// The rules live in [RoadGame]; this file draws it and owns the two things the
-/// rules cannot: the beat between the verdict and the next turn, and the sounds.
-/// A phone passed around a table is the target, so every control is a full-width
-/// target of at least 56 logical pixels and nothing needs a second hand.
 class RoadScreen extends StatefulWidget {
   const RoadScreen({super.key, required this.onExit, this.game, this.seatStore});
 

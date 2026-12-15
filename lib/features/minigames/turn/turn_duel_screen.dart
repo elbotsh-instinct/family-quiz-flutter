@@ -17,13 +17,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «الذكر بالدور» and «أطول سلسلة» on screen. One screen, because the two games
-/// are one engine: a prompt, ten seconds each, and the first to stumble loses.
-///
-/// The clock lives here and the rules live in [TurnDuelGame]. The prompt is the
-/// biggest thing on the screen — a category or a letter, whichever this round
-/// asks for — and the player on turn is the only lit row, with «قلت» and «كرّر /
-/// غلط» on it.
 class TurnDuelScreen extends StatefulWidget {
   const TurnDuelScreen({
     super.key,

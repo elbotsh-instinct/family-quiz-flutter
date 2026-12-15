@@ -2,20 +2,19 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_space.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One thing the intro shows, with the words that say it.
-///
-/// The build gets the beat's own progress from 0 to 1, so every intro is a
-/// short animation of the game's real objects rather than a slide of text: the
-/// words say what is happening, and the thing on screen is doing it.
 @immutable
 class MiniIntroBeat {
   const MiniIntroBeat({
     required this.caption,
     required this.build,
     this.hold = const Duration(milliseconds: 2200),
+    this.cue,
   });
 
   /// Read in about two seconds, while something moves. Short on purpose: a
@@ -28,6 +27,11 @@ class MiniIntroBeat {
   final Widget Function(BuildContext context, double t, double s) build;
 
   final Duration hold;
+
+  /// The sound this beat fires as it starts, from [MiniCue]. Null is silent,
+  /// which is the right answer until the effects land: the hook points exist
+  /// now so wiring them is a file drop, not a code change.
+  final String? cue;
 }
 
 /// The explanation every mini-game opens with: motion, a caption per beat, and
@@ -67,6 +71,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.beats.first.hold)
       ..addStatusListener(_onStatus);
+    MiniSound.fire(widget.beats.first.cue ?? MiniCue.captionIn);
     if (widget.autoPlay) {
       _controller.forward();
     }
@@ -92,6 +97,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
         ..duration = widget.beats[_index].hold
         ..forward(from: 0);
     });
+    MiniSound.fire(widget.beats[_index].cue ?? MiniCue.captionIn);
   }
 
   void _finish() {
@@ -99,6 +105,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
       return;
     }
     _finished = true;
+    MiniSound.fire(MiniCue.introDone);
     widget.onDone();
   }
 
@@ -106,6 +113,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
   /// not sit through it five times.
   void _skip() {
     _controller.stop();
+    MiniSound.fire(MiniCue.introSkip);
     _finish();
   }
 
@@ -115,18 +123,14 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
     // index was counted on, and an out-of-range read would throw mid-beat.
     final MiniIntroBeat beat = widget.beats[_index.clamp(0, widget.beats.length - 1)];
     final MiniIdentity id = widget.identity;
+    final MiniTheme theme = kMiniThemes[id.id]!;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _skip,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: <Color>[id.wash, AppColors.surface, const Color(0xFF0B0908)],
-            stops: const <double>[0, 0.55, 1],
-          ),
-        ),
+      // The game's own space, not a shared dark field: the room is the first
+      // thing that tells one game from another.
+      child: MiniSpaceLayer(
+        theme: theme,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -184,7 +188,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       style: AppTypography.textTheme.headlineMedium?.copyWith(
-                        color: AppColors.cream,
+                        color: theme.captionInk ?? AppColors.cream,
                         height: 1.35,
                       ),
                     ),
@@ -195,7 +199,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
                   MinigamesStrings.introSkip,
                   textAlign: TextAlign.center,
                   style: AppTypography.textTheme.bodySmall?.copyWith(
-                    color: AppColors.creamMuted,
+                    color: theme.captionMuted ?? AppColors.creamMuted,
                   ),
                 ),
               ],
@@ -385,7 +389,12 @@ class DemoChips extends StatelessWidget {
                 opacity: p.clamp(0.0, 1.0),
                 child: Transform.scale(
                   scale: 0.7 + 0.3 * p,
-                  child: MiniChip(label: labels[i], accent: i == accentAt, scale: s),
+                  child: MiniChip(
+                    label: labels[i],
+                    accent: i == accentAt,
+                    scale: s,
+                    onLight: kMiniThemes[identity.id]!.light,
+                  ),
                 ),
               );
             },
@@ -690,7 +699,12 @@ class DemoRaise extends StatelessWidget {
           opacity: settle.clamp(0.0, 1.0),
           child: Transform.scale(
             scale: 0.8 + 0.2 * settle,
-            child: MiniChip(label: MinigamesStrings.introStop, accent: true, scale: s),
+            child: MiniChip(
+              label: MinigamesStrings.introStop,
+              accent: true,
+              scale: s,
+              onLight: kMiniThemes[identity.id]!.light,
+            ),
           ),
         ),
       ],

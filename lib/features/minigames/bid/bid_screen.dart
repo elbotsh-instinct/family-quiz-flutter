@@ -17,12 +17,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «المزايدة» on screen: the topic, the number on the table, and the two players.
-///
-/// The rules live in [BidGame]; this file owns the sixty-second clock and the
-/// sounds. The number being bid is the biggest thing on the screen, because it is
-/// the thing both players are watching, and the player on turn is the only lit
-/// row so nobody raises out of turn.
 class BidScreen extends StatefulWidget {
   const BidScreen({super.key, required this.onExit, this.game, this.seatStore});
 

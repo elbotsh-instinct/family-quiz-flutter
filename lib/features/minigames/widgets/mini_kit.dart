@@ -158,7 +158,13 @@ class MiniClock extends StatelessWidget {
 
 /// One fact, as a chip rather than a run-on line.
 class MiniChip extends StatelessWidget {
-  const MiniChip({super.key, required this.label, this.accent = false, this.scale = 1});
+  const MiniChip({
+    super.key,
+    required this.label,
+    this.accent = false,
+    this.scale = 1,
+    this.onLight = false,
+  });
 
   final String label;
   final bool accent;
@@ -167,21 +173,33 @@ class MiniChip extends StatelessWidget {
   /// than a footnote.
   final double scale;
 
+  /// True when the chip sits on a light material, where a cream chip on cream
+  /// paper is not a chip. The lit chip becomes a solid gold one with dark ink.
+  final bool onLight;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.md * scale, vertical: AppSpacing.sm * scale),
       decoration: BoxDecoration(
-        color: accent
-            ? AppColors.brass.withValues(alpha: 0.14)
-            : AppColors.surface.withValues(alpha: 0.7),
+        color: onLight
+            ? (accent ? AppColors.brass : AppColors.cream.withValues(alpha: 0.55))
+            : (accent
+                ? AppColors.brass.withValues(alpha: 0.14)
+                : AppColors.surface.withValues(alpha: 0.7)),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: accent ? AppColors.brassDeep : AppColors.hairlineStrong),
+        border: Border.all(
+          color: onLight
+              ? (accent ? AppColors.brassDeep : AppColors.ink.withValues(alpha: 0.25))
+              : (accent ? AppColors.brassDeep : AppColors.hairlineStrong),
+        ),
       ),
       child: Text(
         label,
         style: AppTypography.textTheme.labelMedium?.copyWith(
-          color: accent ? AppColors.brassSoft : AppColors.creamDim,
+          color: onLight
+              ? (accent ? AppColors.onBrass : AppColors.ink.withValues(alpha: 0.75))
+              : (accent ? AppColors.brassSoft : AppColors.creamDim),
           fontSize: (AppTypography.textTheme.labelMedium?.fontSize ?? 12) * scale,
         ),
       ),

@@ -3,6 +3,9 @@ import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_space.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +24,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.roadIntroOne,
+          cue: MiniCue.roadStep,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoLane(t: 0.02, identity: identity, s: s),
             DemoLane(t: 0.10, identity: identity, s: s),
@@ -29,6 +33,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.roadIntroTwo,
+          cue: MiniCue.roadStep,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoLane(t: t, identity: identity, s: s),
             DemoLane(t: 0.06 + t * 0.4, identity: identity, s: s),
@@ -37,6 +42,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.roadIntroThree,
+          cue: MiniCue.roadStep,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoLane(t: t, identity: identity, s: s, back: true),
             DemoLane(t: 0.5, identity: identity, s: s),
@@ -45,6 +51,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.roadIntroFour,
+          cue: MiniCue.roadStep,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoLane(t: t, identity: identity, s: s),
             DemoLane(t: 0.2 + t * 0.3, identity: identity, s: s),
@@ -57,6 +64,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.tfIntroOne,
+          cue: MiniCue.tfFlip,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(
               t: t,
@@ -82,6 +90,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.tfIntroTwo,
+          cue: MiniCue.tfFlip,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -111,6 +120,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.tfIntroThree,
+          cue: MiniCue.tfFlip,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -143,6 +153,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.buzzIntroOne,
+          cue: MiniCue.buzzPress,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoClock(t: t, identity: identity, total: 3, s: s),
             DemoPair(
@@ -156,6 +167,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.buzzIntroTwo,
+          cue: MiniCue.buzzPress,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoClock(t: 0.3, identity: identity, total: 3, s: s),
             DemoPair(
@@ -169,6 +181,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.buzzIntroThree,
+          cue: MiniCue.buzzPress,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoClock(t: t, identity: identity, total: 10, s: s),
             DemoPair(
@@ -182,6 +195,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.buzzIntroFour,
+          cue: MiniCue.buzzPress,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoClock(t: 0.6, identity: identity, total: 10, s: s),
             DemoPair(
@@ -199,6 +213,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.bidIntroOne,
+          cue: MiniCue.bidGavel,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(
               t: t,
@@ -213,6 +228,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.bidIntroTwo,
+          cue: MiniCue.bidGavel,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -235,6 +251,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.bidIntroThree,
+          cue: MiniCue.bidGavel,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -257,6 +274,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.bidIntroFour,
+          cue: MiniCue.bidGavel,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoClock(t: t, identity: identity, total: 60, s: s),
             _dim(
@@ -277,6 +295,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.maraIntroOne,
+          cue: MiniCue.maraToken,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(
               t: t,
@@ -292,6 +311,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.maraIntroTwo,
+          cue: MiniCue.maraToken,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -309,6 +329,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.maraIntroThree,
+          cue: MiniCue.maraToken,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -332,6 +353,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.maraIntroFour,
+          cue: MiniCue.maraToken,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -352,6 +374,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.chainIntroOne,
+          cue: MiniCue.chainTile,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(t: t, identity: identity, text: 'ص', size: 72, s: s),
             DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroTurnOne], s: s),
@@ -359,6 +382,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.chainIntroTwo,
+          cue: MiniCue.chainTile,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(DemoPlate(t: 1, identity: identity, text: 'ص', size: 72, s: s)),
             DemoWords(t: t, identity: identity, words: const <String>['صقر', 'صاروخ'], s: s),
@@ -367,6 +391,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.chainIntroThree,
+          cue: MiniCue.chainTile,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(
               t: t,
@@ -383,6 +408,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.chainIntroFour,
+          cue: MiniCue.chainTile,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(DemoPlate(t: 1, identity: identity, text: 'ص', size: 72, s: s)),
             DemoWords(
@@ -400,6 +426,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.whoIntroOne,
+          cue: MiniCue.whoPass,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(
               t: t,
@@ -414,6 +441,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.whoIntroTwo,
+          cue: MiniCue.whoPass,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -431,6 +459,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.whoIntroThree,
+          cue: MiniCue.whoPass,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -448,6 +477,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.whoIntroFour,
+          cue: MiniCue.whoPass,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoPlate(
@@ -465,6 +495,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.whoIntroFive,
+          cue: MiniCue.whoPass,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoClock(t: t, identity: identity, total: 60, s: s),
             _dim(
@@ -484,6 +515,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
       beats.addAll(<MiniIntroBeat>[
         MiniIntroBeat(
           caption: MinigamesStrings.busIntroOne,
+          cue: MiniCue.busStamp,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(t: t, identity: identity, text: 'ب', size: 72, s: s),
             DemoGrid(
@@ -496,6 +528,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.busIntroTwo,
+          cue: MiniCue.busStamp,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(DemoPlate(t: 1, identity: identity, text: 'ب', size: 72, s: s)),
             DemoGrid(
@@ -514,6 +547,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.busIntroThree,
+          cue: MiniCue.busStamp,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(
               DemoGrid(
@@ -528,6 +562,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.busIntroFour,
+          cue: MiniCue.busStamp,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(DemoPlate(t: 1, identity: identity, text: 'ب', size: 72, s: s)),
             DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.busIntroSwap], s: s),
@@ -593,9 +628,11 @@ class MiniIntroReplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The play screen lives in the same room as its intro: the space is the
+    // theme, not a title card that ends when the game starts.
     return Stack(
       children: <Widget>[
-        child,
+        MiniSpaceLayer(theme: kMiniThemes[identity.id]!, child: child),
         if (visible)
           Positioned(
             top: AppSpacing.xs,
