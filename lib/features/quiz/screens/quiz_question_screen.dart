@@ -937,6 +937,13 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             compact: compact,
             onTap: () {
               unawaited(SoundService.instance.play(SoundCue.wrong));
+              // A reveal count that is still running must not land on the next
+              // state: it would show the answer to the team that is stealing.
+              _beat?.cancel();
+              setState(() {
+                _countdown = null;
+                _queued = false;
+              });
               if (game.current?.challengeStep == 2) {
                 game.challengeWrong();
               } else {
