@@ -48,3 +48,9 @@ other 14 are minigame captures whose tests fail before the comparison:
 
 Those are real failures with real causes, not stale baselines, and their stored
 PNGs are left alone until the causes are fixed.
+
+Four `who` baselines are gone on purpose: `who_play_320_android.png` was byte for
+byte the same file as `who_summary_320_android.png`, and `who_play_android.png`
+the same as `who_summary_android.png`. Two captures of one state protect nothing,
+and the tests that own them fail before the comparison anyway. They come back
+when the who screen is fixed and re-rendered.
