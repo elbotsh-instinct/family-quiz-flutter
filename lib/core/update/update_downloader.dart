@@ -11,6 +11,23 @@ import 'package:material_ui/material_ui.dart';
 /// Opens a byte stream for [url]. The one thing a test has to fake.
 typedef ApkStreamOpener = Stream<List<int>> Function(Uri url);
 
+/// What a ranged request came back with.
+///
+/// [honoured] is whether the server sent 206 and the tail from the byte we
+/// asked for. A server that ignores the range answers 200 with the whole file,
+/// which is not an error: the download starts again from zero, and the caller
+/// throws away the partial it was holding.
+class ApkRangeResponse {
+  const ApkRangeResponse({required this.honoured, required this.bytes});
+
+  final bool honoured;
+  final Stream<List<int>> bytes;
+}
+
+/// Asks for the file from byte [from]. Null on a downloader means resume is
+/// not available, which is what a test with a plain stream gets.
+typedef ApkRangeOpener = Future<ApkRangeResponse> Function(Uri url, int from);
+
 /// One step of a download, in the order a person sees it.
 @immutable
 sealed class UpdateDownload {
@@ -86,13 +103,24 @@ String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 /// where an installer could pick it up, and a corrupt transfer is retried once
 /// before it is reported: one bad transfer on a phone is common, two is not.
 class UpdateDownloader {
-  const UpdateDownloader({required this.directory, required this.open, this.attempts = 2});
+  const UpdateDownloader({
+    required this.directory,
+    required this.open,
+    this.openFrom,
+    this.attempts = 2,
+  });
 
   /// Where the APK is written, resolved when a download starts: the app's own
   /// directory comes from a plugin and is not available at construction time.
   final Future<Directory> Function() directory;
 
   final ApkStreamOpener open;
+
+  /// The ranged opener. When it is there, a download that was cut short
+  /// continues where it stopped instead of starting over: a 71 MB file over a
+  /// phone connection is the difference between an update that finishes and one
+  /// that never does.
+  final ApkRangeOpener? openFrom;
 
   /// One try plus one retry, for a corrupt transfer.
   final int attempts;
@@ -173,7 +201,95 @@ class UpdateDownloader {
     };
   }
 
+  /// The real ranged opener: same redirect and https rules as [httpOpener],
+  /// plus `Range: bytes=<from>-`.
+  ///
+  /// It reports whether the server honoured the range, because that decides
+  /// what the downloader does with the bytes already on disk: continue from
+  /// them, or replace them. A server that answers 200 to a range request is not
+  /// an error, it just means this one cannot resume.
+  static ApkRangeOpener httpOpenerFrom({
+    Duration connectTimeout = const Duration(seconds: 20),
+    Duration idleTimeout = const Duration(seconds: 30),
+    Duration totalTimeout = const Duration(minutes: 10),
+    int maxRedirects = 5,
+  }) {
+    return (Uri url, int from) async {
+      final HttpClient client = HttpClient()..connectionTimeout = connectTimeout;
+      final List<Timer> timers = <Timer>[];
+      void stop() {
+        for (final Timer timer in timers) {
+          timer.cancel();
+        }
+        client.close(force: true);
+      }
+
+      try {
+        Uri target = url;
+        HttpClientResponse response;
+        bool honoured = false;
+        for (int hop = 0; ; hop += 1) {
+          final HttpClientRequest request = await client.getUrl(target);
+          request.followRedirects = false;
+          if (from > 0) {
+            request.headers.set(HttpHeaders.rangeHeader, 'bytes=$from-');
+          }
+          response = await request.close();
+          final int code = response.statusCode;
+          if (code < 300 || code >= 400) {
+            if (code == HttpStatus.partialContent) {
+              honoured = true;
+              break;
+            }
+            if (code == HttpStatus.ok) {
+              honoured = false;
+              break;
+            }
+            throw HttpException('HTTP $code', uri: target);
+          }
+          final String? location = response.headers.value(HttpHeaders.locationHeader);
+          if (location == null) {
+            throw HttpException('redirect without a location', uri: target);
+          }
+          if (hop >= maxRedirects) {
+            throw HttpException('too many redirects', uri: target);
+          }
+          final Uri next = target.resolve(location);
+          if (!isSecureDownloadUrl(next)) {
+            throw HttpException('redirect leaves https: ${next.host}', uri: next);
+          }
+          target = next;
+        }
+        timers.add(Timer(totalTimeout, stop));
+        final Stream<List<int>> body = response.timeout(idleTimeout).transform(
+          StreamTransformer<List<int>, List<int>>.fromHandlers(
+            handleData: (List<int> chunk, EventSink<List<int>> sink) => sink.add(chunk),
+            handleError: (Object error, StackTrace stack, EventSink<List<int>> sink) {
+              stop();
+              sink.addError(error, stack);
+            },
+            handleDone: (EventSink<List<int>> sink) {
+              stop();
+              sink.close();
+            },
+          ),
+        );
+        return ApkRangeResponse(honoured: honoured, bytes: body);
+      } on Object {
+        stop();
+        rethrow;
+      }
+    };
+  }
+
   /// Runs the download. Emits progress, then exactly one terminal state.
+  ///
+  /// A transfer that stops partway leaves its bytes on disk, and the next
+  /// attempt asks the server for the rest of them. Nothing here deletes a
+  /// partial because the network dropped or the app went to the background: the
+  /// bytes already on the phone are the work, and a 71 MB file over mobile data
+  /// is not something to start again from zero. Only a file that is proven
+  /// wrong - too long, the wrong length, or the wrong hash - is thrown away.
   Stream<UpdateDownload> download(UpdateAsset asset, {required AppVersion version}) async* {
     Object? lastError;
     bool lastWasCorrupt = false;
@@ -183,17 +299,51 @@ class UpdateDownloader {
       final File target = File('${folder.path}/family-quiz-${asset.sha256.substring(0, 12)}.apk');
       IOSink? sink;
       bool proven = false;
+      bool discard = false;
       try {
         await folder.create(recursive: true);
-        if (target.existsSync()) {
+        int have = target.existsSync() ? await target.length() : 0;
+        if (have > asset.bytes) {
+          // Longer than the manifest says the file is: it cannot be a prefix of
+          // it, so it is not a partial worth keeping.
           await target.delete();
+          have = 0;
         }
-        sink = target.openWrite();
+        Stream<List<int>> bytes;
+        bool append = false;
+        final ApkRangeOpener? ranged = openFrom;
+        if (have > 0 && ranged != null) {
+          final ApkRangeResponse response = await ranged(asset.url, have);
+          bytes = response.bytes;
+          append = response.honoured;
+          if (!append) {
+            // The server ignored the range and is sending the whole file, so
+            // the partial is written over rather than appended to. It stays on
+            // disk until the new copy is complete, and is only replaced at the
+            // moment the write starts.
+            have = 0;
+          }
+        } else {
+          bytes = open(asset.url);
+          have = 0;
+        }
+        final int total = asset.bytes;
+        if (have > 0) {
+          yield UpdateDownloadProgress(received: have, total: total);
+        }
+        sink = target.openWrite(mode: append ? FileMode.append : FileMode.write);
         final _Sha256Accumulator digest = _Sha256Accumulator();
         int received = 0;
-        final int total = asset.bytes;
+        if (append) {
+          // What is already on disk is part of the file, so it is part of the
+          // hash. Read it once, in order, before the new bytes.
+          await for (final List<int> chunk in target.openRead(0, have)) {
+            digest.add(chunk);
+          }
+          received = have;
+        }
         bool oversized = false;
-        await for (final List<int> chunk in open(asset.url)) {
+        await for (final List<int> chunk in bytes) {
           received += chunk.length;
           if (received > total) {
             // The manifest said how big this APK is. Reading past it is the
@@ -209,6 +359,7 @@ class UpdateDownloader {
         if (oversized) {
           lastError = 'الحجم عدّى المتوقع: أكتر من $total بايت';
           lastWasCorrupt = true;
+          discard = true;
           continue;
         }
         await sink.flush();
@@ -225,6 +376,7 @@ class UpdateDownloader {
         if (got != asset.sha256) {
           lastError = 'البصمة مش مطابقة';
           lastWasCorrupt = true;
+          discard = true;
           continue;
         }
         proven = true;
@@ -237,9 +389,10 @@ class UpdateDownloader {
         if (sink != null) {
           await sink.close();
         }
-        // A file that was not proven never survives its attempt, so nothing can
-        // mistake it for a downloaded update.
-        if (!proven && target.existsSync()) {
+        // A file that was proven wrong never survives its attempt, so nothing
+        // can mistake it for a downloaded update. Anything else stays: it is a
+        // partial, and the next attempt continues from it.
+        if (!proven && discard && target.existsSync()) {
           await target.delete();
         }
       }

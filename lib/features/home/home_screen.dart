@@ -107,6 +107,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           return Directory('${base.path}/updates');
         },
         open: UpdateDownloader.httpOpener(),
+        openFrom: UpdateDownloader.httpOpenerFrom(),
       ),
       installer: widget.installer ?? const PlatformApkInstaller(),
     );

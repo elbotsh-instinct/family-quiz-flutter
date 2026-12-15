@@ -1,0 +1,185 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:family_quiz/core/update/update_downloader.dart';
+import 'package:family_quiz/core/update/update_manifest.dart';
+import 'package:family_quiz/core/update/version.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A download that is cut off partway must continue from the bytes already on
+/// disk, and the file it ends up with must be the file the manifest describes.
+///
+/// Real HTTP server, real socket, real file: the first attempt stops after half
+/// the body the way a phone losing signal stops, the second one asks for the
+/// rest with a `Range` header and the server answers 206. The proof is the hash
+/// of the file on disk at the end, not a header that was seen on the way.
+void main() {
+  late HttpServer server;
+  late Uint8List payload;
+  late String sha;
+  late Directory folder;
+  final List<String?> rangesSeen = <String?>[];
+
+  setUp(() async {
+    rangesSeen.clear();
+    payload = Uint8List.fromList(List<int>.generate(2 * 1024 * 1024, (int i) => (i * 31) % 251));
+    sha = sha256.convert(payload).toString();
+    folder = await Directory.systemTemp.createTemp('update-resume');
+
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((HttpRequest request) async {
+      final String? range = request.headers.value(HttpHeaders.rangeHeader);
+      rangesSeen.add(range);
+      final HttpResponse response = request.response;
+      if (range != null && range.startsWith('bytes=')) {
+        final int from = int.parse(range.substring('bytes='.length).split('-').first);
+        final List<int> tail = payload.sublist(from);
+        response.statusCode = HttpStatus.partialContent;
+        response.headers
+            .set(HttpHeaders.contentRangeHeader, 'bytes $from-${payload.length - 1}/${payload.length}');
+        response.contentLength = tail.length;
+        response.add(tail);
+      } else {
+        response.statusCode = HttpStatus.ok;
+        response.contentLength = payload.length;
+        response.add(payload);
+      }
+      await response.close();
+    });
+  });
+
+  tearDown(() async {
+    await server.close(force: true);
+    if (folder.existsSync()) {
+      folder.deleteSync(recursive: true);
+    }
+  });
+
+  test('a dropped transfer continues from the bytes already on disk', () async {
+    final Uri url = Uri.parse('http://127.0.0.1:${server.port}/app-release.apk');
+    final UpdateAsset asset = UpdateAsset(url: url, sha256: sha, bytes: payload.length);
+    const int cutAt = 1024 * 1024;
+
+    // The first attempt: it reads half the file and the connection dies, which
+    // is what the downloader sees on a phone that loses signal.
+    Stream<List<int>> drops(Uri target) async* {
+      final HttpClient client = HttpClient();
+      final HttpClientRequest request = await client.getUrl(target);
+      final HttpClientResponse response = await request.close();
+      int seen = 0;
+      await for (final List<int> chunk in response) {
+        seen += chunk.length;
+        yield chunk;
+        if (seen >= cutAt) {
+          client.close(force: true);
+          throw const SocketException('connection lost');
+        }
+      }
+      client.close();
+    }
+
+    Future<ApkRangeResponse> resumes(Uri target, int from) async {
+      final HttpClient client = HttpClient();
+      final HttpClientRequest request = await client.getUrl(target);
+      request.headers.set(HttpHeaders.rangeHeader, 'bytes=$from-');
+      final HttpClientResponse response = await request.close();
+      return ApkRangeResponse(
+        honoured: response.statusCode == HttpStatus.partialContent,
+        bytes: response.map((List<int> chunk) => chunk).transform(
+              StreamTransformer<List<int>, List<int>>.fromHandlers(
+                handleData: (List<int> chunk, EventSink<List<int>> sink) => sink.add(chunk),
+                handleDone: (EventSink<List<int>> sink) {
+                  client.close();
+                  sink.close();
+                },
+                handleError: (Object error, StackTrace stack, EventSink<List<int>> sink) {
+                  client.close();
+                  sink.addError(error, stack);
+                },
+              ),
+            ),
+      );
+    }
+
+    final UpdateDownloader downloader = UpdateDownloader(
+      directory: () async => folder,
+      open: drops,
+      openFrom: resumes,
+    );
+
+    final List<UpdateDownload> steps =
+        await downloader.download(asset, version: AppVersion.parse('0.1.11')).toList();
+
+    final List<UpdateDownloadFailed> failures = steps.whereType<UpdateDownloadFailed>().toList();
+    expect(failures, isEmpty, reason: failures.map((UpdateDownloadFailed f) => f.reason).join(' / '));
+
+    final UpdateReadyToInstall ready = steps.whereType<UpdateReadyToInstall>().single;
+    final List<int> written = await ready.file.readAsBytes();
+    expect(written.length, payload.length);
+    expect(sha256.convert(written).toString(), sha,
+        reason: 'the resumed file has to be the file the manifest describes');
+
+    expect(rangesSeen.length, 2, reason: 'one dropped attempt, then one resume');
+    expect(rangesSeen.first, isNull, reason: 'the first attempt asks for the whole file');
+    expect(rangesSeen.last, isNotNull, reason: 'the second attempt asks for the rest');
+    final int from = int.parse(rangesSeen.last!.substring('bytes='.length).split('-').first);
+    expect(from, greaterThan(0), reason: 'it resumes from the bytes already on disk, not from zero');
+  });
+
+  test('a server that ignores the range restarts cleanly instead of corrupting the file', () async {
+    final Uri url = Uri.parse('http://127.0.0.1:${server.port}/app-release.apk');
+    final UpdateAsset asset = UpdateAsset(url: url, sha256: sha, bytes: payload.length);
+
+    // A partial that is the right length but the wrong bytes, as a file left by
+    // a transfer that was mangled rather than cut.
+    final File partial = File('${folder.path}/family-quiz-${sha.substring(0, 12)}.apk');
+    await partial.writeAsBytes(Uint8List(cutAtLength));
+
+    Stream<List<int>> plain(Uri target) async* {
+      final HttpClient client = HttpClient();
+      final HttpClientRequest request = await client.getUrl(target);
+      final HttpClientResponse response = await request.close();
+      await for (final List<int> chunk in response) {
+        yield chunk;
+      }
+      client.close();
+    }
+
+    // A range request answered with 200 and the whole body, which is what a
+    // server without range support does.
+    Future<ApkRangeResponse> ignoresRange(Uri target, int from) async {
+      final HttpClient client = HttpClient();
+      final HttpClientRequest request = await client.getUrl(target);
+      final HttpClientResponse response = await request.close();
+      return ApkRangeResponse(
+        honoured: false,
+        bytes: response.map((List<int> chunk) => chunk).transform(
+              StreamTransformer<List<int>, List<int>>.fromHandlers(
+                handleData: (List<int> chunk, EventSink<List<int>> sink) => sink.add(chunk),
+                handleDone: (EventSink<List<int>> sink) {
+                  client.close();
+                  sink.close();
+                },
+              ),
+            ),
+      );
+    }
+
+    final UpdateDownloader downloader = UpdateDownloader(
+      directory: () async => folder,
+      open: plain,
+      openFrom: ignoresRange,
+    );
+
+    final List<UpdateDownload> steps =
+        await downloader.download(asset, version: AppVersion.parse('0.1.11')).toList();
+    final UpdateReadyToInstall ready = steps.whereType<UpdateReadyToInstall>().single;
+    final List<int> written = await ready.file.readAsBytes();
+    expect(sha256.convert(written).toString(), sha,
+        reason: 'a restarted download is still a whole file');
+  });
+}
+
+const int cutAtLength = 512 * 1024;

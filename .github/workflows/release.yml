@@ -70,49 +70,76 @@ jobs:
           fi
           exit $STATUS
 
-      - name: Build the release APK
-        run: flutter build apk --release
+      - name: Build the release APKs
+        # Per-ABI first, because that is what a phone downloads: about 22 MB
+        # instead of 71. The universal build stays as the fallback for anything
+        # whose architecture is not in the list.
+        run: |
+          flutter build apk --release --split-per-abi
+          flutter build apk --release
 
       - name: Check the signing identity
         run: |
           set -euo pipefail
-          APK="build/app/outputs/flutter-apk/app-release.apk"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
-          CERTS=$("$APKSIGNER" verify --print-certs "$APK")
-          echo "$CERTS"
-          ACTUAL=$(printf '%s\n' "$CERTS" | grep -oE '[0-9a-fA-F]{64}' | head -1 | tr 'A-F' 'a-f')
-          if [ "$ACTUAL" != "$RELEASE_CERT_SHA256" ]; then
-            echo "::error::The APK is signed by $ACTUAL, not the family release key. Installing it over an existing copy would fail."
+          shopt -s nullglob
+          APKS=(build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-*-release.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "::error::No APK was produced."
             exit 1
           fi
-          echo "signed by the family release key: $ACTUAL"
+          for APK in "${APKS[@]}"; do
+            CERTS=$("$APKSIGNER" verify --print-certs "$APK")
+            ACTUAL=$(printf '%s\n' "$CERTS" | grep -oE '[0-9a-fA-F]{64}' | head -1 | tr 'A-F' 'a-f')
+            if [ "$ACTUAL" != "$RELEASE_CERT_SHA256" ]; then
+              echo "::error::$APK is signed by $ACTUAL, not the family release key. Installing it over an existing copy would fail."
+              exit 1
+            fi
+            echo "$APK signed by the family release key: $ACTUAL"
+          done
 
       - name: Write update.json
         run: |
           set -euo pipefail
-          APK="build/app/outputs/flutter-apk/app-release.apk"
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | cut -d+ -f1)
-          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          BYTES=$(stat -c %s "$APK")
           TAG="${GITHUB_REF_NAME}"
-          cat > update.json <<JSON
-          {
-            "version": "${VERSION}",
-            "apks": {
-              "universal": {
-                "url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/app-release.apk",
-                "sha256": "${SHA}",
-                "bytes": ${BYTES}
-              }
-            }
+          OUT="build/app/outputs/flutter-apk"
+          entry() {
+            local name="$1" file="$2"
+            local sha bytes
+            sha=$(sha256sum "$file" | cut -d' ' -f1)
+            bytes=$(stat -c %s "$file")
+            printf '      "%s": {"url": "https://github.com/%s/releases/download/%s/%s", "sha256": "%s", "bytes": %s}' \
+              "$name" "$GITHUB_REPOSITORY" "$TAG" "$(basename "$file")" "$sha" "$bytes"
           }
-          JSON
-          cp "$APK" app-release.apk
+          {
+            echo '{'
+            echo '  "version": "'"$VERSION"'",'
+            echo '  "apks": {'
+            for pair in "arm64-v8a:$OUT/app-arm64-v8a-release.apk" \
+                        "armeabi-v7a:$OUT/app-armeabi-v7a-release.apk" \
+                        "x86_64:$OUT/app-x86_64-release.apk"; do
+              abi="${pair%%:*}"; file="${pair#*:}"
+              if [ -f "$file" ]; then
+                entry "$abi" "$file"; echo ','
+              fi
+            done
+            entry universal "$OUT/app-release.apk"
+            echo ''
+            echo '  }'
+            echo '}'
+          } > update.json
+          cat update.json
+          cp "$OUT"/app-*-release.apk .
+          cp "$OUT/app-release.apk" .
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             app-release.apk
+            app-arm64-v8a-release.apk
+            app-armeabi-v7a-release.apk
+            app-x86_64-release.apk
             update.json
           generate_release_notes: true

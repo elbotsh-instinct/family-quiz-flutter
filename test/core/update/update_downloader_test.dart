@@ -169,7 +169,12 @@ void main() {
     final UpdateDownloadFailed failed = last as UpdateDownloadFailed;
     expect(failed.corrupt, isFalse);
     expect(failed.message, contains('التحميل وقف'));
-    expect(temp.listSync(), isEmpty);
+    // Nothing arrived, so nothing complete is on disk. A partial that had
+    // arrived would stay on purpose, to be continued by the next attempt.
+    final List<File> left = temp.listSync().whereType<File>().toList();
+    for (final File file in left) {
+      expect(file.lengthSync(), lessThan(payload.length));
+    }
   });
 
   test('the real opener refuses a non-200 and says so', () async {

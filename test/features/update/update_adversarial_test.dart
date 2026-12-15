@@ -139,17 +139,23 @@ void _expectArabicOnly(String message) {
 }
 
 /// The updates folder must hold no APK at all unless one was proven.
-void _expectNoApk(Directory folder) {
+/// A partial is kept on purpose: it is the work a phone has already done, and
+/// the next attempt continues from it. What must never be left behind is a file
+/// the size of the whole APK that was never proven - that is a file an installer
+/// could pick up.
+void _expectNoCompleteApk(Directory folder, int fullSize) {
   if (!folder.existsSync()) {
     return;
   }
-  final List<String> left = folder
+  final List<File> left = folder
       .listSync()
       .whereType<File>()
-      .map((File file) => file.path)
-      .where((String path) => path.endsWith('.apk'))
+      .where((File file) => file.path.endsWith('.apk'))
       .toList();
-  expect(left, isEmpty, reason: 'a file that was never proven is still on disk: $left');
+  for (final File file in left) {
+    expect(file.lengthSync(), lessThan(fullSize),
+        reason: 'a full-size file that was never proven is still on disk: ${file.path}');
+  }
 }
 
 void main() {
@@ -191,7 +197,7 @@ void main() {
     installer: installer ?? _RecordingInstaller(),
   );
 
-  test('a download cut off part way fails, and leaves no file behind', () async {
+  test('a download cut off part way fails, and keeps what it got so the next try continues', () async {
     final _TruncatingServer dropped = _TruncatingServer();
     await dropped.start(_payload, 1000);
     addTearDown(dropped.stop);
@@ -211,7 +217,7 @@ void main() {
     debugPrint('   user sees: ${view.message}');
     _expectArabicOnly(view.message);
     expect(dropped.connections, 2, reason: 'a failed transfer is retried exactly once');
-    _expectNoApk(folder);
+    _expectNoCompleteApk(folder, _payload.length);
   });
 
   test('a file of the right name and the wrong size is refused', () async {
@@ -235,7 +241,7 @@ void main() {
     );
     debugPrint('   user sees: ${view.message}');
     _expectArabicOnly(view.message);
-    _expectNoApk(folder);
+    _expectNoCompleteApk(folder, _payload.length);
   });
 
   test('a file of the right size that is not the APK is refused, and never installed', () async {
@@ -258,7 +264,7 @@ void main() {
     debugPrint('   user sees: ${view.message}');
     _expectArabicOnly(view.message);
     expect(installer.handed, isEmpty, reason: 'an unproven file was handed to the installer');
-    _expectNoApk(folder);
+    _expectNoCompleteApk(folder, _payload.length);
   });
 
   test('a manifest older than the installed build is not an update', () async {
