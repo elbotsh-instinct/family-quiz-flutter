@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.13 — every game in its own room
+
+- The mini-games' intros are now eight different spaces rather than one scene in eight tints: asphalt
+  under a skyline, a leather desk in warm light, a red studio countdown, an auction hall with brass
+  plates, a paper sheet with ruled lines. The two games that share a screen deliberately do not share
+  a look.
+- The play screens sit inside their game's space too, not on the old shared background.
+- The friend in Millionaire corrects himself on one answered call in five, and on one call in sixteen
+  the house is audible behind him.
+- This release exists because 0.1.12 fixed the updater: a download that stops now continues from
+  where it stopped instead of starting again at zero, and his phone downloads about 34 MB instead of
+  71. Without that fix none of the above could reach him over a phone connection.
+- App 0.1.13+14, same release key as 0.1.12.
+
 ## 0.1.12 — the update finishes
 
 - A download that stops partway now continues from where it stopped instead of starting again at
