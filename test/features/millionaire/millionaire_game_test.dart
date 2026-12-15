@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -42,6 +43,25 @@ void main() {
   setUpAll(() => bank = loadBank());
 
   group('the run', () {
+    test('the streak counts right answers and survives a save', () {
+      final MillionaireGame game = newGame(bank);
+      expect(game.streak, 0, reason: 'a run starts with no history');
+      answer(game, correct: true);
+      expect(game.streak, 1);
+      game.next();
+      answer(game, correct: true);
+      expect(game.streak, 2);
+      // The audience reads this, so a restored run has to come back with it or
+      // the poll it shows is the poll of a run that never answered anything.
+      final MillionaireGame restored = MillionaireGame.restore(
+        bank,
+        jsonDecode(jsonEncode(game.toJson())),
+        random: Random(7),
+      );
+      expect(restored.streak, 2);
+    });
+
+
     test('climbs fifteen right answers to the top of the ladder', () {
       final MillionaireGame game = newGame(bank);
       for (int rung = 1; rung <= kMillionaireRungCount; rung += 1) {

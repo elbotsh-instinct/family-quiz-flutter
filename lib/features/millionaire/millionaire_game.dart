@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:family_quiz/features/millionaire/millionaire_audience.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
@@ -61,6 +62,11 @@ class MillionaireGame extends ChangeNotifier {
   String playerName = MillionaireStrings.defaultName;
 
   int _rung = 1;
+
+  /// Right answers in a row before this question. The audience reads it: a
+  /// family on a run believes itself more. It never survives a miss, because a
+  /// miss ends the run.
+  int _streak = 0;
   MillionairePhase _phase = MillionairePhase.asking;
   int? _chosen;
   MillionaireOutcome _outcome = MillionaireOutcome.none;
@@ -77,6 +83,8 @@ class MillionaireGame extends ChangeNotifier {
   // ---------------------------------------------------------------- getters
 
   int get rung => _rung;
+
+  int get streak => _streak;
 
   int get rungCount => kMillionaireRungCount;
 
@@ -173,6 +181,9 @@ class MillionaireGame extends ChangeNotifier {
     }
     _phase = MillionairePhase.revealed;
     _hostLine = _line(MillionaireStrings.hostReveal);
+    if (isCorrect) {
+      _streak += 1;
+    }
     if (!isCorrect) {
       _outcome = MillionaireOutcome.lost;
       _banked = millionairePayout(rung: _rung, outcome: MillionaireOutcome.lost);
@@ -243,7 +254,17 @@ class MillionaireGame extends ChangeNotifier {
           return false;
         }
       case MillionaireLifeline.audience:
-        _audience = _audienceVote(current);
+        _audience = millionaireAudiencePoll(
+          questionId: current.id,
+          tier: current.tier,
+          category: current.category,
+          rung: _rung,
+          streak: _streak,
+          fiftyUsed: _used.contains(MillionaireLifeline.fiftyFifty),
+          correctIndex: current.correctIndex,
+          removed: _removed,
+          random: _random,
+        );
       case MillionaireLifeline.phone:
         _phone = _phoneSuggestion(current);
     }
@@ -287,36 +308,6 @@ class MillionaireGame extends ChangeNotifier {
     return true;
   }
 
-  /// What the studio would have voted: the right answer most of the time, and
-  /// the split getting tighter as the ladder climbs.
-  ///
-  /// Only the answers still on the board are polled, so a share never lands on
-  /// one خمسين-خمسين took away, and the wrong answers are drawn in a fresh order
-  /// first, so the biggest share does not always sit right after the right one
-  /// and give the answer away.
-  List<int> _audienceVote(MillionaireQuestion current) {
-    final int correctShare = switch (current.tier) {
-      'easy' => 55 + _random.nextInt(26),
-      'medium' => 45 + _random.nextInt(26),
-      _ => 35 + _random.nextInt(26),
-    };
-    final List<int> wrong = <int>[
-      for (int i = 0; i < 4; i++)
-        if (i != current.correctIndex && !_removed.contains(i)) i,
-    ]..shuffle(_random);
-    final List<int> votes = List<int>.filled(4, 0);
-    votes[current.correctIndex] = correctShare;
-    int left = 100 - correctShare;
-    for (int k = 0; k < wrong.length; k += 1) {
-      final int share = k == wrong.length - 1
-          ? left
-          : (left * (40 + _random.nextInt(21)) / 100).round();
-      votes[wrong[k]] = share;
-      left -= share;
-    }
-    return votes;
-  }
-
   /// The one answer a friend on the phone suggests. Better on the easy rungs,
   /// because that is how a friend behaves.
   int _phoneSuggestion(MillionaireQuestion current) {
@@ -352,6 +343,7 @@ class MillionaireGame extends ChangeNotifier {
   Map<String, Object?> toJson() => <String, Object?>{
     'bank': bank.version,
     'rung': _rung,
+    'streak': _streak,
     'phase': _phase.name,
     'chosen': _chosen,
     'outcome': _outcome.name,
@@ -390,6 +382,7 @@ class MillionaireGame extends ChangeNotifier {
     final MillionaireGame game = MillionaireGame(bank: bank, round: round, random: random);
     game
       .._rung = ((raw['rung'] as int?) ?? 1).clamp(1, kMillionaireRungCount).toInt()
+      .._streak = raw['streak'] as int? ?? 0
       .._chosen = raw['chosen'] as int?
       .._banked = raw['banked'] as int? ?? 0
       ..playerName = raw['player'] as String? ?? MillionaireStrings.defaultName
