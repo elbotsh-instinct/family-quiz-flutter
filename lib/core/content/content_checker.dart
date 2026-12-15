@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:family_quiz/core/content/content_manifest.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
+import 'package:family_quiz/core/content/content_version.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the content check found.
@@ -44,10 +45,7 @@ class ContentCheckFailed extends ContentCheck {
 /// Numeric, because `v451` and `v99` are the case that string comparison gets
 /// backwards. A version with no number in it is not guessed at: it fails the
 /// check rather than being read as newer or older than it is.
-int? bankVersionNumber(String version) {
-  final RegExpMatch? match = RegExp(r'(\d+)\s*$').firstMatch(version.trim());
-  return match == null ? null : int.tryParse(match.group(1)!);
-}
+ContentVersion? bankVersion(String version) => ContentVersion.tryParse(version);
 
 /// Asks the content site for the newest pack and decides whether it is newer
 /// than the bank this app is playing.
@@ -65,7 +63,7 @@ class ContentChecker {
   final String currentVersion;
 
   Future<ContentCheck> check() async {
-    final int? current = bankVersionNumber(currentVersion);
+    final ContentVersion? current = bankVersion(currentVersion);
     if (current == null) {
       return ContentCheckFailed('نسخة البنك اللي شغالة مش مفهومة: $currentVersion');
     }
@@ -81,7 +79,7 @@ class ContentChecker {
     } on Object catch (error) {
       return ContentCheckFailed('ملف المحتوى مش مفهوم', detail: '$error');
     }
-    final int? latest = bankVersionNumber(manifest.version);
+    final ContentVersion? latest = bankVersion(manifest.version);
     if (latest == null) {
       return ContentCheckFailed('نسخة المحتوى المنشورة مش مفهومة: ${manifest.version}');
     }

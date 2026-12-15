@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:family_quiz/core/content/content_version.dart';
 import 'package:family_quiz/core/net/secure_url.dart';
 
 /// A content pack the app can download: one zip holding `bank.json` and the
@@ -17,10 +18,9 @@ import 'package:family_quiz/core/net/secure_url.dart';
 /// }
 /// ```
 ///
-/// `version` is the bank's own version string (`bank.json` carries `v449`
+/// `version` is the bank's own version string (`bank.json` carries `v501`
 /// today), so the pack, the bank and the footer all say the same thing.
-/// What a version may look like: `v` and digits, nothing else.
-final RegExp _versionShape = RegExp(r'^v\d+$');
+/// What a version may look like lives in one place: [ContentVersion].
 
 class ContentManifest {
   const ContentManifest({required this.version, required this.archive});
@@ -46,9 +46,9 @@ class ContentManifest {
     }
     // The version becomes a directory name under the app's support folder, and
     // that folder is deleted recursively, so it has to be a plain v<digits>.
-    if (!_versionShape.hasMatch(version.trim())) {
+    if (ContentVersion.tryParse(version) == null) {
       throw ContentManifestException(
-        '$origin has a version that is not v<digits>: ${version.trim()}',
+        '$origin has a version that is not v<digits> or v<digits><letter>: ${version.trim()}',
         origin: origin,
       );
     }

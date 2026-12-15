@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:family_quiz/core/content/content_checker.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
+import 'package:family_quiz/core/content/content_version.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -75,17 +76,28 @@ ContentChecker checker(String body, {String current = 'v451', Exception? failure
     );
 
 void main() {
-  group('version numbers', () {
-    test('are compared by their trailing number, not as text', () {
-      expect(bankVersionNumber('v451'), 451);
-      expect(bankVersionNumber('v99'), 99);
-      expect(bankVersionNumber('v99')! < bankVersionNumber('v451')!, isTrue);
-      expect(bankVersionNumber('bank-v452'), 452);
-      expect(bankVersionNumber('vNext'), isNull);
+  group('version format', () {
+    test('a letter suffix sorts after the bare number and before the next one', () {
+      ContentVersion v(String raw) => ContentVersion.tryParse(raw)!;
+      expect(v('v451').number, 451);
+      expect(v('v99').compareTo(v('v451')), lessThan(0));
+      expect(v('v441').compareTo(v('v441c')), lessThan(0));
+      expect(v('v441a').compareTo(v('v441c')), lessThan(0));
+      expect(v('v441c').compareTo(v('v442')), lessThan(0));
+      expect(v('v441c').compareTo(v('v441c')), 0);
+      expect(ContentVersion.tryParse('vNext'), isNull);
+      expect(ContentVersion.tryParse('../v441'), isNull);
+      expect(ContentVersion.tryParse('v441C'), isNull);
     });
   });
 
   group('the check', () {
+    test('a bank whose version carries a letter can still find a newer pack', () async {
+      final Uint8List bytes = pack();
+      final ContentCheck check = await checker(manifestJson(bytes), current: 'v441c').check();
+      expect(check, isA<ContentAvailable>());
+    });
+
     test('a newer published pack is available', () async {
       final Uint8List bytes = pack();
       final ContentCheck check = await checker(manifestJson(bytes)).check();
