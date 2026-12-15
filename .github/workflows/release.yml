@@ -60,7 +60,15 @@ jobs:
         run: flutter analyze
 
       - name: Test
-        run: flutter test
+        run: |
+          set +e
+          flutter test --reporter json > test-report.json
+          STATUS=$?
+          python3 tools/test_summary.py test-report.json >> "$GITHUB_STEP_SUMMARY"
+          if [ $STATUS -ne 0 ]; then
+            echo "::error::flutter test failed. The failing tests are named in this run's summary."
+          fi
+          exit $STATUS
 
       - name: Build the release APK
         run: flutter build apk --release
