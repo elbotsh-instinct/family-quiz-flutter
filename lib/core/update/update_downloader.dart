@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:family_quiz/core/net/secure_url.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
 import 'package:family_quiz/core/update/version.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,25 +98,75 @@ class UpdateDownloader {
   final int attempts;
 
   /// The real opener: `dart:io`, no package, and it refuses a non-200.
-  static ApkStreamOpener httpOpener() {
+  ///
+  /// The updater is the one thing a person depends on: one download, then the
+  /// app works online again. So it does not wait forever. [idleTimeout] is the
+  /// longest silence between two chunks and [totalTimeout] the longest the whole
+  /// body may take; a server that goes quiet or trickles is dropped, and the
+  /// socket is closed with it rather than left open behind an abandoned future.
+  ///
+  /// Redirects are followed by hand, up to [maxRedirects], and every hop has to
+  /// stay on https. `HttpClient` would follow them itself, including a hop that
+  /// leaves TLS, which would let a plain http server hand over an APK.
+  static ApkStreamOpener httpOpener({
+    Duration connectTimeout = const Duration(seconds: 20),
+    Duration idleTimeout = const Duration(seconds: 30),
+    Duration totalTimeout = const Duration(minutes: 10),
+    int maxRedirects = 5,
+  }) {
     return (Uri url) {
       final StreamController<List<int>> controller = StreamController<List<int>>();
+      final HttpClient client = HttpClient()..connectionTimeout = connectTimeout;
+      final Timer deadline = Timer(totalTimeout, () {
+        client.close(force: true);
+        if (!controller.isClosed) {
+          controller.addError(
+            TimeoutException('التحديث خد وقت أطول من المسموح', totalTimeout),
+          );
+          unawaited(controller.close());
+        }
+      });
       unawaited(() async {
-        final HttpClient client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
         try {
-          final HttpClientRequest request = await client.getUrl(url);
-          final HttpClientResponse response = await request.close();
-          if (response.statusCode != HttpStatus.ok) {
-            throw HttpException('HTTP ${response.statusCode}', uri: url);
+          Uri target = url;
+          HttpClientResponse response;
+          for (int hop = 0; ; hop += 1) {
+            final HttpClientRequest request = await client.getUrl(target);
+            request.followRedirects = false;
+            response = await request.close();
+            final int code = response.statusCode;
+            if (code < 300 || code >= 400) {
+              if (code != HttpStatus.ok) {
+                throw HttpException('HTTP $code', uri: target);
+              }
+              break;
+            }
+            final String? location = response.headers.value(HttpHeaders.locationHeader);
+            if (location == null) {
+              throw HttpException('redirect without a location', uri: target);
+            }
+            if (hop >= maxRedirects) {
+              throw HttpException('too many redirects', uri: target);
+            }
+            final Uri next = target.resolve(location);
+            if (!isSecureDownloadUrl(next)) {
+              throw HttpException('redirect leaves https: ${next.host}', uri: next);
+            }
+            target = next;
           }
-          await for (final List<int> chunk in response) {
+          await for (final List<int> chunk in response.timeout(idleTimeout)) {
             controller.add(chunk);
           }
         } on Object catch (error, stack) {
-          controller.addError(error, stack);
+          if (!controller.isClosed) {
+            controller.addError(error, stack);
+          }
         } finally {
+          deadline.cancel();
           client.close(force: true);
-          await controller.close();
+          if (!controller.isClosed) {
+            await controller.close();
+          }
         }
       }());
       return controller.stream;

@@ -34,6 +34,7 @@ Future<AppState> loadRealAppState() {
 /// Loads every font the app declares, including MaterialIcons, so widget tests
 /// and goldens render real glyphs and real icons instead of placeholder boxes.
 Future<void> loadTestFonts() async {
+  stubAudioPlugin();
   final String manifest = await rootBundle.loadString('FontManifest.json');
   final List<dynamic> families = jsonDecode(manifest) as List<dynamic>;
   for (final dynamic family in families) {
@@ -106,4 +107,24 @@ Future<void> settleImages(WidgetTester tester) async {
     }
   });
   await tester.pump();
+}
+
+/// Answers the audioplayers channels, which have no implementation in a test.
+///
+/// A screen that touches sound opens the plugin's global channel, and an
+/// unanswered channel throws `MissingPluginException` from an async stream: that
+/// error fails the whole test before the assertion it was written for, so a
+/// golden could go red for a reason that has nothing to do with the screen. It
+/// is called from [loadTestFonts] because every widget suite already awaits that
+/// first, and a suite that never builds a widget must not get a binding it did
+/// not ask for: a plain `test()` that opens a real socket needs the real one.
+void stubAudioPlugin() {
+  final TestDefaultBinaryMessenger messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  for (final String name in <String>[
+    'xyz.luan/audioplayers.global',
+    'xyz.luan/audioplayers.global/events',
+  ]) {
+    messenger.setMockMethodCallHandler(MethodChannel(name), (MethodCall call) async => null);
+  }
 }
