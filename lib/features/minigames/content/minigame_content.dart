@@ -2,14 +2,6 @@ import 'package:family_quiz/features/minigames/buzz/buzz_question.dart';
 import 'package:family_quiz/features/minigames/tf/tf_statement.dart';
 
 /// The mini-games' own content, kept apart from the screens.
-///
-/// Copied from the live web build (`src/js/13a-mini-content.js` in
-/// `elbotsh-instinct/family-quiz-bank`), which treats these lists as content the
-/// family edits rather than as UI copy: they are statements and topics, not
-/// labels. Adding or fixing one is an edit here, never a change to a game.
-///
-/// Statements for «صح أو غلط بالسرعة»: the sentence, and whether it is true.
-/// 85 of them, which is enough for eight rounds of ten with no repeat.
 const List<TfStatement> kTfStatements = <TfStatement>[
   TfStatement('القاهرة عاصمة مصر', true),
   TfStatement('نهر النيل بيمر في مصر', true),
@@ -99,8 +91,6 @@ const List<TfStatement> kTfStatements = <TfStatement>[
 ];
 
 /// Questions for «سؤال السرعة»: the question and its answer. The answer is
-/// spoken, not chosen, so the judge taps صح or غلط after the reveal, the way the
-/// web build does.
 const List<BuzzQuestion> kBuzzQuestions = <BuzzQuestion>[
   BuzzQuestion('عاصمة مصر؟', 'القاهرة'),
   BuzzQuestion('كام يوم في الأسبوع؟', '7'),
@@ -151,18 +141,6 @@ const List<BuzzQuestion> kBuzzQuestions = <BuzzQuestion>[
 ];
 
 /// Topics for «المزايدة»: what the players bid about naming a number of.
-/// 44 of them, the web build's own list.
-/// The answer key for the topics a judge cannot check from memory.
-///
-/// «دول عربية» is a fair bid only if the table can agree on what counts, so the
-/// sixteen names sit here as content and the naming screen shows them while the
-/// clock runs.
-/// The answer keys a judge can check against while the sixty seconds run.
-///
-/// A bid is fair only if the table agrees on what counts, and «اذكر 15 فاكهة» is
-/// an argument waiting to happen from memory. Each list is the pool the bidder is
-/// naming from, and the naming screen lets the judge tick them off as they come,
-/// so the verdict is counted, not remembered.
 const Map<String, List<String>> kBidChecklists = <String, List<String>>{
   'دول عربية': <String>[
     'مصر', 'السعودية', 'الإمارات', 'الكويت', 'قطر', 'البحرين', 'عمان', 'الأردن',
@@ -419,7 +397,6 @@ const List<String> kBidTopics = <String>[
 ];
 
 /// Prompts for «الذكر بالدور»: a category the player on turn names one thing
-/// from. 49 of them, the web build's own list.
 const List<String> kMaraPrompts = <String>[
   'حاجات باللون الأحمر',
   'حاجات باللون الأخضر',
@@ -473,13 +450,6 @@ const List<String> kMaraPrompts = <String>[
 ];
 
 /// Letters for «أطول سلسلة»: every word has to start with the one on screen.
-/// The web build's 18, which are the letters Arabic words actually start with
-/// often enough to keep a chain going.
-/// The Arabic alphabet, in order: the ladder «أطول سلسلة» climbs.
-///
-/// The chain is not a category game with a letter instead of a topic. Each word
-/// has to start with the next letter of the alphabet, so the round gets harder
-/// as it goes and the table can see the ladder move.
 const List<String> kArabicAlphabet = <String>[
   'ا',
   'ب',
@@ -532,7 +502,6 @@ const List<String> kChainLetters = <String>[
 ];
 
 /// Words for «مين أنا؟»: what the team explains without saying it. 102 of them,
-/// the web build's own list.
 const List<String> kWhoWords = <String>[
   'سبونج بوب',
   'توم وجيري',

@@ -169,8 +169,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   /// A newer pack is fetched quietly at launch. Nothing is said on the home
-  /// screen unless there is something to say: a check he did not ask for must
-  /// never put a red line in front of him.
   Future<void> _startContent() async {
     try {
       final ContentUpdater updater = widget.content ?? await _buildContentUpdater();

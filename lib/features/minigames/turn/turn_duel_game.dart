@@ -44,15 +44,6 @@ class TurnDuelPlayer {
 }
 
 /// The shared engine for «الذكر بالدور» and «أطول سلسلة».
-///
-/// The rules, from the web build: a prompt is up, players answer in turn with ten
-/// seconds each, and the first one who repeats, says something wrong, or runs out
-/// of time loses. The count of answers is on screen so the family can see the
-/// chain growing.
-///
-/// No clock lives here: the screen runs the ten seconds and calls [timeUp], which
-/// is what keeps the rules testable. The two games differ in one thing — whether
-/// the prompt is a category or a letter — and that is [kind].
 class TurnDuelGame extends ChangeNotifier {
   TurnDuelGame({
     required this.kind,

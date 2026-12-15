@@ -1,7 +1,4 @@
 /// Every Arabic string the shared shell shows lives here.
-///
-/// Mode-specific copy belongs to the mode's own folder (see README ownership
-/// map) — three agents editing one strings file is how copy conflicts happen.
 abstract final class AppStrings {
   static const String appTitle = 'ليلة الألعاب';
   static const String appSubtitle = 'ألعاب العيلة';

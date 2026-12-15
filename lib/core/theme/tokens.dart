@@ -1,15 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Colour tokens for the whole app.
-///
-/// One theme only: a warm, lamp-lit room at night. Nothing here is a generic
-/// Material grey — every neutral carries a little red/yellow so screens read as
-/// wood, brass and lamplight rather than as a dashboard.
-///
-/// Rules for every agent working in this tree:
-///  * never write a raw `Color(0x...)` outside this file;
-///  * never use `Colors.*` in a widget;
-///  * if a shade is missing, add a named token here instead of a one-off hex.
 abstract final class AppColors {
   // Base surfaces, darkest to lightest.
   static const Color ink = Color(0xFF0B0908);
@@ -89,8 +80,6 @@ abstract final class AppColors {
   static const Color shadow = Color(0x99000000);
 }
 
-/// Spacing scale, 4pt based. Use these, never bare numbers, so three agents'
-/// screens share one rhythm.
 abstract final class AppSpacing {
   static const double xxs = 2;
   static const double xs = 4;

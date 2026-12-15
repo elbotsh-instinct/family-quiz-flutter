@@ -10,9 +10,6 @@ abstract interface class QualityProbe {
 }
 
 /// Stub used today: the tier is whatever was asked for, defaulting to medium.
-///
-/// The real probe is deliberately not written yet; this seam exists so the board
-/// and Millionaire lanes cannot hardcode their own assumptions in the meantime.
 class StubQualityProbe implements QualityProbe {
   const StubQualityProbe([this.tier = QualityTier.medium]);
 

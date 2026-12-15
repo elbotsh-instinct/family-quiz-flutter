@@ -44,10 +44,6 @@ enum QuestionFormat {
 }
 
 /// An image reference from the bank.
-///
-/// The bank stores paths without an extension and relative to the HTML game's
-/// image root (`fl/ae`, `lm/sphinx`, `rb/soccer_0`). Resolving those files is a
-/// later task: for now [path] is carried verbatim.
 @immutable
 class BankImage {
   const BankImage({required this.path, this.alt});

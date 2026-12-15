@@ -219,10 +219,6 @@ class _RoadScreenState extends State<RoadScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
-        // Rules at the top, the lanes taking the middle, the card in the thumb's
-        // reach. No intrinsic-height trick here: the lanes grow, and the card is
-        // capped and scrolls inside itself, so a long question cannot push the
-        // track off the screen.
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             // Two lanes at their floor: a name line and a track the token fits
@@ -251,9 +247,6 @@ class _RoadScreenState extends State<RoadScreen> {
                     Text(MinigamesStrings.roadRule, style: AppTypography.textTheme.bodySmall),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                  // The lanes are the game, so they take the middle of the screen
-                  // and grow with it rather than leaving a gap: a taller track is a
-                  // track a family can follow from across a table.
                   Expanded(
                     child: Column(
                       children: <Widget>[
@@ -265,10 +258,6 @@ class _RoadScreenState extends State<RoadScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  // The card gets everything the lanes do not need at their floor,
-                  // so four options fit without a scroll on a 320dp phone. The
-                  // scroll stays as the fallback for an exceptional question or a
-                  // larger system font, and it never clips.
                   ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: cardMax),
                     child: SingleChildScrollView(child: _card(game)),
@@ -713,9 +702,6 @@ class _RoadScreenState extends State<RoadScreen> {
             MinigamesStrings.roadProgress(racer.at, game.trackLength),
             style: AppTypography.textTheme.labelMedium,
           ),
-          // Points only on the winner's row: the race is decided by arriving
-          // first, and a loser with more points printed beside him reads as a
-          // bug to anyone at the table.
           if (isWinner) ...<Widget>[
             const SizedBox(width: AppSpacing.md),
             Text(

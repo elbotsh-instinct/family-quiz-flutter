@@ -2,10 +2,6 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:flutter/foundation.dart';
 
 /// How much visual work the device can carry.
-///
-/// He plays on a tablet but wants the game smooth on the weak Android phones the
-/// family actually owns, so quality is a decision made once at startup and read
-/// everywhere — never a `Platform.isAndroid` check inside a screen.
 enum QualityTier {
   /// Old or cheap phone: flat colour, no shadows, no blur, no entrance motion.
   low('low', 'اقتصادي'),

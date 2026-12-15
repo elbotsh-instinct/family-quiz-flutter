@@ -52,7 +52,6 @@ const Map<CharacterBeat, int> kAtlasCellByBeat = <CharacterBeat, int>{
 
 int cellOf(CharacterBeat beat) => kAtlasCellByBeat[beat]!;
 
-/// The moments a game can be in, as the web build names them.
 enum CharacterMoment {
   /// On screen, nothing happening.
   idle,
@@ -74,10 +73,6 @@ enum CharacterMoment {
 }
 
 /// What the host is doing in the same six cells.
-///
-/// The host uses the family's grid unchanged: same cell size, same foot gap,
-/// same order. Only the meaning differs, because he is presenting rather than
-/// playing. Cell 3 is the raised hand, which is his verdict reveal.
 const Map<CharacterBeat, String> kHostBeatLabel = <CharacterBeat, String>{
   CharacterBeat.waiting: 'ترحيب',
   CharacterBeat.tension: 'تقديم السؤال',

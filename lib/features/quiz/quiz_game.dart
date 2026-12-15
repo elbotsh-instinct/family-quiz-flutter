@@ -132,21 +132,6 @@ class QuizCurrent {
 }
 
 /// The quiz board's engine: board state, turn logic, lifelines and scoring.
-///
-/// It owns no widgets and no timers. The screen drives [tickDown] once a second
-/// while [QuizCurrent.timerRunning] is true, which keeps the whole game
-/// testable without a clock.
-///
-/// Rules ported from the live HTML build (`05-turn-flow.js`,
-/// `06-lifelines-undo-import.js`, `19-board-and-turns.js`):
-///  * each team has its own progress through the same board, so a cell one team
-///    answered is still open for the other team;
-///  * the turn passes to the other team after every question, unless that team
-///    has nothing left;
-///  * a team's current player rotates with that team's own progress;
-///  * choices halve the points, the hint takes 5 off them, «من أنا» pays by the
-///    clue the team reached (full, half, then about a quarter);
-///  * using a lifeline gives the full question time back.
 class QuizGame extends ChangeNotifier {
   QuizGame({required this.bank, int? seed, this.challengeEnabled = true})
     : _deck = QuestionDeck(bank: bank, seed: seed),

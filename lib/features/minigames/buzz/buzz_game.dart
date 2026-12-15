@@ -35,15 +35,6 @@ class BuzzPlayer {
 }
 
 /// «سؤال السرعة»: first to the buzzer answers, first to three points wins.
-///
-/// The rules, from the web build: a 3-2-1 countdown, then the question. Tapping a
-/// buzzer during the countdown locks that player out of the question; if both
-/// jump early the question is dropped and a new one comes. The first buzzer has
-/// ten seconds, the judge taps صح or غلط, and a wrong answer hands the other
-/// player a steal before the question is dropped. First to [target] wins.
-///
-/// Timers live in the screen: this class takes [arm], [buzz], [judge] and
-/// [timeUp] whenever the screen says so, which is what makes the rules testable.
 class BuzzGame extends ChangeNotifier {
   BuzzGame({
     required List<BuzzPlayer> players,

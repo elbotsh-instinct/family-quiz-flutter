@@ -34,12 +34,6 @@ class RoadTierRule {
 }
 
 /// The dial's numbers.
-///
-/// Not the tier's points: these were set from a simulation in the web build,
-/// where two steps and no penalty let medium win 73.5% of mixed races and easy
-/// 2.4% — one button pretending to be three. These numbers keep the three
-/// within reach of each other and make the best button depend on how good the
-/// player actually is at that tier.
 const Map<Tier, RoadTierRule> kRoadRules = <Tier, RoadTierRule>{
   Tier.easy: RoadTierRule(steps: 1, back: 0),
   Tier.medium: RoadTierRule(steps: 2, back: 1),
@@ -67,17 +61,6 @@ class RoadRacer {
 }
 
 /// «الطريق»: a race on one track, dealt from the real question bank.
-///
-/// The rules, straight from the web build: on your turn you choose a difficulty,
-/// answer a question at that tier, and a correct answer moves you 1, 2 or 4 steps
-/// while a wrong one sends you back 0, 1 or 2. First to the end wins.
-///
-/// This class holds the race and nothing about drawing it, so the rules can be
-/// tested without a widget: the screen calls [chooseTier], [answer] and then
-/// [settle] after the verdict has been read.
-///
-/// The deck is dealt from [askableBank], so a race never shows a question whose
-/// answer is not one of its buttons.
 class RoadGame extends ChangeNotifier {
   RoadGame({
     required QuestionBank bank,

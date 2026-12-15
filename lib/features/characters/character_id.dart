@@ -1,10 +1,4 @@
 /// The cast: six family players, the host who runs the studio, and the three
-/// bodies the player who types his own name can wear.
-///
-/// One atlas per id, file named after [wire]. A missing atlas is a loud failure,
-/// never a blank space and never a silent fallback to the first atlas: the cache
-/// throws a MissingCharacterAtlas and the sprite draws the id on screen, so a
-/// wrong character is visible in one glance.
 enum CharacterId {
   girl('girl', 'البنت'),
   youngMan('young_man', 'الشاب'),
@@ -15,9 +9,6 @@ enum CharacterId {
   host('host', 'المذيع', role: CharacterRole.host),
 
   /// The seventh character: the player himself, in three shirt colours. Same
-  /// atlas shape, same beat order, same foot line as the cast, so the playback
-  /// code has no special case for him. [label] names the colour, because his
-  /// name is whatever he types.
   playerIvory('player_ivory', 'عاجي', role: CharacterRole.playerBody),
   playerRust('player_rust', 'صدأ', role: CharacterRole.playerBody),
   playerSlate('player_slate', 'أردوازي', role: CharacterRole.playerBody);
@@ -85,6 +76,5 @@ enum CharacterRole {
   /// The host: drawn from the same grid, but never a choice and never addressed.
   host,
 
-  /// A body for the player who types his own name.
   playerBody,
 }

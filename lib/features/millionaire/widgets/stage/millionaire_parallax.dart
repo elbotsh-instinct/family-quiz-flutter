@@ -1,25 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 /// The three layers of the studio set, and how far each one moves per rung.
-///
-/// Every number here comes from the studio lane's scene depths and is theirs to
-/// change, not this file's to tune: the render is lit and composed against these
-/// values, so a number adjusted quietly in the screen is a number the render no
-/// longer matches. When they move a value they send the new one with the still
-/// that changes it, and the change is one line in this class.
-///
-/// Depth ratio, from the real scene: backdrop : mid : foreground =
-/// 1 : 1.27 : 7.4. The camera is 14.0 m from the wall plane, 1.60 m above the
-/// studio floor and 5.0 m in front of the set's origin; the LED wall sits at
-/// 14.0 m, the audience and stage floor at 11.0 m, the foreground props at
-/// 1.9 m. The lens is 43.7 mm on a 24 mm sensor height, 30.7 degrees vertical,
-/// pitched 8.6 degrees down. The push is a scale about the viewport's centre
-/// plus a vertical offset, applied per rung.
-///
-/// Far and mid are literal from that geometry. Near is not: at the literal depth
-/// the near props sweep out of frame around rung 12, so the studio lane designed
-/// it down to 0.00750 and 2.10 px. That is deliberate, and not a number to
-/// correct back.
 class MillionaireParallax {
   const MillionaireParallax._();
 
@@ -101,9 +82,6 @@ class MillionaireParallax {
 enum MillionaireLayer { far, mid, near }
 
 /// One layer of the studio, moved by the ladder level.
-///
-/// The child is the still the studio lane delivers. Nothing here draws the set:
-/// this widget only decides where the plate sits for the rung being played.
 class MillionaireParallaxLayer extends StatelessWidget {
   const MillionaireParallaxLayer({
     super.key,

@@ -183,9 +183,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints outer) {
-        // Compact density for the phones he actually uses: 360dp wide or under,
-        // or 600dp tall or under. The picture is the question, so it has to be
-        // on screen with the question and the first choices, not below a fold.
         final bool compact = outer.maxWidth <= 360 || outer.maxHeight <= 600;
         return _body(context, current, challenge, compact);
       },
@@ -637,8 +634,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   }
 
   /// One picture in its own box. The box is the same size for a single picture
-  /// and for each picture of a chain, because that is the card the family has
-  /// already played on the web build.
   Widget _imageSlot(
     BankImage image, {
     required bool single,

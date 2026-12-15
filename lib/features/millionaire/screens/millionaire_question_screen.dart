@@ -29,8 +29,6 @@ class MillionaireQuestionScreen extends StatefulWidget {
   final MillionaireGame game;
 
   /// The sound the show asks for. Silent until core has audio: every cue below
-  /// is already called at its moment, so the audio lane drops one implementation
-  /// of [MillionaireSfx] in and the mode starts speaking.
   final MillionaireSfx? sfx;
 
   @override
@@ -65,7 +63,6 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   Timer? _hostTimer;
 
   /// What the host is saying about the lifeline that was just spent. Null when
-  /// he is not speaking.
   String? _hostLine;
   String? _lastQuestionId;
   bool _banked = false;
@@ -327,19 +324,6 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     final double plateHeight = narrow ? 50 : (short ? 44 : 59);
     final double plateFont = narrow ? 13 : (short ? 13 : 15);
     return <Widget>[
-      // The host is a separate 2D element from the character lane. His
-      // place is the studio's composition, not this file's taste: he stands
-      // from x 0.66 to 0.80 of the width, his head top at y 0.145, and the
-      // plate line cuts him at the waist at y 0.36.
-      // The host, on the proportions the design settled: 0.49 of the screen
-      // tall, the top of his head at 0.145, his centre at 0.73 of the width. He
-      // is drawn over the band and under nothing: the plates sit on top of him,
-      // which is the set - a host standing behind the desk - and the figure's
-      // own box is what a screen lays out around, so nothing squashes.
-      // He is cut at the question card's top edge: head and shoulders above it,
-      // nothing below. Without the cut his jacket and one hand showed through
-      // the gaps between the answer plates, which reads as a broken render, not
-      // as a host behind a desk - there is no desk.
       Positioned(
         left: size.width * 0.73 - hostBox.width / 2,
         top: hostTop,

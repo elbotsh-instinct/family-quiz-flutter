@@ -35,8 +35,6 @@ abstract final class MillionaireTiming {
   static const Duration revealHold = Duration(milliseconds: 700);
 
   /// A wrong answer holds the board longer than a right one: the right answer
-  /// has to be readable before the screen changes to the loss, or the player is
-  /// told he lost without being shown what won.
   static const Duration wrongHold = Duration(milliseconds: 2000);
 
   /// The host's line when a lifeline is spent.

@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Golden-run output: diff images and captured frames are build products, not
+# fixtures. The expected images under goldens/ stay tracked.
+test/visual/failures/
+*Diff*.png
+*testImage*.png
+full_3x.png
+frame_before.png
+frame_after.png

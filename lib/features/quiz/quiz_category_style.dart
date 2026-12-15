@@ -2,13 +2,6 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How one bank category looks on the board: its icon and its accent.
-///
-/// The live HTML build keeps two parallel arrays indexed by the category's
-/// position in its own list (`HUE` and `ICON` in `01-data-and-bank-model.js`).
-/// This port keys on the category *name* instead, so a category appended to the
-/// end of the bank list still gets the right icon and never shifts another
-/// category's colour. Unknown names fall back to a neutral icon and a stable
-/// accent derived from the name, never to an index.
 @immutable
 class QuizCategoryStyle {
   const QuizCategoryStyle({required this.icon, required this.accent});

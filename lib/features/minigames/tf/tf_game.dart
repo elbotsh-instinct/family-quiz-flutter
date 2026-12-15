@@ -32,14 +32,6 @@ class TfPlayer {
 }
 
 /// «صح أو غلط بالسرعة»: ten statements, both players on the same one.
-///
-/// The rules, from the web build: the first right answer takes the point and the
-/// statement moves on; a wrong tap costs a point and locks that player out of
-/// this statement only; if both are locked the answer is revealed and the next
-/// statement comes up. Highest score after ten wins, and a tie is a tie.
-///
-/// The rules hold no widget and no copy, so they are tested without either. The
-/// screen owns the beat after a verdict and the sounds.
 class TfGame extends ChangeNotifier {
   TfGame({
     required List<TfPlayer> players,

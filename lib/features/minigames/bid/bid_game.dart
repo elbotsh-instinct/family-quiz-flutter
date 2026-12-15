@@ -33,14 +33,6 @@ class BidPlayer {
 }
 
 /// «المزايدة»: «اذكر كام …؟», raised between two players until one stops.
-///
-/// The rules, from the web build: a topic comes up and the bid starts at zero. On
-/// your turn you raise by 1, 2 or 5 and hand over, or you stop — and stopping puts
-/// the other player on the spot: they must name that many in sixty seconds. The
-/// judge listens and taps نجح or فشل, and the round is theirs or the other's.
-///
-/// No clocks live here: the screen runs the sixty seconds and calls [judge], which
-/// keeps the rules testable.
 class BidGame extends ChangeNotifier {
   BidGame({
     required List<BidPlayer> players,

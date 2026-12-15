@@ -16,13 +16,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 /// طور منفصل: من سيربح المليون، بسلم جوائز ووسائل مساعدة خاصة.
-///
-/// The mode owns everything under `lib/features/millionaire/`: the ladder, the
-/// question card, the lifelines, the run and its saved state. The host supplies
-/// the top bar, the background and the back button; this mode returns content.
-///
-/// The studio and the characters are another lane's. The stage widget is the
-/// single place they mount, and nothing here draws a character.
 class MillionaireMode extends GameMode {
   const MillionaireMode();
 

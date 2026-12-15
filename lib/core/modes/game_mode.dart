@@ -1,8 +1,6 @@
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Accent a mode may use. Kept to a closed set so three agents cannot invent
-/// three competing palettes.
 enum ModeAccent {
   brass(AppColors.brass),
   sapphire(AppColors.sapphire),

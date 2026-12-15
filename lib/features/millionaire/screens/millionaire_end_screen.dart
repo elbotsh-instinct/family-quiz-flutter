@@ -16,23 +16,6 @@ import 'package:material_ui/material_ui.dart';
 const Key kMillionaireChequeKey = Key('millionaire-cheque');
 
 /// How a run ended: won, walked away, or fell.
-///
-/// The money is the headline because it is the only thing a family argues about
-/// afterwards, and the note under it says *why* that number: the top rung, the
-/// safe haven they fell back to, or nothing because they fell before the first
-/// one. The three cases are the three outcomes; none of them is inferred from a
-/// score.
-///
-/// The room, the cheque and the ladder are the same set the question screen
-/// plays on: the end of a run is not a different app, it is the studio with the
-/// lights on and the cheque coming down. The cheque keeps the page's one
-/// overshoot (340ms, cubic-bezier(.34,1.56,.64,1)) because that stamp is the
-/// moment the number becomes the player's.
-///
-/// There is no host on this screen. His art has not been delivered, and the
-/// page's rule is that his slot is reserved, never filled with a stand-in — on
-/// a screen that is a cheque, a ladder and two ways out, the honest version is
-/// no slot at all rather than an empty one.
 class MillionaireEndScreen extends StatefulWidget {
   const MillionaireEndScreen({
     super.key,

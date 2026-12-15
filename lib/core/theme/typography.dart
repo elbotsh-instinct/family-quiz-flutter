@@ -8,10 +8,6 @@ abstract final class AppFonts {
 }
 
 /// Explicit sizes for dense UI — board tiles, counters, badges — where a full
-/// text style would be too heavy. Anything read in sentences uses [TextTheme].
-///
-/// They exist so no widget writes a number at the call site: `fontSize: 10`
-/// scattered through screens is how a type scale rots.
 abstract final class AppTypeSize {
   static const double micro = 10;
   static const double microPlus = 10.5;

@@ -25,12 +25,6 @@ enum WhoPhase {
 }
 
 /// «مين أنا؟»: one team explains, one member holds the tablet.
-///
-/// The rules, from the web build: one team holds the tablet and only the people
-/// explaining look at the screen; «جابها» counts a word and «عدّي» passes it;
-/// sixty seconds per team, both teams take a turn, and the higher count wins.
-///
-/// No clock here: the screen runs the sixty seconds and calls [timeUp].
 class WhoGame extends ChangeNotifier {
   WhoGame({
     required List<String> teams,

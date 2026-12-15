@@ -55,10 +55,6 @@ abstract interface class SettingsStore {
 }
 
 /// The real store: one small JSON file in the app's support directory.
-///
-/// On the web there is no support directory, so this keeps the settings in
-/// memory for the session and says so rather than throwing on every read. When
-/// the web build gets a real backing store, this is the one class that changes.
 class FileSettingsStore implements SettingsStore {
   FileSettingsStore({Future<Directory> Function()? directory, this.fileName = 'settings.json'})
     : _directory = directory ?? getApplicationSupportDirectory;

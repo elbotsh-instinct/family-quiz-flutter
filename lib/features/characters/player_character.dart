@@ -2,11 +2,6 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Who is on screen: one of the six family members, or the player himself.
-///
-/// The player has three atlases of his own ([body], one per shirt colour), so
-/// he draws like any other character. What makes him the player is [name]: the
-/// name he typed, which the host uses to address him. The name is trimmed,
-/// collapsed and bounded here rather than at every call site.
 @immutable
 class PlayerCharacter {
   const PlayerCharacter.cast(this.body) : name = null;
@@ -20,7 +15,6 @@ class PlayerCharacter {
   /// enough that the host's line and the caption under the figure do not wrap.
   static const int maxNameLength = 20;
 
-  /// The atlas drawn for him.
   final CharacterId body;
 
   /// The typed name, or null for a cast member.

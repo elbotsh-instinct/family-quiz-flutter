@@ -5,24 +5,6 @@ import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_studi
 import 'package:material_ui/material_ui.dart';
 
 /// The studio behind the screen, as an asset — never drawn here.
-///
-/// The studio is real geometry lit in a 3D tool by another lane; this file only
-/// composites the still they deliver. Until the first still lands, [assetPath]
-/// is null and the slot shows an honest placeholder with the numbers the art
-/// has to arrive at, so the swap is one path and no layout moves.
-///
-/// The agreed frame (asked, waiting on their confirmation):
-/// * a full-screen still per ladder band — five bands: rungs 1–3, 4–6, 7–9,
-///   10–12, 13–15 — 1080 × 2400, sRGB PNG. The app lays out at 412 × 915, which
-///   is 9:19.98, so 9:19.5 (1080 × 2340) would crop about 1% of the height and
-///   walk the ground line off the plates. Every still must survive the 9:19.5 to
-///   9:21 range: a 360-wide phone and a tall one then get the same room and only
-///   the crop changes;
-/// * a ground line the studio names (36% from the top is the proposal, not a
-///   settled number) and a safe rectangle it returns;
-/// * the left quarter of the width is covered from about a third of the way
-///   down by the ladder rail, so the rail stays inside the band the studio
-///   names and the host stays clear of it.
 class MillionaireBackdrop extends StatelessWidget {
   const MillionaireBackdrop({
     super.key,
@@ -37,8 +19,6 @@ class MillionaireBackdrop extends StatelessWidget {
   /// question and the answers never take this value.
   final double dim;
 
-  /// The flattened still for the current band. Null until the studio lane
-  /// delivers.
   final String? assetPath;
 
   /// The three separated layers, when the studio sends them: each one is placed

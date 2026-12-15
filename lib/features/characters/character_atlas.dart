@@ -97,11 +97,6 @@ class CharacterAtlas {
 }
 
 /// Decodes atlases once and keeps them.
-///
-/// The web build measured ~61 ms to decode a real atlas against ~12 ms for its
-/// fixture, so a decode on the first beat is a visible hitch. Screens preload
-/// through `preload` when they open, and the sprite widget only ever reads what
-/// is already here.
 class CharacterAtlasCache {
   CharacterAtlasCache();
 

@@ -109,11 +109,6 @@ class _DashedBoxPainter extends CustomPainter {
 }
 
 /// The host's place, drawn only for development builds.
-///
-/// [MillionaireStageNotes] is the slot plus its build notes, and it is off unless
-/// the build asks for it with `--dart-define=MILLIONAIRE_STAGE_NOTES=true`. The
-/// real host is 2D art from the character lane; until it lands, the stage simply
-/// has no host rather than a dashed rectangle with instructions on it.
 class MillionaireStageNotes extends StatelessWidget {
   const MillionaireStageNotes({super.key});
 

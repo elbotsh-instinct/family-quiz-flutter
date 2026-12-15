@@ -47,7 +47,6 @@ class MiniGame {
   final bool ready;
 }
 
-/// The eight games the web build has, in the order the port follows.
 const List<MiniGame> kMiniGames = <MiniGame>[
   MiniGame(
     id: 'road',

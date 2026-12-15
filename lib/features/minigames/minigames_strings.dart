@@ -1,13 +1,4 @@
 /// كل نصوص «مينيجيمز».
-///
-/// Copy is taken from the live HTML build (`src/js/00e-strings.js` in
-/// `elbotsh-instinct/family-quiz-bank`) word for word where the game already
-/// exists there, so the family reads the sentences they know. Numbers that are
-/// live values (scores, steps, counters) stay in Western digits, which is what
-/// `core/l10n/numbers.dart` documents and what the web build prints.
-/// Every number the games show is written in Arabic-Indic digits (012…), the
-/// same system as the board. One screen with three numbering systems was a
-/// defect: a clock in Latin digits next to a counter in Arabic ones.
 const List<String> kArabicIndicDigits = <String>['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
 
 /// [value] with every Latin digit turned into its Arabic-Indic one. Anything
@@ -50,7 +41,6 @@ abstract final class MinigamesStrings {
   static const String eveningDone = 'خلصت السهرة';
   static const String noBank = 'مفيش بنك أسئلة محمّل، فمفيش لعبة.';
 
-  // ---- the eight games, as the family sees them on the web build
   static const String roadName = 'الطريق';
   static const String roadDesc = 'صح تتحرك خطوات، غلط ترجع، وأول واحد يوصل آخر الطريق يكسب';
   static const String tfName = 'صح أو غلط بالسرعة';
@@ -158,8 +148,6 @@ abstract final class MinigamesStrings {
   static const String turnSaidWords = 'كلمة قالها';
 
   /// The waiting player's own share of the round, so the half that is not on
-  /// turn carries his number in context instead of repeating the counter the
-  /// header already shows.
   static String turnSaidShare(int said, int total) => 'قال ${arNum(said)} من ${arNum(total)}';
 
   /// A player's own count as words, because a bare Arabic-Indic digit in a

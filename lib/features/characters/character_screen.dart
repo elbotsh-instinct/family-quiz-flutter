@@ -30,15 +30,9 @@ class CharacterScreen extends StatefulWidget {
     this.seatStore,
   });
 
-  /// Who the screen opens on. The player by default: he is the one the colours
-  /// and the name field belong to, so the figure on screen is the figure those
-  /// controls change.
   final CharacterId initial;
 
   /// Beat picker and the row of everyone on one floor. A player choosing a
-  /// character sees the six, the host, his own body and one preview; the pose
-  /// list is for whoever is working on the cast. Off in release builds, and off
-  /// for the player-facing picker even in debug.
   final bool devTools;
 
   /// Which seat's choice this screen reads and writes.
@@ -62,8 +56,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
   String? _error;
   final TextEditingController _nameController = TextEditingController();
 
-  /// The player's shirt colour, kept while he looks at other characters so a
-  /// look around does not lose his body.
   late CharacterId _body = widget.initial.isPlayerBody
       ? widget.initial
       : CharacterId.defaultPlayerBody;
@@ -101,8 +93,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
     }
   }
 
-  /// Writes the seat's choice. The host is not a contestant, so looking at him
-  /// does not change the seat.
   Future<void> _saveSeat() async {
     final CharacterId chosen = _selected;
     if (!chosen.isPlayer && chosen.role == CharacterRole.host) {
@@ -136,8 +126,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
     unawaited(_preload());
   }
 
-  /// Decode before the first beat paints: the web build measured ~61 ms for a
-  /// real atlas, which is a visible hitch on a phone.
   Future<void> _preload() async {
     try {
       await CharacterAtlasCache.instance.preload(CharacterId.values);
@@ -163,7 +151,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
     setState(() {
       _named = PlayerCharacter.tryNamed(value, body: _body);
       if (_named != null) {
-        // Typing a name puts the player on screen: he is the one being named.
         _selected = _body;
       }
     });
@@ -200,11 +187,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
                 style: AppTypography.textTheme.labelSmall,
               ),
             const SizedBox(height: AppSpacing.lg),
-            // The figure stands on a stage that is there from the first frame.
-            // It used to be a 300 px box holding a spinner until the atlases
-            // decoded: a box of nothing on a screen he opens every game, and one
-            // that never settles, so nothing could measure the screen either. The
-            // slot holds its size and the sprite paints into it when it arrives.
             Center(
               child: Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -215,11 +197,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
                 child: CharacterSprite(id: _selected, beat: _beat, height: 300),
               ),
             ),
-            // The name goes under the figure: the host is looking at him and using
-            // it, so it belongs to the body on screen, not to a form field. Only
-            // once there is a name to show - before that the field's own prompt is
-            // the only prompt the screen needs. The space stays reserved either
-            // way, so the name appearing does not slide the screen.
             Visibility(
               visible: _named != null && _selected.isPlayerBody,
               maintainSize: true,
@@ -269,9 +246,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
               children: <Widget>[
-                // «أنت» leads the list: it is the choice a player makes first, and
-                // without it the colour row below would be the only way back to
-                // his own body.
                 ChoiceChip(
                   label: const Text('أنت'),
                   selected: _selected.isPlayerBody,
@@ -350,10 +324,6 @@ class _CharacterScreenState extends State<CharacterScreen> {
                 style: AppTypography.textTheme.labelSmall,
               ),
               const SizedBox(height: AppSpacing.sm),
-              // Two rows, not one: the row scrolls horizontally, so a single row
-              // of nine would hide the player off the left edge and the check
-              // that matters most — his feet on the cast's floor line — would be
-              // the one nobody could see.
               CharacterRow(ids: CharacterId.cast, beat: _beat, height: CharacterScreen.gameHeight),
               const SizedBox(height: AppSpacing.sm),
               CharacterRow(

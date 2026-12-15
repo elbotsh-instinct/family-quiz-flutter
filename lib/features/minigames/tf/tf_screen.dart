@@ -468,9 +468,6 @@ class _TfScreenState extends State<TfScreen> {
     );
   }
 
-  /// A tap target with its own icon. The web build used ✓ and ✗ inside the
-  /// label, and Cairo has no glyph for either: they came out as empty boxes in
-  /// the golden. Material icons are in the bundle and tree-shake to a few bytes.
   Widget _tap(String label, IconData icon, Color colour, bool enabled, VoidCallback onTap) {
     return Opacity(
       opacity: enabled ? 1 : 0.4,

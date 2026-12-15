@@ -64,9 +64,8 @@ class PlatformCuePlayer implements CuePlayer {
 /// The app's one sound and haptic service.
 ///
 /// Three layers, in this order, for every cue: a haptic, a bundled audio file
-/// when one exists, and the system sound when one does not. That order is why
-/// the game is never silent while the audio set is still being made: today no
-/// cue has a file, so every cue is a haptic plus a system click.
+/// when one exists, and the system sound when one does not, so a cue without a
+/// file is still a haptic and a click rather than nothing.
 ///
 /// Adding a file is two steps and no code: drop it at the path in [cueAssets]
 /// and add the directory to `pubspec.yaml` assets. The next [prepare] finds it

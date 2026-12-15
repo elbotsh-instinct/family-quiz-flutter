@@ -138,11 +138,6 @@ class _QuizLaunchIntroState extends State<QuizLaunchIntro> with SingleTickerProv
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _finish,
-      // A Material on purpose: this route is pushed outside any Scaffold, so
-      // without it every Text here inherits Flutter's fallback text style, which
-      // carries a yellow double underline - the "rule" that appeared under the
-      // title and the names in the web build. The Material supplies the theme's
-      // DefaultTextStyle, which is what every other screen gets for free.
       child: Material(
         type: MaterialType.transparency,
         child: DecoratedBox(

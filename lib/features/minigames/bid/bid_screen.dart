@@ -156,7 +156,6 @@ class _BidScreenState extends State<BidScreen> {
   }
 
   /// Sixty seconds to name the number. Running out does not decide anything by
-  /// itself: it beeps and the judge rules, the way the web build does.
   void _runClock(BidGame game) {
     _clock?.cancel();
     setState(() => _left = game.seconds);
@@ -271,8 +270,6 @@ class _BidScreenState extends State<BidScreen> {
     // cap follows the phone's width, so a 320 phone gets a digit about 110 tall.
     final Size screen = MediaQuery.sizeOf(context);
     final double cap = (screen.width / 412 * 190).clamp(120.0, 190.0);
-    // On a short phone the plate keeps the number and the two facts a bidder
-    // needs; whose turn it is is already lit on his own half.
     final bool roomForAll = screen.height >= 700;
     return MiniPlate(
       padding: EdgeInsets.symmetric(

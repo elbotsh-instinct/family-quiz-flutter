@@ -14,8 +14,8 @@ abstract interface class ContentFetcher {
   Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress});
 }
 
-/// The real fetcher: `dart:io`, no package, and it does not follow redirects
-/// into a different scheme.
+/// The real fetcher: `dart:io`, no package, a 20 s connect timeout, and any
+/// status other than 200 is an error rather than a body to parse.
 class HttpClientContentFetcher implements ContentFetcher {
   const HttpClientContentFetcher();
 

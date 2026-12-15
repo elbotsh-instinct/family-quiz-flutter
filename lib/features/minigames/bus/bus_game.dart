@@ -19,14 +19,6 @@ enum BusPhase {
 }
 
 /// «أتوبيس كومبليت»: one letter, seven categories, two teams writing on paper.
-///
-/// The rules, from the web build: a letter appears, each team writes one answer
-/// for every category that starts with it, the first team to finish presses
-/// «وقّف», and then the two teams score what they wrote - 10 for an answer only
-/// they have, 5 for one both teams wrote, 0 for nothing.
-///
-/// The app is the letter, the categories and the scoring table. The writing is
-/// on paper, so nothing here asks for typed answers.
 class BusGame extends ChangeNotifier {
   BusGame({
     required List<String> teams,
@@ -56,7 +48,6 @@ class BusGame extends ChangeNotifier {
   /// The letter on the table.
   String letter = '';
 
-  /// Whether the optional clock runs. The web build has it off by default.
   bool timed;
 
   /// What each team scored in each category: `scores[category][team]`, one of

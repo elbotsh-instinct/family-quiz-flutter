@@ -58,8 +58,6 @@ class MillionaireGame extends ChangeNotifier {
   /// the player already met tonight.
   final Set<String> _dealt;
 
-  /// The player's name, as typed. State, not copy: the host fills it into his
-  /// own lines at the moments he speaks.
   String playerName = MillionaireStrings.defaultName;
 
   int _rung = 1;
