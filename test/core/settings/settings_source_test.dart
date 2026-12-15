@@ -1,10 +1,8 @@
-import 'dart:typed_data';
-
 import 'package:audioplayers/audioplayers.dart';
 import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/bank/bank_images.dart';
 import 'package:family_quiz/core/modes/mode_registrations.dart';
-import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:family_quiz/core/settings/settings_store.dart';
 import 'package:flutter/services.dart';
