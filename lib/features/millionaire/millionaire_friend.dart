@@ -106,3 +106,25 @@ FriendRegister _register(Random random) {
   }
   return FriendRegister.guessing;
 }
+
+/// The two written beats that ride on top of the note itself.
+///
+/// Both are decided from the question and the call, never from the truth, and
+/// both are stable: the same question asked again draws the same beats, so a
+/// note does not change under a player who reads it twice.
+///
+/// `selfCorrect` is the friend changing his mind inside the same note, one
+/// answered call in five. `background` is the house being audible behind him,
+/// one call in sixteen, as a second line under what he wrote.
+final class FriendBeat {
+  const FriendBeat({required this.selfCorrect, required this.background});
+
+  final bool selfCorrect;
+  final bool background;
+}
+
+FriendBeat friendBeatFor(String questionId, int callIndex) {
+  final double roll = millionaireKnowability('$questionId#$callIndex#beat');
+  final double house = millionaireKnowability('$questionId#$callIndex#house');
+  return FriendBeat(selfCorrect: roll < 0.20, background: house < 0.0625);
+}

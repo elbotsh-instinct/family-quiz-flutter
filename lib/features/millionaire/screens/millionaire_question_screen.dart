@@ -304,12 +304,29 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _game.lock();
   }
 
-  /// What the friend wrote, as one written line.
+  /// What the friend wrote, as one written note.
+  ///
+  /// The line comes first, then the two beats the build order asks for: on one
+  /// answered call in five he corrects himself, and on one call in sixteen the
+  /// house is audible as a second line under him. Both are drawn from the
+  /// question and the call, so the same question always writes the same note.
   String _writtenLine(FriendCall call) {
     final MillionaireQuestion? question = _game.question;
     final String id = question?.id ?? '';
     String pick(List<String> lines) =>
         lines[(millionaireKnowability(id) * lines.length).floor().clamp(0, lines.length - 1)];
+    final int callIndex = call is FriendAnswered ? call.index : 0;
+    final FriendBeat beat = friendBeatFor(id, callIndex);
+    if (call is FriendAnswered && beat.selfCorrect) {
+      return pick(MillionaireStrings.friendSelfCorrect);
+    }
+    final String line = _spokenLine(call, pick);
+    return beat.background
+        ? '$line\n${pick(MillionaireStrings.friendBackground)}'
+        : line;
+  }
+
+  String _spokenLine(FriendCall call, String Function(List<String>) pick) {
     switch (call) {
       case FriendAnswered(:final FriendRegister register):
         final List<String> lines = switch (register) {
