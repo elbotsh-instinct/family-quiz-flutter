@@ -30,22 +30,16 @@ class QuestionDeck {
 
   /// Draws one question, or null when the scope has no questions at all.
   Question? draw({String? category, Tier? tier}) {
-    final String key = _key(category, tier);
-    List<Question> pool = _poolFor(category, tier);
+    final List<Question> pool = _poolFor(category, tier);
     List<Question> fresh = pool
         .where((Question question) => !_drawn.contains(question.id))
         .toList();
     if (fresh.isEmpty) {
-      // Pool exhausted: reshuffle the same scope and allow repeats rather than
-      // dead-ending the game.
-      _pools[key] = List<Question>.of(bank.questions(category: category, tier: tier))
-        ..shuffle(_random);
-      pool = _pools[key]!;
+      // This scope has handed out everything it has, so it starts over. Only its
+      // own ids are forgotten: draining one category must not hand back
+      // questions another category has already used.
+      _drawn.removeAll(pool.map((Question question) => question.id));
       fresh = pool.where((Question question) => !_drawn.contains(question.id)).toList();
-      if (fresh.isEmpty) {
-        _drawn.clear();
-        fresh = List<Question>.of(pool);
-      }
       if (fresh.isEmpty) {
         return null;
       }

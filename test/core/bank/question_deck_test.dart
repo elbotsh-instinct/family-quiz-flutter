@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:family_quiz/core/bank/bank_loader.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/bank/question_deck.dart';
@@ -78,5 +80,47 @@ void main() {
     expect(deck.drawnCount, 1);
     deck.reset();
     expect(deck.drawnCount, 0);
+  });
+
+  test('exhausting one scope does not bring back another scope questions', () {
+    QuestionBank tiny() => BankLoader.parse(
+      jsonEncode(<String, Object?>{
+        'version': 'v1',
+        'cats': <Object?>[
+          <String, Object?>{
+            'name': 'أ',
+            'easy': <Object?>[
+              <String, Object?>{'q': 'أ١', 'ch': <String>['١', '٢'], 'a': '١', 'id': 'a1'},
+              <String, Object?>{'q': 'أ٢', 'ch': <String>['١', '٢'], 'a': '١', 'id': 'a2'},
+            ],
+            'medium': <Object?>[],
+            'hard': <Object?>[],
+          },
+          <String, Object?>{
+            'name': 'ب',
+            'easy': <Object?>[
+              <String, Object?>{'q': 'ب١', 'ch': <String>['١', '٢'], 'a': '١', 'id': 'b1'},
+              <String, Object?>{'q': 'ب٢', 'ch': <String>['١', '٢'], 'a': '١', 'id': 'b2'},
+            ],
+            'medium': <Object?>[],
+            'hard': <Object?>[],
+          },
+        ],
+      }),
+    );
+
+    for (int seed = 0; seed < 20; seed += 1) {
+      final QuestionDeck deck = QuestionDeck(bank: tiny(), seed: seed);
+      final String first = deck.draw(category: 'ب', tier: Tier.easy)!.id;
+      for (int i = 0; i < 4; i += 1) {
+        deck.draw(category: 'أ', tier: Tier.easy);
+      }
+      final String second = deck.draw(category: 'ب', tier: Tier.easy)!.id;
+      expect(
+        second,
+        isNot(first),
+        reason: 'ب had a question left, so draining أ must not hand back a ب already drawn',
+      );
+    }
   });
 }
