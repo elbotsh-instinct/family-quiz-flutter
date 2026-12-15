@@ -170,5 +170,31 @@ void main() {
       expect(bank.totalQuestions, 1);
       expect(bank.warnings.join(' '), contains('مكرر'));
     });
+
+    test('a skipped category takes its questions with it', () {
+      const String json = '''
+      {"version":"v9","cats":[
+        {"name":"دين","easy":[{"id":"a1","q":"س١؟","ch":["1"],"a":"1"}]},
+        {"name":"دين","easy":[{"id":"a9","q":"س مكرر التصنيف؟","ch":["1"],"a":"1"}]},
+        {"name":"فاضي","easy":[{"q":"صف بلا id","ch":["1"],"a":"1"}],"medium":[],"hard":[]}
+      ]}''';
+      final QuestionBank bank = BankLoader.parse(json);
+      final Set<String> ids = bank.allQuestions.map((Question q) => q.id).toSet();
+      expect(ids, <String>{'a1'}, reason: 'only the category that was kept counts');
+      expect(bank.byId('a9'), isNull);
+      expect(bank.totalQuestions, 1);
+      expect(bank.categoryCount, 1);
+    });
+
+    test('a question dropped for a repeated id is not counted anywhere', () {
+      const String json = '''
+      {"version":"v9","cats":[
+        {"name":"دين","easy":[{"id":"a1","q":"س١؟","ch":["1"],"a":"1"}]},
+        {"name":"أدب","easy":[{"id":"a1","q":"س بنفس الـ id؟","ch":["1"],"a":"1"}]}
+      ]}''';
+      final QuestionBank bank = BankLoader.parse(json);
+      expect(bank.allQuestions.where((Question q) => q.id == 'a1').length, 1);
+      expect(bank.totalQuestions, 1);
+    });
   });
 }

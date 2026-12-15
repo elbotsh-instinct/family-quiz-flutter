@@ -78,6 +78,7 @@ abstract final class BankLoader {
         continue;
       }
       final Map<Tier, List<Question>> byTier = <Tier, List<Question>>{};
+      final Set<String> categoryIds = <String>{};
       for (final Tier tier in Tier.values) {
         final Object? rows = rawCategory[tier.wireKey];
         final List<Question> questions = <Question>[];
@@ -97,7 +98,10 @@ abstract final class BankLoader {
             if (question == null) {
               continue;
             }
-            if (!seenIds.add(question.id)) {
+            // Held here, not added to the bank, until the category itself is
+            // accepted: a category dropped for being empty or a repeat must not
+            // leave its questions behind in allQuestions.
+            if (!categoryIds.add(question.id)) {
               warnings.add('سؤال مكرر بنفس الـ id اتشال: ${question.id}');
               continue;
             }
@@ -105,7 +109,6 @@ abstract final class BankLoader {
               answerNotInChoices++;
             }
             questions.add(question);
-            all.add(question);
           }
         }
         byTier[tier] = questions;
@@ -119,7 +122,27 @@ abstract final class BankLoader {
         warnings.add('تصنيف بنفس الاسم مرتين: $name');
         continue;
       }
-      categories.add(category);
+      // The category is kept, so its questions join the bank now, minus any id
+      // another kept category already used.
+      final Map<Tier, List<Question>> kept = <Tier, List<Question>>{};
+      for (final MapEntry<Tier, List<Question>> entry in byTier.entries) {
+        final List<Question> rows = <Question>[];
+        for (final Question question in entry.value) {
+          if (!seenIds.add(question.id)) {
+            warnings.add('سؤال مكرر بنفس الـ id اتشال: ${question.id}');
+            continue;
+          }
+          rows.add(question);
+        }
+        kept[entry.key] = rows;
+      }
+      final BankCategory accepted = BankCategory(name: name, byTier: kept);
+      if (accepted.isEmpty) {
+        warnings.add('تصنيف من غير أسئلة اتشال: $name');
+        continue;
+      }
+      categories.add(accepted);
+      all.addAll(kept.values.expand((List<Question> rows) => rows));
     }
 
     if (categories.isEmpty) {
