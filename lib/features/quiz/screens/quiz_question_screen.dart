@@ -916,7 +916,11 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       children: <Widget>[
         Expanded(
           child: _button(
-            label: QuizStrings.rightPoints(game.currentPoints()),
+            label: QuizStrings.rightPoints(
+              current.challengeStep == 2
+                  ? current.challengePoints
+                  : game.currentPoints(),
+            ),
             color: AppColors.success,
             compact: compact,
             onTap: () {
