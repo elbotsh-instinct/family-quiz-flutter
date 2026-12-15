@@ -495,6 +495,24 @@ class QuizGame extends ChangeNotifier {
 
   // ---------------------------------------------------------------- board
 
+  /// Whether the bank has any question for this cell at all.
+  ///
+  /// A cell whose scope is empty used to look live and do nothing when pressed:
+  /// [openQuestion] returns false and the screen has no way to say why. The
+  /// board draws those cells closed instead, so a dead cell is never a silent
+  /// tap.
+  bool cellPlayable(int categoryIndex, int row) {
+    if (categoryIndex < 0 || categoryIndex >= categories.length) {
+      return false;
+    }
+    if (row < 0 || row >= _rows) {
+      return false;
+    }
+    return bank
+        .questions(category: categories[categoryIndex], tier: Tier.values[row])
+        .isNotEmpty;
+  }
+
   /// Opens the question in a cell, or starts the «change question» pick.
   bool openQuestion(int categoryIndex, int row) {
     if (phase != QuizPhase.board) {

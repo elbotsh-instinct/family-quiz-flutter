@@ -146,6 +146,13 @@ abstract final class QuizStrings {
   static const String useChoicesMsg = 'الاختيارات هتظهر، والنقط بتقل للنص.';
   static const String useHintTitle = 'استخدام التلميح';
   static const String useHintMsg = 'التلميح هيظهر، وبيتخصم 5 نقاط.';
+  static const String useChangeTitle = 'تغيير السؤال';
+  static const String useChangeMsg =
+      'هنستبدل السؤال بسؤال تاني من نفس التصنيف، والغيّر بيتصرف. متأكد؟';
+  // Said on the question itself, before «صح» is pressed: a question whose worth
+  // is already zero still takes the cell's ✓, so the score stands still. Saying
+  // it afterwards is the same as saying it to a wall.
+  static const String zeroPointsNote = 'السؤال ده محسوب ٠ نقطة — الوسائل اتصرّفت';
   static const String confirmUse = 'تمام، استخدمها';
   static const String cancel = 'إلغاء';
   static const String ok = 'تمام';

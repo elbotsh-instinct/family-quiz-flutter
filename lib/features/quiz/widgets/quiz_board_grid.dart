@@ -318,6 +318,9 @@ class _Tile extends StatelessWidget {
           for (int t = 0; t < game.teams.length; t++) game.entryFor(t, categoryIndex, row),
         ].where((QuizLogEntry? e) => e != null).length;
         final bool finished = playedCount >= game.teams.length;
+        // A cell the bank has no question for is closed, not live: it used to
+        // look playable and swallow the tap.
+        final bool playable = game.cellPlayable(categoryIndex, row);
         // Three levels of "gone", and they have to differ:
         //  * open for the team playing: its own glaze depth, full points;
         //  * played by this team, still open for the other: one neutral closed
@@ -325,11 +328,11 @@ class _Tile extends StatelessWidget {
         //  * played by both: the darkest played glaze and a muted numeral.
         final Color glaze = finished
             ? AppColors.glazePlayed
-            : (closedForTurn ? AppColors.glazeClosed : _glaze[depth]);
+            : (!playable || closedForTurn ? AppColors.glazeClosed : _glaze[depth]);
         final Color pointsInk = finished
             ? AppColors.creamMuted
             : (closedForTurn ? AppColors.creamDim : AppColors.cream);
-        final bool enabled = !closedForTurn && !dim;
+        final bool enabled = !closedForTurn && !dim && playable;
         final List<QuizTeam> teams = game.teams;
 
         return AnimatedOpacity(
@@ -435,6 +438,16 @@ class _Tile extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (!playable)
+                        PositionedDirectional(
+                          top: 4,
+                          start: 4,
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: 14,
+                            color: AppColors.creamMuted.withValues(alpha: 0.8),
+                          ),
+                        ),
                       // In the corner, not on the edge: the numeral owns the
                       // middle of the tile, and a mark centred on the bottom edge
                       // closed on the numeral's foot at this size.

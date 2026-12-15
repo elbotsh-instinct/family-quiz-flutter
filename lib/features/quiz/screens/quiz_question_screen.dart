@@ -54,6 +54,41 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     _scroll.addListener(_updateCue);
   }
 
+  /// The card fades out at its bottom edge instead of being sliced mid-line.
+  ///
+  /// A fade drawn as an overlay has to guess the colour behind it, and the warm
+  /// background is a gradient: the guess left a dark stripe under the last row.
+  /// Masking the card's own alpha lets whatever is behind show through, so the
+  /// cut line dissolves instead of stopping dead.
+  Widget _fadeIfMore(Widget child) {
+    // The mask stays in the tree even when there is nothing to fade. Wrapping
+    // only while more is below changed the tree's shape at the exact moment the
+    // scroll reached its end: the scroll view was rebuilt from scratch, the
+    // position went back to 0, the cue turned itself back on, and the card
+    // jumped to the top. A constant shape and a fully opaque shader is the same
+    // picture without the rebuild.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (Rect bounds) {
+        if (!_moreBelow) {
+          return const LinearGradient(
+            colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
+          ).createShader(bounds);
+        }
+        const double fade = 26;
+        final double height = bounds.height;
+        final double start = height <= fade ? 0 : 1 - fade / height;
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+          stops: <double>[0, start, 1],
+        ).createShader(bounds);
+      },
+      child: child,
+    );
+  }
+
   /// The live build's scroll cue: when the card is taller than the room it has,
   /// it says so with a fade and an arrow instead of leaving a button hidden
   /// below the fold. Ported from qScrollCue in 19-board-and-turns.js.
@@ -181,38 +216,40 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             Expanded(
               child: Stack(
                 children: <Widget>[
-                  LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints constraints) {
-                      // A long card scrolls inside itself; a short one keeps its
-                      // content at the top, so the question always starts right under
-                      // the header. The verdict row below never moves either way.
-                      _scheduleCue();
-                      return SingleChildScrollView(
-                        controller: _scroll,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                          // The card is as tall as what is in it, and the reveal
-                          // row (or the answer, once it is shown) is part of it
-                          // rather than a sibling underneath. A card stretched to
-                          // the band with its content at the top was 45% bare
-                          // background - the same defect the mini-games start
-                          // screen had - and a short card now sits in the middle
-                          // of the room it was given, so the leftover is two small
-                          // gaps instead of one 400 px block.
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              _card(context, current, compact),
-                              if (current.answerVisible)
-                                _answerSheet(current)
-                              else if (current.challengeStep == 0)
-                                _revealRow(compact),
-                            ],
+                  _fadeIfMore(
+                    LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints constraints) {
+                        // A long card scrolls inside itself; a short one keeps its
+                        // content at the top, so the question always starts right under
+                        // the header. The verdict row below never moves either way.
+                        _scheduleCue();
+                        return SingleChildScrollView(
+                          controller: _scroll,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                            // The card is as tall as what is in it, and the reveal
+                            // row (or the answer, once it is shown) is part of it
+                            // rather than a sibling underneath. A card stretched to
+                            // the band with its content at the top was 45% bare
+                            // background - the same defect the mini-games start
+                            // screen had - and a short card now sits in the middle
+                            // of the room it was given, so the leftover is two small
+                            // gaps instead of one 400 px block.
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                _card(context, current, compact),
+                                if (current.answerVisible)
+                                  _answerSheet(current)
+                                else if (current.challengeStep == 0)
+                                  _revealRow(compact),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                   if (_moreBelow)
                     Positioned(
@@ -220,20 +257,15 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                       right: 0,
                       bottom: 0,
                       child: IgnorePointer(
-                        child: Container(
-                          height: 28,
-                          alignment: Alignment.bottomCenter,
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: <Color>[AppColors.inkClear, AppColors.ink],
+                        child: SizedBox(
+                          height: 20,
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: AppColors.creamMuted.withValues(alpha: 0.8),
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: AppColors.creamMuted,
                           ),
                         ),
                       ),
@@ -242,7 +274,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               ),
             ),
             if (!challenge) ...<Widget>[
-              SizedBox(height: compact ? 0 : AppSpacing.xs),
+              // 8 px, not 0: at 0 the last line of a scrolling card sat against
+              // the lifeline row with its bottom half cut off, and a cut letter
+              // on a family's phone reads as a broken screen.
+              const SizedBox(height: AppSpacing.sm),
               QuizLifelineBar(
                 dense: compact,
                 onRestart: compact ? game.restartTimer : null,
@@ -253,7 +288,15 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 onExplain: widget.onExplainLifeline,
               ),
             ],
-            SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
+            if (!challenge && game.currentPoints() == 0) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              _zeroPointsNotice(),
+            ],
+            // 24 px, not 4: at 4 a thumb reaching for «صح» landed on the
+            // lifeline row above it, spent a lifeline and dropped the question's
+            // worth to zero while the cell still took its ✓ — «علّمت والسكور
+            // واقف» had no other cause.
+            const SizedBox(height: AppSpacing.xl),
             _verdictRow(current, compact),
           ],
         ),
@@ -1021,10 +1064,73 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     }
   }
 
-  void _askChange() {
-    if (game.beginChange()) {
+  /// «غيّر السؤال» was the one lifeline that spent itself on a single tap. A
+  /// tap on a tablet passed round a family is not a decision; it is a brush.
+  Future<void> _askChange() async {
+    if (!game.canChange()) {
+      return;
+    }
+    final bool? ok = await _confirmPlain(QuizStrings.useChangeTitle, QuizStrings.useChangeMsg);
+    if (ok == true && game.beginChange()) {
       widget.onToast(QuizStrings.toastChanged);
     }
+  }
+
+  /// The confirmation for a lifeline that costs no points: the same two
+  /// buttons, without the from → to row that would read «١٠ ← ١٠».
+  Future<bool?> _confirmPlain(String title, String body) {
+    return showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          backgroundColor: AppColors.surfaceRaised,
+          title: Text(title, style: AppTypography.textTheme.titleLarge),
+          content: Text(body, style: AppTypography.textTheme.bodyMedium),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(QuizStrings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(QuizStrings.confirmUse),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Shown while the question on screen is worth nothing: both lifelines have
+  /// been spent, so a correct answer marks the cell and adds zero.
+  Widget _zeroPointsNotice() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.45)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.warning),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                QuizStrings.zeroPointsNote,
+                maxLines: 2,
+                style: AppTypography.textTheme.labelSmall?.copyWith(
+                  fontSize: AppTypeSize.tiny,
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<bool?> _confirm(String title, String body, int from, int to) {

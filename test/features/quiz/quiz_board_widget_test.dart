@@ -1,6 +1,7 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/bank/bank_image_assets.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
@@ -435,11 +436,11 @@ void main() {
     await tester.pump();
     expect(game.current!.timerRunning, isTrue);
 
-    await tester.tap(find.text('٦٠'));
+    await tester.tap(find.text(arabicDigits('${QuizGame.questionSeconds}')));
     await tester.pump();
     expect(game.current!.timerRunning, isFalse, reason: 'the ring is the pause target');
 
-    await tester.tap(find.text('٦٠'));
+    await tester.tap(find.text(arabicDigits('${QuizGame.questionSeconds}')));
     await tester.pump();
     expect(game.current!.timerRunning, isTrue);
   });
