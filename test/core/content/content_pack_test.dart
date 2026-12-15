@@ -113,6 +113,35 @@ void main() {
       expect(manifest.archive.url.host, 'example.test');
     });
 
+    test('refuses a version that is not a plain v<number>', () {
+      String withVersion(String version) => jsonEncode(<String, Object?>{
+        'version': version,
+        'archive': <String, Object?>{
+          'url': 'https://example.test/content.zip',
+          'sha256': 'a' * 64,
+          'bytes': 1,
+        },
+      });
+
+      // The version becomes a directory name under the app's support folder,
+      // and that folder is deleted recursively, so anything but v<digits>
+      // is a path this app must not build.
+      for (final String version in <String>[
+        '../escape',
+        'v450/../../..',
+        'latest',
+        'v',
+        '.',
+        'v450.zip',
+      ]) {
+        expect(
+          () => ContentManifest.parse(withVersion(version)),
+          throwsA(isA<ContentManifestException>()),
+          reason: 'version "$version" must not become a path',
+        );
+      }
+    });
+
     test('refuses a manifest it cannot trust, and says which part', () {
       String bad(Map<String, Object?> archive, {String version = 'v450'}) =>
           jsonEncode(<String, Object?>{'version': version, 'archive': archive});

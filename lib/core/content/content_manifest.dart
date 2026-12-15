@@ -18,6 +18,9 @@ import 'dart:convert';
 ///
 /// `version` is the bank's own version string (`bank.json` carries `v449`
 /// today), so the pack, the bank and the footer all say the same thing.
+/// What a version may look like: `v` and digits, nothing else.
+final RegExp _versionShape = RegExp(r'^v\d+$');
+
 class ContentManifest {
   const ContentManifest({required this.version, required this.archive});
 
@@ -39,6 +42,14 @@ class ContentManifest {
     final Object? version = decoded['version'];
     if (version is! String || version.trim().isEmpty) {
       throw ContentManifestException('$origin has no version', origin: origin);
+    }
+    // The version becomes a directory name under the app's support folder, and
+    // that folder is deleted recursively, so it has to be a plain v<digits>.
+    if (!_versionShape.hasMatch(version.trim())) {
+      throw ContentManifestException(
+        '$origin has a version that is not v<digits>: ${version.trim()}',
+        origin: origin,
+      );
     }
     final Object? archive = decoded['archive'];
     if (archive is! Map<String, Object?>) {
