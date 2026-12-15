@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.10 — every game explains itself
+
+- The mini-games open with a short intro: one or two captions that play while something moves, then
+  the round starts. One tap anywhere skips it, «شوف الشرح» plays it again, and a restart does not
+  sit through it a second time. The captions are short because there is no narrator: anything that
+  needs a paragraph is the animation's job.
+- Millionaire's friend changes his mind on one answered call in five, and on one call in sixteen the
+  house is audible behind him as a second line. Both are drawn from the question, so the same
+  question always writes the same note.
+- A host whose atlas fails to decode now draws the missing-atlas tile instead of standing in an
+  empty box for the rest of the session.
+- App 0.1.10+11, signed with the family release key, so it installs over 0.1.9 in place.
+
 ## 0.1.9 — the update installs again
 
 - App 0.1.9+10. The APK is signed with the family release key on the runner, the same key that
