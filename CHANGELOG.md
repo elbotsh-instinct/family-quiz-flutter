@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.12 — the update finishes
+
+- A download that stops partway now continues from where it stopped instead of starting again at
+  zero. The partial file stays on the phone, survives the app being backgrounded or closed, and the
+  next try asks the server for the rest of it. A server that cannot resume gets a clean download
+  instead, and the file is still checked against the manifest before it can be installed.
+- The release now ships one APK per processor type as well as the universal one, so his phone
+  downloads about 22 MB instead of 71 MB. Anything unrecognised falls back to the universal file.
+- App 0.1.12+13, same release key as 0.1.11.
+
 ## 0.1.11 — every game explains itself
 
 - The mini-games open with a short intro: one or two captions that play while something moves, then
