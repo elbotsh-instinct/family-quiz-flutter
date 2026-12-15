@@ -11,6 +11,10 @@ import 'package:family_quiz/features/millionaire/millionaire_money.dart';
 /// The host's lines keep `{name}`: the name is state, not copy, and it is
 /// filled at the moment the host speaks, never written into a constant.
 abstract final class MillionaireStrings {
+  // ---- mode
+  /// His name for the mode, in his words (15 Dec 2026): «اسمها مسابقات
+  /// المليونير». It is the label on the home card, the mode bar and the
+  /// start screen, because all three read this one string.
   static const String title = 'مسابقات المليونير';
   static const String subtitle = 'من سيربح المليون';
   static const String description = 'طور منفصل بسلم جوائز ووسائل مساعدة خاصة بيه.';

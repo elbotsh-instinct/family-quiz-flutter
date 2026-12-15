@@ -22,6 +22,13 @@ class QuizResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int winner = game.winnerIndex;
+    // 200 px on a normal phone, 140 on a short one, and he stands beside the
+    // headline rather than above it: the two score rows are what a person picks
+    // the phone up to read, and a figure stacked on top of them squeezed them to
+    // 10 px on a 320x568 screen.
+    // A share of the screen's height: 200 px was 23.7% of an 844-tall phone
+    // and 31% of a 640-tall one, so the same figure grew on the smaller screen
+    // and shrank on the larger. 0.34 holds one proportion on both.
     final double hostHeight = MediaQuery.sizeOf(context).height * 0.34;
     final List<Widget> highlights = _highlights();
     return ScreenFrame.withFooter(

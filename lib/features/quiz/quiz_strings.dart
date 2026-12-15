@@ -1,12 +1,29 @@
 import 'package:family_quiz/core/l10n/numbers.dart';
 
 /// كل نصوص طور «كويز العيلة».
+///
+/// Copy is taken from the live HTML build (`src/js/00e-strings.js` in
+/// `elbotsh-instinct/family-quiz-bank`) word for word, so the family reads the
+/// same sentences they already know. Mode copy lives here, never in
+/// `lib/core/l10n/app_strings.dart` (that file belongs to the shell).
 abstract final class QuizStrings {
   // ---- setup
   static const String setupTitle = 'الليلة نلعب إيه؟';
   static const String categoriesTitle = 'التصنيفات';
 
   /// Arabic counted noun for «تصنيف»: singular, dual, the 3-10 plural, then the
+  /// 11+ accusative singular. One counter shows 1, 2, 7 and 21 in the same night,
+  /// and «1 تصنيفات» is the kind of thing everyone at the table notices.
+  ///
+  /// **The numerals rule (his, 15 Dec 2026):** Arabic-Indic digits in the app's
+  /// own chrome - counters, points, the timer, prices. The question text itself
+  /// is never touched: the bank carries Western digits inside its sentences
+  /// («1854», «1859») and rewriting them would damage the question.
+  ///
+  /// The note this replaces said the opposite - that the counters stayed
+  /// Western so a screen would not mix two systems beside a question. It was
+  /// wrong about which way the mixing hurt, and it is kept here so the next
+  /// agent does not flip the rule back a third time.
   static String categories(int count) {
     final String n = arabicDigits('$count');
     return switch (count) {

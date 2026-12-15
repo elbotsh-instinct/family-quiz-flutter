@@ -183,6 +183,11 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
+                      // The host greets the setup, and his height is a share of
+                      // the screen's own height, not a fixed 120 px: a fixed
+                      // height is 18.75% of a 640-tall phone and 14.2% of an
+                      // 844-tall one, so the same figure read as a sticker on
+                      // the small phone and as a person on the big one.
                       HostFigure(
                         beat: CharacterBeat.waiting,
                         height: MediaQuery.sizeOf(context).height * 0.22,

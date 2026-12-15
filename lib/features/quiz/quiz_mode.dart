@@ -19,6 +19,11 @@ import 'package:family_quiz/features/quiz/widgets/quiz_launch_player.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// الطور الأساسي: لوحة تصنيفات، صعوبة ١٠/٢٠/٣٠، نقاط، ووسائل مساعدة.
+/// A port of the board the family already plays on the web build
+/// (`elbotsh-instinct/family-quiz-bank`), rebuilt with Flutter widgets: same
+/// categories x difficulty board, same question card variants, same lifelines,
+/// same turn logic and same scoring. The host supplies the top bar, the
+/// background and the back button; this mode returns content only.
 class QuizMode extends GameMode {
   const QuizMode({this.resume});
 

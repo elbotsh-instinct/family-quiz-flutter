@@ -35,6 +35,11 @@ class QuizBoardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final QuizTeam team = game.team(game.turn);
     final QuizCurrent? current = game.current;
+    // The host's share of the screen height, capped by the board's own rule:
+    // seven rows at the floor plus the chrome above them need 495 px of a
+    // 640-tall phone, so a figure at 0.30 of the height (192 px) would push the
+    // last row off the screen and the board would scroll. He takes what is left
+    // over, and never less than 0.18 of the height.
     final double screenHeight = MediaQuery.sizeOf(context).height;
     final double rowsNeed =
         game.categories.length * _rowFloor + (game.categories.length - 1) * AppSpacing.sm;
@@ -57,6 +62,9 @@ class QuizBoardScreen extends StatelessWidget {
           children: <Widget>[
             QuizTeamBar(game: game),
             QuizRaceBar(game: game),
+            // The host stands at the end of the turn row. The grid pays for him
+            // in tile height, not in rows: see [hostHeight] for the cap that
+            // keeps every row on the screen.
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
