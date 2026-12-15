@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:family_quiz/core/net/secure_url.dart';
 
 /// A content pack the app can download: one zip holding `bank.json` and the
 /// `img/` tree, plus the numbers needed to prove it arrived intact.
@@ -84,6 +85,9 @@ class ContentArchive {
     final Uri parsed = Uri.parse(url);
     if (!parsed.hasScheme || parsed.host.isEmpty) {
       throw ContentManifestException('$origin archive url "$url" is not absolute', origin: origin);
+    }
+    if (!isSecureDownloadUrl(parsed)) {
+      throw ContentManifestException('$origin archive url "$url" is not https', origin: origin);
     }
     final Object? sha = raw['sha256'];
     if (sha is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(sha)) {

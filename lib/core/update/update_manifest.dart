@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:family_quiz/core/net/secure_url.dart';
 import 'package:family_quiz/core/update/abi_web.dart'
     if (dart.library.ffi) 'package:family_quiz/core/update/abi_native.dart';
 import 'package:family_quiz/core/update/version.dart';
@@ -25,6 +26,9 @@ class UpdateAsset {
     final Uri parsed = Uri.parse(url);
     if (!parsed.hasScheme || parsed.host.isEmpty) {
       throw UpdateManifestException('$where url "$url" is not absolute');
+    }
+    if (!isSecureDownloadUrl(parsed)) {
+      throw UpdateManifestException('$where url "$url" is not https');
     }
     final Object? sha = raw['sha256'];
     if (sha is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(sha)) {
