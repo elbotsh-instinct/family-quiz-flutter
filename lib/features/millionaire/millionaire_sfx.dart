@@ -40,6 +40,12 @@ enum MillionaireCue {
 
   /// A lifeline is spent.
   lifeline,
+
+  /// The poll opens: the room starts voting.
+  crowdMurmur,
+
+  /// The bars have filled and the room settles.
+  crowdSettle,
 }
 
 /// What the mode calls when something happens.

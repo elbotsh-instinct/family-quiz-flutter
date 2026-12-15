@@ -93,6 +93,48 @@ abstract final class MillionaireStrings {
     'مفيش مساعدات تانية يا {name}. القرار قرارك.',
   ];
 
+  /// The host reads the poll. One line per shape, chosen by what the bars say,
+  /// never by the rung: the old rule was `(rung - 1) % 3`, so rung 1 always
+  /// heard the same sentence.
+  static const List<String> hostPollConfident = <String>[
+    'الجمهور شكله عارف يا {name}.',
+    'أغلبية مطمنة. مش هقولك حاجة تانية.',
+    'إيدين كتير على نفس الاختيار.',
+  ];
+
+  static const List<String> hostPollSplit = <String>[
+    'الجمهور منقسم يا {name}. القرار قرارك.',
+    'مفيش أغلبية. شوف إنت.',
+    'الجمهور مش لاقي إجابة واحدة.',
+  ];
+
+  static const List<String> hostPollMisled = <String>[
+    'الجمهور كله على اختيار واحد… نشوف بقى.',
+    'شكل الجمهور متحمس لحاجة معينة.',
+    'إيدين كتير على اختيار واحد.',
+  ];
+
+  static const List<String> hostPollClueless = <String>[
+    'الجمهور نفسه محتاج مساعدة يا {name}.',
+    'مفيش رأي واضح خالص.',
+    'الجمهور ساكت أكتر من إنه بيتكلم.',
+  ];
+
+  /// After the reveal, when the crowd was confidently wrong.
+  static const List<String> hostPollWrong = <String>[
+    'الجمهور ضحك عليك يا {name}.',
+    'شوفت يا {name}؟ الجمهور مش دايماً صح.',
+    'ده اللي بيحصل لما تسمع كلام الناس.',
+  ];
+
+  /// The three sentences that fit a poll shape.
+  static List<String> hostPollFor(String shape) => switch (shape) {
+        'confident' => hostPollConfident,
+        'split' => hostPollSplit,
+        'misled' => hostPollMisled,
+        _ => hostPollClueless,
+      };
+
   /// «٤٢٪» — an audience share, in the mode's own digits.
   static String share(int percent) => '${millionaireCount(percent)}٪';
 

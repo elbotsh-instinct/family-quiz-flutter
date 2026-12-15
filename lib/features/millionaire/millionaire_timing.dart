@@ -57,4 +57,11 @@ abstract final class MillionaireTiming {
   /// as a fade.
   static const Duration cheque = Duration(milliseconds: 340);
   static const Cubic chequeCurve = Cubic(0.34, 1.56, 0.64, 1);
+
+  /// The four bars filling. Long enough to read as a room voting, short enough
+  /// not to stall a family game: the whole poll is over in 1.28 s.
+  static const Duration audienceGrow = Duration(milliseconds: 800);
+  static const Duration audienceStagger = Duration(milliseconds: 120);
+  static const Duration audienceSettle = Duration(milliseconds: 120);
+  static const Duration audienceHost = Duration(milliseconds: 2000);
 }

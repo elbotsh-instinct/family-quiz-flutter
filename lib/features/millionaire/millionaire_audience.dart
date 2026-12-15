@@ -284,3 +284,25 @@ double _normal(Random random) {
   final double u2 = random.nextDouble();
   return sqrt(-2 * log(u1)) * cos(2 * pi * u2);
 }
+
+/// Which of the five sentences fits these bars.
+///
+/// Order matters: a split is a split even when its leader is wrong, and
+/// "misled" needs a real lead. The host reads the shape of the vote, never the
+/// rung.
+String millionairePollShape(List<int> shares, int correctIndex) {
+  final List<int> order = <int>[0, 1, 2, 3]
+    ..sort((int a, int b) => shares[b].compareTo(shares[a]));
+  final int top = order[0];
+  final int gap = shares[top] - shares[order[1]];
+  if (gap <= 5) {
+    return 'split';
+  }
+  if (top != correctIndex && shares[top] >= 40) {
+    return 'misled';
+  }
+  if (top == correctIndex && shares[top] >= 65) {
+    return 'confident';
+  }
+  return 'clueless';
+}

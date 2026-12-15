@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
+import 'package:family_quiz/features/millionaire/millionaire_audience.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/millionaire_money.dart';
@@ -41,6 +42,23 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     vsync: this,
     duration: MillionaireTiming.dim,
   );
+  /// The four bars filling, one after another. It runs from the run's state, not
+  /// from the tap, so a restored run and a test both get the poll.
+  late final AnimationController _bars = AnimationController(
+    vsync: this,
+    duration: MillionaireTiming.audienceGrow +
+        MillionaireTiming.audienceStagger * 3 +
+        MillionaireTiming.audienceSettle,
+  );
+
+  /// The leader's one bounce when the bars have finished.
+  late final AnimationController _settle = AnimationController(
+    vsync: this,
+    duration: MillionaireTiming.audienceSettle,
+  );
+
+  bool _polled = false;
+
   late final AnimationController _bubble = AnimationController(
     vsync: this,
     duration: MillionaireTiming.bubble,
@@ -89,6 +107,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _lastChosen = _game.chosen;
     _lastPhase = _game.phase;
     _sfx.play(MillionaireCue.questionIn);
+    _bars.addStatusListener(_onBarsDone);
     _game.addListener(_onGameChanged);
   }
 
@@ -99,6 +118,8 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _revealTimer?.cancel();
     _hostTimer?.cancel();
     _dim.dispose();
+    _bars.dispose();
+    _settle.dispose();
     _bubble.dispose();
     _breathe.dispose();
     _flash.dispose();
@@ -110,6 +131,16 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   /// all arrive as state changes, so a test can drive the whole beat from the
   /// game without a finger on the glass.
   void _onGameChanged() {
+    // The poll is the run's, not the tap's: the bars start when the shares
+    // arrive, whether a finger asked for them or a restored run did.
+    if (_game.audience != null && !_polled) {
+      _polled = true;
+      _bars.forward(from: 0);
+    } else if (_game.audience == null && _polled) {
+      _polled = false;
+      _bars.value = 0;
+      _settle.value = 0;
+    }
     // The cues are driven from the run's state, not from the taps: a pick, a
     // lock and an ending can arrive from the game itself (a restored run, a
     // test, a lifeline that clears a pick), and the show still has to sound.
@@ -195,6 +226,9 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _revealing = false;
     _hostTimer?.cancel();
     _hostLine = null;
+    _polled = false;
+    _bars.value = 0;
+    _settle.value = 0;
   }
 
   /// Spends a lifeline. The engine owns what it does; this owns the moment it
@@ -206,6 +240,9 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     }
     _bubble.value = 0;
     _sfx.play(MillionaireCue.lifeline);
+    if (lifeline == MillionaireLifeline.audience) {
+      _sfx.play(MillionaireCue.crowdMurmur);
+    }
     const List<String> lines = MillionaireStrings.hostSpent;
     final String line = lines[(_game.rung - 1) % lines.length];
     setState(() => _hostLine = MillionaireStrings.withName(line, _game.playerName));
@@ -233,6 +270,38 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _game.lock();
   }
 
+  /// The bars have filled. The room settles, the leader bounces once, and the
+  /// host says what the shape of the vote was.
+  void _onBarsDone(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) {
+      return;
+    }
+    _sfx.play(MillionaireCue.crowdSettle);
+    _settle.forward(from: 0);
+    final List<int>? shares = _game.audience;
+    final MillionaireQuestion? question = _game.question;
+    if (shares == null || question == null) {
+      return;
+    }
+    final List<String> lines =
+        MillionaireStrings.hostPollFor(millionairePollShape(shares, question.correctIndex));
+    _sayFor(lines, question.id, MillionaireTiming.audienceHost);
+  }
+
+  /// One of [lines], picked by the question rather than by the rung, so two
+  /// questions of the same shape do not hear the same sentence.
+  void _sayFor(List<String> lines, String questionId, Duration hold) {
+    final int pick =
+        (millionaireKnowability(questionId) * lines.length).floor().clamp(0, lines.length - 1);
+    setState(() => _hostLine = MillionaireStrings.withName(lines[pick], _game.playerName));
+    _hostTimer?.cancel();
+    _hostTimer = Timer(hold, () {
+      if (mounted) {
+        setState(() => _hostLine = null);
+      }
+    });
+  }
+
   void _startReveal() {
     if (!mounted) {
       return;
@@ -245,6 +314,16 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _breathe.stop();
     _beat.stop();
     _flash.forward(from: 0);
+    final List<int>? shares = _game.audience;
+    final MillionaireQuestion? question = _game.question;
+    if (shares != null && question != null) {
+      final int top = shares.indexOf(shares.reduce((int a, int b) => a > b ? a : b));
+      if (top != question.correctIndex) {
+        // The crowd carried the player to the wrong answer, and the host says so
+        // once. The timer is cancelled first: the two lines never stack.
+        _sayFor(MillionaireStrings.hostPollWrong, question.id, MillionaireTiming.audienceHost);
+      }
+    }
     final bool right = _game.chosen == _game.question?.correctIndex;
     _revealTimer = Timer(
       MillionaireTiming.flash +
@@ -408,16 +487,18 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
             ),
             if (_game.phone != null) _FriendCard(choice: question.choices[_game.phone!]),
             for (int i = 0; i < 4; i++)
-              _ChoicePlate(
-                height: plateHeight,
-                fontSize: plateFont,
-                label: question.choices[i],
-                state: _stateFor(i),
-                opacity: _opacityFor(i),
-                share: _game.audience == null ? null : _game.audience![i],
-                duration: _revealing ? MillionaireTiming.wrongFade : MillionaireTiming.tap,
-                onTap: _game.canPick && !_game.removed.contains(i) ? () => _pick(i) : null,
-              ),
+              // The poll is the only thing that needs a second clock, so a board
+              // with no poll in it keeps the tree it always had: an extra
+              // builder there moved the breathe's phase and the lock's golden
+              // caught it.
+              if (_game.audience == null)
+                _plate(i, question, plateHeight, plateFont)
+              else
+                AnimatedBuilder(
+                  animation: Listenable.merge(<Listenable>[_bars, _settle]),
+                  builder: (BuildContext context, Widget? child) =>
+                      _plate(i, question, plateHeight, plateFont),
+                ),
           ],
         ),
       ),
@@ -534,6 +615,49 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       return 0;
     }
     return (t / swell).clamp(0.0, 1.0);
+  }
+
+  Widget _plate(int index, MillionaireQuestion question, double height, double fontSize) {
+    return _ChoicePlate(
+      height: height,
+      fontSize: fontSize,
+      label: question.choices[index],
+      state: _stateFor(index),
+      opacity: _opacityFor(index),
+      share: _game.audience == null ? null : _game.audience![index],
+      shareProgress: _shareProgress(index),
+      barLift: _barLift(index),
+      duration: _revealing ? MillionaireTiming.wrongFade : MillionaireTiming.tap,
+      onTap: _game.canPick && !_game.removed.contains(index) ? () => _pick(index) : null,
+    );
+  }
+
+  /// How much of this plate's share is on screen: the bars grow one after
+  /// another, so the fourth starts 360 ms after the first.
+  double _shareProgress(int index) {
+    if (_game.audience == null) {
+      return 1;
+    }
+    final double elapsed = _bars.value * _bars.duration!.inMilliseconds.toDouble();
+    final double grow = MillionaireTiming.audienceGrow.inMilliseconds.toDouble();
+    final double stagger = MillionaireTiming.audienceStagger.inMilliseconds.toDouble();
+    final double t = ((elapsed - index * stagger) / grow).clamp(0.0, 1.0);
+    return Curves.easeOutCubic.transform(t);
+  }
+
+  /// The leader's bar rises 3 to 5 px and back once the bars have filled.
+  double _barLift(int index) {
+    final List<int>? shares = _game.audience;
+    if (shares == null || _settle.value == 0) {
+      return 0;
+    }
+    final int top = shares.indexOf(shares.reduce((int a, int b) => a > b ? a : b));
+    if (index != top) {
+      return 0;
+    }
+    final double t = _settle.value;
+    final double up = t < 0.5 ? t * 2 : (1 - t) * 2;
+    return 2 * MillionaireTiming.chequeCurve.transform(up);
   }
 
   PlateState _stateFor(int index) {
@@ -708,6 +832,8 @@ class _ChoicePlate extends StatelessWidget {
     this.height = 59,
     this.fontSize = 15,
     this.share,
+    this.shareProgress = 1,
+    this.barLift = 0,
     this.onTap,
   });
 
@@ -719,69 +845,82 @@ class _ChoicePlate extends StatelessWidget {
   final double opacity;
   final Duration duration;
   final int? share;
+
+  /// How much of [share] is on screen, 0 to 1. The plate does not animate
+  /// itself: the screen owns the one clock the four bars share, so they stagger
+  /// against each other instead of each starting when it is built.
+  final double shareProgress;
+
+  /// Extra pixels on the bar, which is the leader's single bounce.
+  final double barLift;
+
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final int? pct = share;
+    // Nothing is on the plate until the room starts voting: a «٠٪» sitting
+    // there before the first bar grows reads as a poll that already happened.
+    final int? pct =
+        share == null || shareProgress <= 0 ? null : (share! * shareProgress).round();
+    // The opacity is not a no-op: when the studio dims at the lock, this is what
+    // eases the plates down instead of snapping them. The share is a second,
+    // separate value that comes from the screen's one clock.
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: opacity, end: opacity),
       duration: duration,
       curve: Curves.easeOut,
       builder: (BuildContext context, double value, Widget? child) => Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          LozengePlate(
-            label: label,
-            fontSize: fontSize,
-            height: height,
-            state: state,
-            opacity: value,
-            onTap: onTap,
-            semanticLabel: pct == null ? label : '$label — ${MillionaireStrings.share(pct)}',
-          ),
-          if (pct != null)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: FractionallySizedBox(
-                    widthFactor: pct / 100,
-                    child: Container(
-                      height: 3,
-                      margin: const EdgeInsets.only(bottom: 2),
-                      decoration: BoxDecoration(
-                        color: MillionairePalette.amber.withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+      alignment: Alignment.center,
+      children: <Widget>[
+        LozengePlate(
+          label: label,
+          fontSize: fontSize,
+          height: height,
+          state: state,
+          opacity: value,
+          onTap: onTap,
+          semanticLabel: pct == null ? label : '$label — ${MillionaireStrings.share(pct)}',
+        ),
+        if (pct != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: FractionallySizedBox(
+                  widthFactor: pct / 100,
+                  child: Container(
+                    height: 3 + barLift,
+                    margin: const EdgeInsets.only(bottom: 2),
+                    decoration: BoxDecoration(
+                      color: MillionairePalette.amber.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
               ),
             ),
-          if (pct != null)
-            Positioned(
-              top: 4,
-              left: 14,
-              child: IgnorePointer(
-                child: Text(
-                  MillionaireStrings.share(pct),
-                  style: const TextStyle(
-                    color: MillionairePalette.amber,
-                    fontSize: MillionaireType.label,
-                    fontWeight: FontWeight.w800,
-                  ),
+          ),
+        if (pct != null)
+          Positioned(
+            top: 4,
+            left: 14,
+            child: IgnorePointer(
+              child: Text(
+                MillionaireStrings.share(pct),
+                style: const TextStyle(
+                  color: MillionairePalette.amber,
+                  fontSize: MillionaireType.label,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-        ],
+          ),
+      ],
       ),
     );
   }
 }
 
-/// «صاحبك بيقول»: the one answer a friend on the phone suggests, said as a
-/// line and not as a new button, because it is advice and not an answer.
 class _FriendCard extends StatelessWidget {
   const _FriendCard({required this.choice});
 

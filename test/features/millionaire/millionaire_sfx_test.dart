@@ -112,5 +112,22 @@ void main() {
     await tester.pump();
 
     expect(sfx.cues, contains(MillionaireCue.lifeline));
+
+    // The poll has its own two moments: the room starts voting with the medal,
+    // and settles when the last bar stops. They are asked for before there is
+    // any audio, because a cue nobody asks for is a sound that never plays.
+    expect(
+      sfx.cues.sublist(sfx.cues.length - 2),
+      <MillionaireCue>[MillionaireCue.lifeline, MillionaireCue.crowdMurmur],
+      reason: 'the murmur is asked for with the lifeline, in that order',
+    );
+    expect(sfx.cues, isNot(contains(MillionaireCue.crowdSettle)));
+
+    await tester.pump(MillionaireTiming.audienceGrow);
+    await tester.pump(MillionaireTiming.audienceStagger * 3);
+    await tester.pump(MillionaireTiming.audienceSettle);
+    await tester.pump(const Duration(milliseconds: 16));
+
+    expect(sfx.cues.last, MillionaireCue.crowdSettle, reason: 'the bars have filled');
   });
 }
