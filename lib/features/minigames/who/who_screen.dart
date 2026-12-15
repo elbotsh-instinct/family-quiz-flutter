@@ -94,6 +94,7 @@ class _WhoScreenState extends State<WhoScreen> {
       }
       if (_left > 1) {
         setState(() => _left--);
+        MiniSound.fire(MiniCue.whoTick);
         return;
       }
       timer.cancel();
@@ -154,7 +155,7 @@ class _WhoScreenState extends State<WhoScreen> {
     setState(() => _left = game.seconds);
     game.nextTurn();
     if (game.phase == WhoPhase.finished) {
-      unawaited(SoundService.instance.play(SoundCue.win));
+      MiniSound.fire(MiniCue.gameWin);
     }
   }
 

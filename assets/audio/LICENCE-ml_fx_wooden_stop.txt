@@ -1,0 +1,16 @@
+ml_fx_wooden_stop.wav - a hand coming down on the desk on «أوقف» (المزايدة).
+
+Source page : https://freesound.org/people/ihitokage/sounds/395348
+Author      : ihitokage
+Licence     : CC0 1.0 Universal (public domain dedication)
+              https://creativecommons.org/publicdomain/zero/1.0/
+Verified    : 2026-12-16, from the licence record returned by the Openverse API
+              for this Freesound sound (license field "cc0", version 1.0)
+
+What CC0 allows: use, modify and redistribute the recording, including inside a
+paid app, with no attribution and no share-alike obligation. Nothing is reserved.
+
+Changes made here: the first 0.12 s of the slap, low-passed at 4.5 kHz, plus a
+synthesised 205 Hz body for the desk. Deliberately brighter and drier than the
+gavel knock (ml_fx_hammer_knock, 580 Hz) so a bid and a stop cannot be confused.
+Format: mono, 24 kHz, 16-bit PCM, peak -7 dBFS.

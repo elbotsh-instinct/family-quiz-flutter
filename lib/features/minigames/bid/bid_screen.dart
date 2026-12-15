@@ -192,7 +192,7 @@ class _BidScreenState extends State<BidScreen> {
       SoundService.instance.play(success ? SoundCue.correct : SoundCue.wrong),
     );
     if (game.phase == BidPhase.finished) {
-      unawaited(SoundService.instance.play(SoundCue.win));
+      MiniSound.fire(MiniCue.gameWin);
     }
   }
 

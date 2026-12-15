@@ -209,6 +209,12 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       }
       if (_left > 1) {
         setState(() => _left--);
+        // One tick a second, for the game that counts down by the second. أطول
+        // سلسلة has no tick of its own yet, so it stays quiet rather than
+        // borrowing this one inside the same screen.
+        if (widget.kind == TurnDuelKind.mara) {
+          MiniSound.fire(MiniCue.maraTick);
+        }
         return;
       }
       timer.cancel();

@@ -20,6 +20,9 @@ abstract final class MiniCue {
   static const String roadBack = 'road.back';
   static const String roadWin = 'road.win';
 
+  // ---- every game: the round is over and someone won
+  static const String gameWin = 'game.win';
+
   // ---- صح أو غلط: the referee's desk
   static const String tfFlip = 'tf.flip';
   static const String tfPaddle = 'tf.paddle';
@@ -64,6 +67,7 @@ abstract final class MiniCue {
     roadStep,
     roadBack,
     roadWin,
+    gameWin,
     tfFlip,
     tfPaddle,
     tfRight,
@@ -102,8 +106,7 @@ const Map<String, SoundCue?> kMiniCueSound = <String, SoundCue?>{
 
   // ---- الطريق: the walk
   MiniCue.roadStep: SoundCue.fxStep,
-  // The horn on a wrong answer is still missing: silence until it lands.
-  MiniCue.roadBack: null,
+  MiniCue.roadBack: SoundCue.fxHornWrong,
   MiniCue.roadWin: SoundCue.win,
 
   // ---- صح أو غلط: the referee's desk
@@ -119,8 +122,9 @@ const Map<String, SoundCue?> kMiniCueSound = <String, SoundCue?>{
 
   // ---- المزايدة: the auction
   MiniCue.bidGavel: SoundCue.fxKnock,
-  // The wooden stop on «أوقف» is still missing.
-  MiniCue.bidStop: null,
+  // Deliberately brighter than the gavel so a bid and a stop are told apart by
+  // ear, not by when they happen.
+  MiniCue.bidStop: SoundCue.fxWoodenStop,
 
   // ---- الذكر بالدور: the cloth table
   MiniCue.maraToken: SoundCue.fxStone,
@@ -135,10 +139,9 @@ const Map<String, SoundCue?> kMiniCueSound = <String, SoundCue?>{
   // ---- مين أنا: the room
   MiniCue.whoPass: SoundCue.fxPageTurn,
   MiniCue.whoTick: SoundCue.fxTick,
-  // The cheer when the word gets through needs a real recording. Until it
-  // lands the app's own right-answer chime stands in, because it is a sound
-  // made for exactly this, not a borrowed one.
-  MiniCue.whoCorrect: SoundCue.correct,
+  // The cheer when the word gets through needs a real crowd recording, which
+  // is not something to synthesise. Silent until it lands.
+  MiniCue.whoCorrect: null,
 
   // ---- أتوبيس كومبليت: the paper
   // The paper slide is still missing.
@@ -147,6 +150,9 @@ const Map<String, SoundCue?> kMiniCueSound = <String, SoundCue?>{
   MiniCue.busPencil: SoundCue.fxPen,
   // A palm flat on the table is still missing.
   MiniCue.busSlap: null,
+
+  // ---- every game: the room erupts
+  MiniCue.gameWin: SoundCue.win,
 };
 
 /// The seam between the games and the sound files.

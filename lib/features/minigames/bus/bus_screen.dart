@@ -191,7 +191,7 @@ class _BusScreenState extends State<BusScreen> {
     if (game.winner == null) {
       MiniSound.fire(MiniCue.busStamp);
     } else {
-      unawaited(SoundService.instance.play(SoundCue.win));
+      MiniSound.fire(MiniCue.gameWin);
     }
   }
 

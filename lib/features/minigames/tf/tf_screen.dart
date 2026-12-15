@@ -146,7 +146,7 @@ class _TfScreenState extends State<TfScreen> {
       }
       game.settle();
       if (game.phase == TfPhase.finished) {
-        unawaited(SoundService.instance.play(SoundCue.win));
+        MiniSound.fire(MiniCue.gameWin);
       }
     });
   }

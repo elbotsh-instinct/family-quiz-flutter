@@ -1,0 +1,17 @@
+ml_fx_win_sting.wav - a room erupting when a game is won.
+
+Source page : https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav
+Original    : Freesound sound 277021 by Sandermotions (mirrored on Wikimedia Commons)
+Author      : Sandermotions
+Licence     : CC0 1.0 Universal (public domain dedication)
+              https://creativecommons.org/publicdomain/zero/1.0/
+Verified    : 2026-12-15, licence read from the Wikimedia Commons file metadata
+              (action=query&prop=imageinfo&iiprop=extmetadata), not from a search result
+
+What CC0 allows: use, modify and redistribute the recording, including inside a
+paid app, with no attribution and no share-alike obligation. Nothing is reserved.
+
+Changes made here: the fullest 1.9 seconds of the applause taken out of the
+recording, an eruption envelope (60 ms rise, decay from 0.75 s), a synthesised
+low thump to land the moment and a whisper of high shimmer. No other sound is in
+this file. Format: mono, 24 kHz, 16-bit PCM, peak -7 dBFS.

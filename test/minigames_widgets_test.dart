@@ -645,6 +645,50 @@ void main() {
         findsNothing,
       );
     });
+
+    // The clock is the pressure in this game, and a clock that counts in
+    // silence is the thing the effects were meant to fix.
+    testWidgets('الذكر بالدور: العدّاد بيدق مع كل ثانية', (
+      WidgetTester tester,
+    ) async {
+      MiniSound.reset();
+      final TurnDuelGame game = TurnDuelGame(
+        kind: TurnDuelKind.mara,
+        players: <TurnDuelPlayer>[
+          TurnDuelPlayer(name: 'سارة', character: girl),
+          TurnDuelPlayer(name: 'يوسف', character: girl),
+        ],
+        random: Random(3),
+      );
+      game.start();
+      await pump(
+        tester,
+        TurnDuelScreen(kind: TurnDuelKind.mara, onExit: () {}, game: game),
+        const Size(412, 915),
+      );
+      // The clock starts with the first word, not before it.
+      await tester.tap(find.text(MinigamesStrings.chainSay));
+      await tester.pump();
+      expect(
+        MiniSound.didFire(MiniCue.maraToken),
+        isTrue,
+        reason: 'الكلمة اللي عدّت لازم تسمع',
+      );
+      expect(
+        MiniSound.didFire(MiniCue.maraTick),
+        isFalse,
+        reason: 'العدّاد بيدق بعد ثانية، مش في نفس لحظة البداية',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(MiniSound.didFire(MiniCue.maraTick), isTrue, reason: 'ثانية عدّت من غير دقة');
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        MiniSound.fired.where((String c) => c == MiniCue.maraTick).length,
+        3,
+        reason: 'تلات ثواني، تلات دقات',
+      );
+      MiniSound.reset();
+    });
   });
 
   group('عدّاد اللاعب', () {

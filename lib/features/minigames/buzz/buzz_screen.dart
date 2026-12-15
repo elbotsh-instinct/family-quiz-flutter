@@ -238,7 +238,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
 
   void _afterChange(BuzzGame game) {
     if (game.phase == BuzzPhase.finished) {
-      unawaited(SoundService.instance.play(SoundCue.win));
+      MiniSound.fire(MiniCue.gameWin);
       return;
     }
     if (game.phase == BuzzPhase.countdown) {

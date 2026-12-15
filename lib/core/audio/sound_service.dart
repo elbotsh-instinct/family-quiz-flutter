@@ -20,7 +20,7 @@ enum SoundCue {
   /// The answer was wrong.
   wrong,
 
-  /// Someone won.
+  /// Someone won: the room erupts.
   win,
 
   /// A stamp landing — the one place the motion rules allow an overshoot.
@@ -76,6 +76,12 @@ enum SoundCue {
 
   /// The buzzer for a word that was wrong.
   fxBuzzWrong,
+
+  /// A short comic vehicle horn: a wrong answer on the road.
+  fxHornWrong,
+
+  /// A hand coming down on the desk: «أوقف».
+  fxWoodenStop,
 }
 
 /// What the service needs from one cue's player, and nothing else.
@@ -141,7 +147,7 @@ class SoundService {
     SoundCue.tick: 'assets/audio/tick.wav',
     SoundCue.correct: 'assets/audio/correct.wav',
     SoundCue.wrong: 'assets/audio/wrong.wav',
-    SoundCue.win: 'assets/audio/win.wav',
+    SoundCue.win: 'assets/audio/ml_fx_win_sting.wav',
     SoundCue.stamp: 'assets/audio/stamp.wav',
     SoundCue.fxSlap: 'assets/audio/ml_fx_paddle_slap.wav',
     SoundCue.fxKnock: 'assets/audio/ml_fx_hammer_knock.wav',
@@ -158,6 +164,8 @@ class SoundService {
     SoundCue.fxPen: 'assets/audio/ml_fx_pen_paper.wav',
     SoundCue.fxClick: 'assets/audio/ml_fx_light_click.wav',
     SoundCue.fxBuzzWrong: 'assets/audio/ml_fx_buzzer_wrong.wav',
+    SoundCue.fxHornWrong: 'assets/audio/ml_fx_horn_wrong.wav',
+    SoundCue.fxWoodenStop: 'assets/audio/ml_fx_wooden_stop.wav',
   };
 
   final AssetBundle _bundle;
@@ -263,6 +271,7 @@ class SoundService {
         case SoundCue.correct:
         case SoundCue.win:
         case SoundCue.fxRing:
+        case SoundCue.fxWoodenStop:
           await HapticFeedback.mediumImpact();
         case SoundCue.wrong:
         case SoundCue.stamp:
@@ -271,6 +280,7 @@ class SoundService {
         case SoundCue.fxPress:
         case SoundCue.fxThud:
         case SoundCue.fxBuzzWrong:
+        case SoundCue.fxHornWrong:
           await HapticFeedback.heavyImpact();
       }
     } catch (error) {

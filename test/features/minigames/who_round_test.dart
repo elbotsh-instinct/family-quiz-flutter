@@ -2,6 +2,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/who/who_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,5 +81,32 @@ void main() {
       reason: 'two words against one should end the match on the first team',
     );
     expect(find.text(MinigamesStrings.backToMenu), findsOneWidget);
+  });
+
+  // The clock is the pressure in this game. A countdown that counts in silence
+  // was the thing the effects were meant to fix, so the tick is asserted where
+  // it happens: one a second, after the turn has started.
+  testWidgets('مين أنا: العدّاد بيدق مع كل ثانية', (WidgetTester tester) async {
+    MiniSound.reset();
+    await useViewport(tester, const Size(412, 915));
+    await tester.pumpWidget(quizFrame(WhoScreen(onExit: () {}), state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(MinigamesStrings.startRace));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(MinigamesStrings.whoHandOver));
+    await tester.pumpAndSettle();
+    expect(MiniSound.didFire(MiniCue.whoTick), isFalse, reason: 'مفيش عدّاد قبل ما الدور يبدأ');
+    await tester.tap(find.text(MinigamesStrings.whoReady));
+    await tester.pump();
+    expect(MiniSound.didFire(MiniCue.whoTick), isFalse, reason: 'العدّاد بيدق بعد ثانية، مش في نفس لحظة البداية');
+    await tester.pump(const Duration(seconds: 1));
+    expect(MiniSound.didFire(MiniCue.whoTick), isTrue, reason: 'ثانية عدّت من غير دقة');
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      MiniSound.fired.where((String c) => c == MiniCue.whoTick).length,
+      3,
+      reason: 'تلات ثواني، تلات دقات',
+    );
+    MiniSound.reset();
   });
 }

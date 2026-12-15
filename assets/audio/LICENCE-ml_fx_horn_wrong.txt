@@ -1,0 +1,10 @@
+ml_fx_horn_wrong.wav - a short comic vehicle horn for a wrong answer in الطريق.
+
+SYNTHESISED. No recording was used, so there is no third-party licence: the file
+was generated from a script on 2026-12-16 and is ours outright.
+
+Why synthesised rather than recorded: a comic car horn is two saw tones a major
+third apart, sounded twice. That is the whole sound, and a recording of a real
+horn brings traffic noise and a room we do not want.
+
+Format: mono, 24 kHz, 16-bit PCM, peak -8 dBFS.

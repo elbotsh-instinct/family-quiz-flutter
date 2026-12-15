@@ -153,11 +153,39 @@
    "fires_when": "the buzzer for a wrong word",
    "kind": "synthesised",
    "licence": "LICENCE-ml_fx_buzzer_wrong.txt"
+  },
+  {
+   "cue": "win_sting",
+   "asset": "audio/ml_fx_win_sting.wav",
+   "seconds": 1.95,
+   "bytes": 93644,
+   "game": "كل الألعاب",
+   "fires_when": "winning any game, and finishing the quiz: the room erupts",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-ml_fx_win_sting.txt"
+  },
+  {
+   "cue": "horn_wrong",
+   "asset": "audio/ml_fx_horn_wrong.wav",
+   "seconds": 0.41,
+   "bytes": 19724,
+   "game": "الطريق",
+   "fires_when": "a wrong answer: a short comic vehicle horn",
+   "kind": "synthesised",
+   "licence": "LICENCE-ml_fx_horn_wrong.txt"
+  },
+  {
+   "cue": "wooden_stop",
+   "asset": "audio/ml_fx_wooden_stop.wav",
+   "seconds": 0.15,
+   "bytes": 7244,
+   "game": "المزايدة",
+   "fires_when": "«أوقف»: a hand coming down on the desk",
+   "kind": "recorded CC0 + synthesised body",
+   "licence": "LICENCE-ml_fx_wooden_stop.txt"
   }
  ],
  "missing": [
-  "الطريق: a low rumble underneath the lane, and a horn on a wrong answer",
-  "المزايدة: the wooden stop on «أوقف»",
   "أطول سلسلة: the slot slide",
   "مين أنا: the cheer when the word gets through - needs a real crowd cheer, a licensed recording, not synthesis",
   "أتوبيس: paper slide (the CC0 source I found was too quiet to use), and a palm flat on the table"

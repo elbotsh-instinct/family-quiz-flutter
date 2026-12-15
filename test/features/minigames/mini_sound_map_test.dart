@@ -40,11 +40,10 @@ void main() {
         .map((MapEntry<String, SoundCue?> e) => e.key)
         .toSet();
     expect(silent, <String>{
-      MiniCue.roadBack, // horn on a wrong answer
-      MiniCue.bidStop, // the wooden stop on «أوقف»
       MiniCue.chainSlot, // the slot slide
       MiniCue.busSheet, // the paper slide
       MiniCue.busSlap, // a palm flat on the table
+      MiniCue.whoCorrect, // the cheer, which needs a real crowd recording
     });
   });
 

@@ -187,7 +187,7 @@ class _RoadScreenState extends State<RoadScreen> {
     _beat?.cancel();
     if (game.phase == RoadPhase.finished) {
       _beat = Timer(const Duration(milliseconds: 700), () {
-        unawaited(SoundService.instance.play(SoundCue.win));
+        MiniSound.fire(MiniCue.roadWin);
       });
       return;
     }
