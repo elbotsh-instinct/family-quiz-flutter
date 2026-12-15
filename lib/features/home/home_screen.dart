@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/routes.dart';
 import 'package:family_quiz/core/app_info.dart';
@@ -11,6 +12,9 @@ import 'package:family_quiz/core/content/content_source.dart';
 import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/settings/settings_controller.dart';
+import 'package:family_quiz/core/settings/settings_scope.dart';
+import 'package:family_quiz/core/settings/settings_store.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/update/apk_installer.dart';
@@ -31,7 +35,6 @@ import 'package:family_quiz/features/update/content_row.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
 import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:family_quiz/features/update/update_section.dart';
-
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -296,6 +299,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
+                const _SettingsSwitches(),
+                const SizedBox(height: AppSpacing.sm),
                 UpdateSection(controller: _updates),
                 if (_content != null) ...<Widget>[
                   const SizedBox(height: AppSpacing.md),
@@ -546,6 +551,11 @@ class _Entrance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The one place the motion switches are read: a person who asked for less
+    // movement gets the screen, not the walk-in.
+    if (SettingsScope.reduceMotionOf(context)) {
+      return child;
+    }
     final CurvedAnimation curved = CurvedAnimation(parent: animation, curve: interval);
     return FadeTransition(
       opacity: curved,
@@ -553,6 +563,35 @@ class _Entrance extends StatelessWidget {
         position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
         child: child,
       ),
+    );
+  }
+}
+
+/// The two switches, read and written through the one controller.
+class _SettingsSwitches extends StatelessWidget {
+  const _SettingsSwitches();
+
+  @override
+  Widget build(BuildContext context) {
+    final SettingsController settings = SettingsScope.of(context);
+    final AppSettings value = settings.value;
+    return Column(
+      children: <Widget>[
+        SwitchListTile.adaptive(
+          value: value.muted,
+          onChanged: (bool on) => unawaited(settings.setMuted(on)),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('الصوت'),
+          subtitle: const Text('مقفول يعني مفيش أي نغمة في اللعبة'),
+        ),
+        SwitchListTile.adaptive(
+          value: value.reduceMotion,
+          onChanged: (bool on) => unawaited(settings.setReduceMotion(on)),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('تقليل الحركة'),
+          subtitle: const Text('الشاشات بتوصل على طول من غير دخول متحرك'),
+        ),
+      ],
     );
   }
 }

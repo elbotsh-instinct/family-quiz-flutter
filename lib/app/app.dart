@@ -1,5 +1,6 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/l10n/app_strings.dart';
+import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/home/home_screen.dart';
@@ -24,9 +25,11 @@ class FamilyQuizApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppScope(
-      state: state,
-      child: MaterialApp(
+    return SettingsScope(
+      controller: state.settingsController,
+      child: AppScope(
+        state: state,
+        child: MaterialApp(
         title: AppStrings.appTitle,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark(),
@@ -50,7 +53,8 @@ class FamilyQuizApp extends StatelessWidget {
             ),
           );
         },
-        home: HomeScreen(seatStore: seatStore, updates: updates),
+          home: HomeScreen(seatStore: seatStore, updates: updates),
+        ),
       ),
     );
   }

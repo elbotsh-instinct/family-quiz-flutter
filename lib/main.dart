@@ -5,12 +5,16 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
+import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // A content pack that is already on disk is used; one that is not means the
   // bundled game. Nothing here reaches the network, so boot cannot hang on it.
+  // The switches are read once, before the first frame, so the app never plays a
+  // cue the person muted last week.
+  await SettingsController.instance.load();
   final ContentPackStore? contentStore = await openContentStore();
   final AppState state = await AppBootstrap.run(
     pack: await findInstalledPack(contentStore),

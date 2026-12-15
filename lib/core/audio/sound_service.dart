@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -101,8 +102,9 @@ class SoundService {
   final Map<SoundCue, CuePlayer> _players = <SoundCue, CuePlayer>{};
   bool _prepared = false;
 
-  /// Muted by the settings screen later; a muted cue still costs nothing.
-  bool enabled = true;
+  /// Where the mute switch lives. One source for the whole app, so the sheet,
+  /// the quiz and the minigames cannot disagree about whether there is sound.
+  SettingsController settings = SettingsController.instance;
 
   /// Cues that have a real audio file behind them.
   Iterable<SoundCue> get withAudio => _players.keys;
@@ -136,7 +138,7 @@ class SoundService {
 
   /// Plays one cue. Call it with `unawaited(...)` from a tap handler.
   Future<void> play(SoundCue cue) async {
-    if (!enabled) {
+    if (settings.value.muted) {
       return;
     }
     await _haptic(cue);

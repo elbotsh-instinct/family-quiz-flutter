@@ -3,6 +3,7 @@ import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/bank/question_deck.dart';
 import 'package:family_quiz/core/modes/mode_registry.dart';
 import 'package:family_quiz/core/performance/quality_tier.dart';
+import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:flutter/widgets.dart';
 
 /// Everything a mode needs from the app shell, resolved once at boot.
@@ -16,6 +17,7 @@ class AppState {
     this.bankError,
     this.bankLoadDuration,
     this.quality = QualityProfile.standard,
+    this.settings,
   });
 
   final ModeRegistry registry;
@@ -34,6 +36,12 @@ class AppState {
 
   /// How much visual work this device gets. Decided once at boot.
   final QualityProfile quality;
+
+  /// The sound and motion switches. Null means the process-wide controller,
+  /// which is what the app runs on; a test hands in its own.
+  final SettingsController? settings;
+
+  SettingsController get settingsController => settings ?? SettingsController.instance;
 
   bool get hasBank => bank != null;
 

@@ -4,7 +4,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
-import 'package:family_quiz/core/settings/settings_store.dart';
+import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
@@ -85,8 +85,6 @@ class _QuizRootState extends State<QuizRoot> {
   /// a second one on top of the first.
   bool _introRouteOpen = false;
 
-  /// Loaded once: the intro needs to know whether sound is off before it starts.
-  AppSettings _settings = const AppSettings();
   Timer? _toastTimer;
 
   @override
@@ -99,13 +97,6 @@ class _QuizRootState extends State<QuizRoot> {
     if (bank == null) {
       return;
     }
-    unawaited(
-      FileSettingsStore().load().then((AppSettings loaded) {
-        if (mounted) {
-          setState(() => _settings = loaded);
-        }
-      }),
-    );
     _game = QuizGame(bank: bank);
     final QuizSnapshot? resume = widget.resume;
     if (resume != null) {
@@ -303,7 +294,7 @@ class _QuizRootState extends State<QuizRoot> {
                   picked: picked,
                   rows: rows,
                   short: brief,
-                  muted: _settings.muted,
+                  muted: SettingsScope.settingsOf(context).muted,
                   onDone: () {
                     if (!mounted) {
                       return;
