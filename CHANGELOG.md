@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.10 — every game explains itself
+## 0.1.11 — every game explains itself
 
 - The mini-games open with a short intro: one or two captions that play while something moves, then
   the round starts. One tap anywhere skips it, «شوف الشرح» plays it again, and a restart does not
@@ -11,7 +11,7 @@
   question always writes the same note.
 - A host whose atlas fails to decode now draws the missing-atlas tile instead of standing in an
   empty box for the rest of the session.
-- App 0.1.10+11, signed with the family release key, so it installs over 0.1.9 in place.
+- App 0.1.11+12, signed with the family release key, so it installs over 0.1.9 in place.
 
 ## 0.1.9 — the update installs again
 
