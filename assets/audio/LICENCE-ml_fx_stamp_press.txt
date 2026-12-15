@@ -1,0 +1,14 @@
+stamp_press.wav - Stamp
+
+Source page : https://freesound.org/people/kermite607/sounds/362624
+Author      : kermite607
+Licence     : CC0 1.0 Universal (public domain dedication)
+              https://creativecommons.org/publicdomain/zero/1.0/
+Verified    : 2026-12-16, from the licence record returned by the Openverse API
+              for this Freesound sound (license field "cc0", version 1.0)
+
+What CC0 allows: use, modify and redistribute the recording, including inside a
+paid app, with no attribution and no share-alike obligation. Nothing is reserved.
+
+Changes made here: the first press only, cut to 0.20 s, plus a synthesised 110 Hz body for weight
+Format: mono, 24 kHz, 16-bit PCM, peak normalised, short fade in and out.

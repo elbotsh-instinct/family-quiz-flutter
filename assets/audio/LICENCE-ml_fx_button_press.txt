@@ -1,0 +1,7 @@
+button_press.wav - a soft plastic button click
+
+SYNTHESISED. No recording was used, so there is no third-party licence: the file
+was generated from a script on 2026-12-16 and is ours outright.
+
+Why synthesised rather than recorded: a button click is a few milliseconds of filtered noise and a tone; a recording of one brings room noise for no gain.
+Format: mono, 24 kHz, 16-bit PCM, peak normalised, short fade in and out.

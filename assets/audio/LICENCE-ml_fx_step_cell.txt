@@ -1,0 +1,14 @@
+ml_fx_step_cell.wav - Footsteps Stone (11).wav
+
+Source page : https://freesound.org/people/5026978/sounds/517124
+Author      : Freesound user 5026978
+Licence     : CC0 1.0 Universal (public domain dedication)
+              https://creativecommons.org/publicdomain/zero/1.0/
+Verified    : 2026-12-16, from the licence record returned by the Openverse API
+              for this Freesound sound (license field "cc0", version 1.0)
+
+What CC0 allows: use, modify and redistribute the recording, including inside a
+paid app, with no attribution and no share-alike obligation. Nothing is reserved.
+
+Changes made here: the loudest single step taken out of the recording and cut to 0.20 s
+Format: mono, 24 kHz, 16-bit PCM, peak normalised, short fade in and out.

@@ -1,0 +1,7 @@
+stone_click.wav - a stone set down on the board
+
+SYNTHESISED. No recording was used, so there is no third-party licence: the file
+was generated from a script on 2026-12-16 and is ours outright.
+
+Why synthesised rather than recorded: no CC0 recording of a stone on a board was found that sounded like one; a dry click plus a short low body is exactly the sound and nothing is borrowed.
+Format: mono, 24 kHz, 16-bit PCM, peak normalised, short fade in and out.

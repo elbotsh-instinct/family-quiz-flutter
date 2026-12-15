@@ -1,0 +1,165 @@
+{
+ "what": "Mini-game intro and beat effects. Non-speech only: no voice, no narration, no music.",
+ "format": "mono, 24 kHz, 16-bit PCM WAV. Flat in assets/audio/ with an ml_fx_ prefix, so pubspec.yaml needs no new line.",
+ "levels": "peaks -7 to -12 dBFS, deliberately quiet for a phone on a table. Raise them in code if the room is loud, not in the files.",
+ "family": "one small room on every cue, the same fade shape, and a palette of wood, paper, stone and one bell. Anything added later should go through the same room and the same peak policy or it will not sit with these.",
+ "cues": [
+  {
+   "cue": "paddle_slap",
+   "asset": "audio/ml_fx_paddle_slap.wav",
+   "seconds": 0.19,
+   "bytes": 9164,
+   "game": "صح أو غلط",
+   "fires_when": "the palm slapping the desk as a player locks a choice",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-ml_fx_paddle_slap.txt"
+  },
+  {
+   "cue": "hammer_knock",
+   "asset": "audio/ml_fx_hammer_knock.wav",
+   "seconds": 0.24,
+   "bytes": 11564,
+   "game": "المزايدة",
+   "fires_when": "the hammer coming down on every bid",
+   "kind": "recorded CC0 + synthesised body",
+   "licence": "LICENCE-ml_fx_hammer_knock.txt"
+  },
+  {
+   "cue": "stamp_press",
+   "asset": "audio/ml_fx_stamp_press.wav",
+   "seconds": 0.25,
+   "bytes": 12044,
+   "game": "أتوبيس",
+   "fires_when": "the stamp pressing onto the sheet",
+   "kind": "recorded CC0 + synthesised body",
+   "licence": "LICENCE-ml_fx_stamp_press.txt"
+  },
+  {
+   "cue": "paper_turn",
+   "asset": "audio/ml_fx_paper_turn.wav",
+   "seconds": 0.26,
+   "bytes": 12722,
+   "game": "مين أنا",
+   "fires_when": "the card turning as it is handed to the next player",
+   "kind": "recorded CC0, reshaped",
+   "licence": "LICENCE-ml_fx_paper_turn.txt"
+  },
+  {
+   "cue": "tile_click",
+   "asset": "audio/ml_fx_tile_click.wav",
+   "seconds": 0.13,
+   "bytes": 6284,
+   "game": "أطول سلسلة",
+   "fires_when": "a tile laid into the chain",
+   "kind": "recorded CC0, pitched",
+   "licence": "LICENCE-ml_fx_tile_click.txt"
+  },
+  {
+   "cue": "stone_click",
+   "asset": "audio/ml_fx_stone_click.wav",
+   "seconds": 0.15,
+   "bytes": 7244,
+   "game": "الذكر بالدور",
+   "fires_when": "a turn passed, like a stone set down",
+   "kind": "synthesised",
+   "licence": "LICENCE-ml_fx_stone_click.txt"
+  },
+  {
+   "cue": "tick",
+   "asset": "audio/ml_fx_tick.wav",
+   "seconds": 0.09,
+   "bytes": 4364,
+   "game": "سؤال السرعة، الذكر بالدور، مين أنا",
+   "fires_when": "one tick per second, and each of the last ten",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-ml_fx_tick.txt"
+  },
+  {
+   "cue": "ring_right",
+   "asset": "audio/ml_fx_ring_right.wav",
+   "seconds": 0.85,
+   "bytes": 40844,
+   "game": "صح أو غلط",
+   "fires_when": "a right answer",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-ml_fx_ring_right.txt"
+  },
+  {
+   "cue": "thud_wrong",
+   "asset": "audio/ml_fx_thud_wrong.wav",
+   "seconds": 0.37,
+   "bytes": 17804,
+   "game": "صح أو غلط",
+   "fires_when": "a wrong answer",
+   "kind": "synthesised",
+   "licence": "LICENCE-ml_fx_thud_wrong.txt"
+  },
+  {
+   "cue": "button_press",
+   "asset": "audio/ml_fx_button_press.wav",
+   "seconds": 0.08,
+   "bytes": 3760,
+   "game": "سؤال السرعة",
+   "fires_when": "the buzz button under a thumb",
+   "kind": "synthesised",
+   "licence": "LICENCE-ml_fx_button_press.txt"
+  },
+  {
+   "cue": "step_cell",
+   "asset": "audio/ml_fx_step_cell.wav",
+   "seconds": 0.19,
+   "bytes": 9112,
+   "game": "الطريق",
+   "fires_when": "one step onto a cell",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-ml_fx_step_cell.txt"
+  },
+  {
+   "cue": "card_turn",
+   "asset": "audio/ml_fx_card_turn.wav",
+   "seconds": 0.37,
+   "bytes": 17804,
+   "game": "صح أو غلط",
+   "fires_when": "the plate flipping over",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-ml_fx_card_turn.txt"
+  },
+  {
+   "cue": "pen_paper",
+   "asset": "audio/ml_fx_pen_paper.wav",
+   "seconds": 0.48,
+   "bytes": 23258,
+   "game": "أتوبيس",
+   "fires_when": "a pen crossing the sheet",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-ml_fx_pen_paper.txt"
+  },
+  {
+   "cue": "light_click",
+   "asset": "audio/ml_fx_light_click.wav",
+   "seconds": 0.07,
+   "bytes": 3296,
+   "game": "سؤال السرعة",
+   "fires_when": "a lighter click than the button press",
+   "kind": "synthesised",
+   "licence": "LICENCE-ml_fx_light_click.txt"
+  },
+  {
+   "cue": "buzzer_wrong",
+   "asset": "audio/ml_fx_buzzer_wrong.wav",
+   "seconds": 0.47,
+   "bytes": 22604,
+   "game": "أطول سلسلة",
+   "fires_when": "the buzzer for a wrong word",
+   "kind": "synthesised",
+   "licence": "LICENCE-ml_fx_buzzer_wrong.txt"
+  }
+ ],
+ "missing": [
+  "الطريق: a low rumble underneath the lane, and a horn on a wrong answer",
+  "المزايدة: the wooden stop on «أوقف»",
+  "أطول سلسلة: the slot slide",
+  "مين أنا: the cheer when the word gets through - needs a real crowd cheer, a licensed recording, not synthesis",
+  "أتوبيس: paper slide (the CC0 source I found was too quiet to use), and a palm flat on the table"
+ ]
+}

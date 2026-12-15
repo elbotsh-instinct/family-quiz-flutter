@@ -1,0 +1,14 @@
+paper_turn.wav - Page Turn
+
+Source page : https://freesound.org/people/davidbain/sounds/136778
+Author      : davidbain
+Licence     : CC0 1.0 Universal (public domain dedication)
+              https://creativecommons.org/publicdomain/zero/1.0/
+Verified    : 2026-12-16, from the licence record returned by the Openverse API
+              for this Freesound sound (license field "cc0", version 1.0)
+
+What CC0 allows: use, modify and redistribute the recording, including inside a
+paid app, with no attribution and no share-alike obligation. Nothing is reserved.
+
+Changes made here: one movement lifted out, reshaped to a single rise and fall of 0.46 s, band-passed 600 Hz - 9 kHz
+Format: mono, 24 kHz, 16-bit PCM, peak normalised, short fade in and out.
