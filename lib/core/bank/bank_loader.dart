@@ -1,9 +1,8 @@
 import 'dart:convert';
 
+import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/bank/bank_source.dart';
 import 'package:flutter/foundation.dart';
-
-import 'bank_models.dart';
-import 'bank_source.dart';
 
 /// Thrown when a bank file cannot be read at all (bad JSON, no categories).
 class BankFormatException implements Exception {

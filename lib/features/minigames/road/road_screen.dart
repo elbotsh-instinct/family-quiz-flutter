@@ -1,0 +1,754 @@
+import 'dart:async';
+
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/audio/sound_service.dart';
+import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/bank_picture.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/characters/seat_store.dart';
+import 'package:family_quiz/features/minigames/minigames_seats.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/road/road_game.dart';
+import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// «الطريق» on screen: the track, the dial and the question card.
+///
+/// The rules live in [RoadGame]; this file draws it and owns the two things the
+/// rules cannot: the beat between the verdict and the next turn, and the sounds.
+/// A phone passed around a table is the target, so every control is a full-width
+/// target of at least 56 logical pixels and nothing needs a second hand.
+class RoadScreen extends StatefulWidget {
+  const RoadScreen({super.key, required this.onExit, this.game, this.seatStore});
+
+  /// Back to the mini-games menu.
+  final VoidCallback onExit;
+
+  /// A race handed in by a test, so a golden can be captured in a chosen state.
+  /// The screen disposes whatever race it ends up with, handed in or built.
+  final RoadGame? game;
+
+  /// Where the two seats are read from. A test passes its own; the app reads the
+  /// seat file the character picker writes.
+  final SeatStore? seatStore;
+
+  @override
+  State<RoadScreen> createState() => _RoadScreenState();
+}
+
+class _RoadScreenState extends State<RoadScreen> {
+  /// The two tokens wear the characters the family picked for the two seats, so
+  /// a lane is recognisable at a glance and the race uses the art the rest of
+  /// the app already draws.
+  List<CharacterId> _cast = kDefaultSeatCast;
+
+  /// True while the seats are being read, so a second dependency change cannot
+  /// build a second race.
+  bool _booting = false;
+
+  QuestionBank? _bank;
+  RoadGame? _game;
+
+  /// A game handed in by a test belongs to the test: the screen draws it and
+  /// must not dispose it, or a second pump of the same screen would use a
+  /// disposed notifier.
+  bool _ownsGame = false;
+  Timer? _beat;
+
+  /// False until the two names are in, so the race never starts on a default
+  /// nobody chose.
+  bool _started = false;
+
+  /// Set when a tier had no question left to deal, so the dial can say so.
+  String? _tierNote;
+  List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_game != null) {
+      return;
+    }
+    final QuestionBank? bank = AppScope.maybeOf(context)?.bank;
+    _bank = bank;
+    if (widget.game != null) {
+      _game = widget.game;
+      _started = true;
+      unawaited(SoundService.instance.prepare());
+      return;
+    }
+    if (bank == null) {
+      return;
+    }
+    unawaited(_boot(bank));
+  }
+
+  /// Reads the two seats before the race is built, so the tokens wear the
+  /// characters the family picked and the race never opens on the default pair
+  /// unless the seats are unset.
+  Future<void> _boot(QuestionBank bank) async {
+    if (_booting) {
+      return;
+    }
+    _booting = true;
+    final List<CharacterId> cast = await readSeatCast(widget.seatStore ?? FileSeatStore());
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _cast = cast;
+      _ownsGame = true;
+      _game = _newGame(bank);
+    });
+    unawaited(SoundService.instance.prepare());
+  }
+
+  @override
+  void dispose() {
+    _beat?.cancel();
+    if (_ownsGame) {
+      _game?.dispose();
+    }
+    super.dispose();
+  }
+
+  RoadGame _newGame(QuestionBank bank) {
+    return RoadGame(
+      bank: bank,
+      racers: <RoadRacer>[
+        RoadRacer(name: _names[0], character: _cast[0]),
+        RoadRacer(name: _names[1], character: _cast[1]),
+      ],
+    );
+  }
+
+  void _start(String one, String two) {
+    final QuestionBank? bank = _bank;
+    if (bank == null) {
+      return;
+    }
+    setState(() {
+      _names = <String>[one, two];
+      _ownsGame = true;
+      _game = _newGame(bank);
+      _started = true;
+    });
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _restart() {
+    final QuestionBank? bank = _bank;
+    if (bank == null) {
+      return;
+    }
+    _beat?.cancel();
+    setState(() {
+      if (_ownsGame) {
+        _game?.dispose();
+      }
+      _ownsGame = true;
+      _game = _newGame(bank);
+    });
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _pick(Tier tier) {
+    final RoadGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    if (game.chooseTier(tier)) {
+      setState(() => _tierNote = null);
+      unawaited(SoundService.instance.play(SoundCue.tap));
+      return;
+    }
+    // The deck had nothing left at this tier. A button that swallows the tap
+    // reads as a broken phone, so the dial says what happened.
+    setState(() => _tierNote = MinigamesStrings.roadNoTier);
+  }
+
+  void _answer(String choice) {
+    final RoadGame? game = _game;
+    if (game == null || game.phase != RoadPhase.question) {
+      return;
+    }
+    final bool right = game.answer(choice);
+    unawaited(SoundService.instance.play(right ? SoundCue.correct : SoundCue.wrong));
+    _beat?.cancel();
+    if (game.phase == RoadPhase.finished) {
+      _beat = Timer(const Duration(milliseconds: 700), () {
+        unawaited(SoundService.instance.play(SoundCue.win));
+      });
+      return;
+    }
+    // Long enough to read the answer on a wrong one, short enough to keep a
+    // family's turn moving on a right one.
+    _beat = Timer(Duration(milliseconds: right ? 900 : 1400), () {
+      if (mounted) {
+        game.settle();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_started) {
+      return DuelNames(
+        onStart: _start,
+        one: _names[0],
+        two: _names[1],
+        hint: MinigamesStrings.roadDesc,
+      );
+    }
+    final RoadGame? game = _game;
+    if (game == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Text(
+            MinigamesStrings.noBank,
+            textAlign: TextAlign.center,
+            style: AppTypography.textTheme.bodyMedium,
+          ),
+        ),
+      );
+    }
+    return ListenableBuilder(
+      listenable: game,
+      builder: (BuildContext context, Widget? child) {
+        // Rules at the top, the lanes taking the middle, the card in the thumb's
+        // reach. No intrinsic-height trick here: the lanes grow, and the card is
+        // capped and scrolls inside itself, so a long question cannot push the
+        // track off the screen.
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            // Two lanes at their floor: a name line and a track the token fits
+            // inside. Everything above that floor goes to the card.
+            const double laneFloor = 64;
+            const double fixedGaps = AppSpacing.sm * 3 + AppSpacing.lg;
+            final double rulesHeight = game.phase == RoadPhase.tier ? 44 : 0;
+            final double cardMax = (constraints.maxHeight - fixedGaps - rulesHeight - laneFloor * 2)
+                .clamp(120.0, constraints.maxHeight);
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.gutter,
+                AppSpacing.sm,
+                AppSpacing.gutter,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // The rules explain how to play, so they belong to the race and
+                  // not to the card that says who won it - and they belong to the
+                  // moment before it starts, not to a question that is on the
+                  // table. On a 320dp phone that paragraph was three lines of the
+                  // height the four options needed.
+                  if (game.phase == RoadPhase.tier) ...<Widget>[
+                    Text(MinigamesStrings.roadRule, style: AppTypography.textTheme.bodySmall),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  // The lanes are the game, so they take the middle of the screen
+                  // and grow with it rather than leaving a gap: a taller track is a
+                  // track a family can follow from across a table.
+                  Expanded(
+                    child: Column(
+                      children: <Widget>[
+                        for (int i = 0; i < game.racers.length; i++) ...<Widget>[
+                          if (i > 0) const SizedBox(height: AppSpacing.sm),
+                          Expanded(child: _lane(game, i)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  // The card gets everything the lanes do not need at their floor,
+                  // so four options fit without a scroll on a 320dp phone. The
+                  // scroll stays as the fallback for an exceptional question or a
+                  // larger system font, and it never clips.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: cardMax),
+                    child: SingleChildScrollView(child: _card(game)),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _lane(RoadGame game, int index) {
+    final RoadRacer racer = game.racers[index];
+    final bool onTurn = game.phase != RoadPhase.finished && game.turn == index;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: onTurn
+            ? AppColors.brass.withValues(alpha: 0.10)
+            : AppColors.surface.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: onTurn ? AppColors.brassDeep : AppColors.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  racer.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.textTheme.titleMedium?.copyWith(
+                    color: onTurn ? AppColors.brassSoft : AppColors.creamDim,
+                  ),
+                ),
+              ),
+              Text(
+                MinigamesStrings.roadProgress(racer.at, game.trackLength),
+                style: AppTypography.textTheme.labelMedium?.copyWith(
+                  color: onTurn ? AppColors.brass : AppColors.creamMuted,
+                ),
+              ),
+            ],
+          ),
+          // The token rides inside the track, so the track keeps a floor: a lane
+          // squeezed below it is a sprite drawn over the name above it.
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: _track(game, racer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The road runs right to left, the way Arabic reads: the start is on the
+  /// right and the goal on the left.
+  ///
+  /// The surface fills the lane top to bottom, so the middle of the screen is
+  /// road and a token, never a strip of line floating in empty card.
+  Widget _track(RoadGame game, RoadRacer racer) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        const double tokenWidth = 46;
+        final double usable = constraints.maxWidth - tokenWidth;
+        final double height = constraints.maxHeight;
+        final double lineTop = height * 0.62;
+        final double tokenHeight = (lineTop * 0.62).clamp(44.0, 96.0);
+        double xOf(int at) => (1 - at / game.trackLength) * usable;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[AppColors.inkClear, AppColors.ink, AppColors.inkClear],
+                    stops: <double>[0.18, 0.66, 1],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: lineTop,
+              height: 4,
+              child: Row(
+                children: <Widget>[
+                  for (int dash = 0; dash < game.trackLength * 2; dash++)
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                        color: dash.isEven ? AppColors.hairlineStrong : AppColors.transparent,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            for (int mark = 0; mark <= game.trackLength; mark++)
+              Positioned(
+                left: xOf(mark) + tokenWidth / 2 - 1,
+                top: lineTop - (mark == game.trackLength ? 22 : 8),
+                child: Container(
+                  width: 2,
+                  height: mark == game.trackLength ? 22 : 8,
+                  color: mark == game.trackLength ? AppColors.brass : AppColors.hairlineStrong,
+                ),
+              ),
+            AnimatedPositioned(
+              duration: AppMotion.base,
+              curve: AppMotion.standard,
+              left: xOf(racer.at),
+              top: lineTop - tokenHeight,
+              child: SizedBox(
+                width: tokenWidth,
+                height: tokenHeight,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  // A toy counter, not a person: the cast sprites are
+                  // illustrations, and a lane token is a piece on a board.
+                  child: MiniToken(
+                    size: tokenHeight,
+                    colour: racer.character == CharacterId.girl ? AppColors.clay : AppColors.teal,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _card(RoadGame game) {
+    // A plate rather than a bare container, so the screen's object is one of the
+    // shared ones and the plate check can measure how much of it is used.
+    return MiniPlate(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: switch (game.phase) {
+        RoadPhase.tier => _dial(game),
+        RoadPhase.question || RoadPhase.revealed => _questionCard(game),
+        RoadPhase.finished => _finishCard(game),
+      },
+    );
+  }
+
+  Widget _whoIsOn(RoadGame game) {
+    return Text(
+      '${MinigamesStrings.roadTurn} ${game.current.name}',
+      style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
+    );
+  }
+
+  Widget _dial(RoadGame game) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _whoIsOn(game),
+        const SizedBox(height: AppSpacing.sm),
+        for (final Tier tier in Tier.values) ...<Widget>[
+          _tierButton(tier),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (_tierNote != null)
+          Text(
+            _tierNote!,
+            textAlign: TextAlign.center,
+            style: AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.danger),
+          ),
+      ],
+    );
+  }
+
+  Widget _tierButton(Tier tier) {
+    final RoadTierRule rule = kRoadRules[tier]!;
+    return Material(
+      color: AppColors.surfaceHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: AppColors.brassDeep.withValues(alpha: 0.55)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _pick(tier),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          child: Row(
+            children: <Widget>[
+              Text(
+                tier.label,
+                style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.brassSoft),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  MinigamesStrings.roadTierDetail(rule.steps, tier.points, rule.back),
+                  style: AppTypography.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _questionCard(RoadGame game) {
+    final Question question = game.question!;
+    final Tier tier = game.dealtTier!;
+    final RoadTierRule rule = kRoadRules[tier]!;
+    final bool revealed = game.phase == RoadPhase.revealed;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _whoIsOn(game),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          MinigamesStrings.roadTag(tier.label, rule.steps, question.category),
+          style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass),
+        ),
+        if (question.prompt != null && question.prompt!.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text(
+              question.prompt!,
+              textAlign: TextAlign.center,
+              style: AppTypography.textTheme.headlineMedium?.copyWith(
+                fontSize: AppTypeSize.questionLarge,
+                height: 1.4,
+              ),
+            ),
+          ),
+        if (question.images.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                for (int i = 0; i < question.images.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 144, maxHeight: 112),
+                      child: AspectRatio(
+                        aspectRatio: 144 / 112,
+                        child: BankPicture(
+                          image: question.images[i],
+                          semanticLabel: question.images.length == 1
+                              ? MinigamesStrings.pictureAlt
+                              : '${MinigamesStrings.pictureAlt} ${i + 1}',
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: AppSpacing.md),
+        for (int i = 0; i < game.choices.length; i++)
+          _choice(game, game.choices[i], revealed: revealed, last: i == game.choices.length - 1),
+        if (revealed) _verdict(game, question, rule),
+      ],
+    );
+  }
+
+  Widget _choice(RoadGame game, String choice, {required bool revealed, bool last = false}) {
+    final bool isAnswer = choice == game.question!.answer;
+    final bool isChosen = choice == game.chosen;
+    Color border = AppColors.hairlineStrong;
+    Color fill = AppColors.surfaceHigh;
+    Color text = AppColors.cream;
+    if (revealed && isAnswer) {
+      border = AppColors.success;
+      fill = AppColors.success.withValues(alpha: 0.18);
+      text = AppColors.cream;
+    } else if (revealed && isChosen) {
+      border = AppColors.danger;
+      fill = AppColors.danger.withValues(alpha: 0.18);
+      text = AppColors.cream;
+    }
+    return Padding(
+      // The last option carries no trailing gap: on a 320dp phone the four
+      // options are the tightest thing on the screen.
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpacing.sm),
+      child: Material(
+        // Keyed by the choice itself, so a test can reach the fourth option of a
+        // four-option question however the text is split for drawing.
+        key: ValueKey<String>('road.choice.$choice'),
+        color: fill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(color: border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: revealed ? null : () => _answer(choice),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            child: _choiceText(choice, text),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A choice as it is drawn.
+  ///
+  /// The ordering questions in the bank separate the steps with «←» (U+2190), and
+  /// Cairo has no glyph for it: the option came out as three empty boxes. The
+  /// separator is drawn instead - a short rule between the steps - so the row
+  /// reads as a sequence whatever the font holds.
+  Widget _choiceText(String choice, Color colour) {
+    final List<String> parts = choice
+        .split('←')
+        .map((String part) => part.trim())
+        .where((String part) => part.isNotEmpty)
+        .toList();
+    final TextStyle style = AppTypography.textTheme.titleMedium!.copyWith(color: colour);
+    if (parts.length < 2) {
+      return Text(choice, textAlign: TextAlign.center, style: style);
+    }
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        for (int i = 0; i < parts.length; i++) ...<Widget>[
+          if (i > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Container(width: 14, height: 1.5, color: AppColors.brassDeep),
+            ),
+          Text(parts[i], textAlign: TextAlign.center, style: style),
+        ],
+      ],
+    );
+  }
+
+  Widget _verdict(RoadGame game, Question question, RoadTierRule rule) {
+    final bool right = game.wasRight ?? false;
+    final String text = right
+        ? MinigamesStrings.roadCorrect(rule.steps, game.dealtTier!.points)
+        : MinigamesStrings.roadWrong(rule.back, question.answer);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: AppTypography.textTheme.titleMedium?.copyWith(
+          color: right ? AppColors.success : AppColors.danger,
+        ),
+      ),
+    );
+  }
+
+  Widget _finishCard(RoadGame game) {
+    final RoadRacer winner = game.winner!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          MinigamesStrings.roadWinner(winner.name),
+          textAlign: TextAlign.center,
+          style: AppTypography.textTheme.displayMedium?.copyWith(color: AppColors.brassSoft),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          MinigamesStrings.roadWinnerLine(winner.right, winner.wrong, winner.points),
+          textAlign: TextAlign.center,
+          style: AppTypography.textTheme.bodySmall,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        for (int i = 0; i < game.ranking.length; i++) _rankRow(game, i),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          MinigamesStrings.roadAsked(game.asked),
+          textAlign: TextAlign.center,
+          style: AppTypography.textTheme.labelSmall,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: <Widget>[
+            Expanded(child: _action(MinigamesStrings.roadAgain, _restart, primary: true)),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: _action(MinigamesStrings.backToMenu, widget.onExit)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _rankRow(RoadGame game, int index) {
+    final RoadRacer racer = game.ranking[index];
+    final bool isWinner = index == 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: isWinner
+            ? AppColors.brass.withValues(alpha: 0.12)
+            : AppColors.surface.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: isWinner ? AppColors.brassDeep : AppColors.hairline),
+      ),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 24,
+            child: Text(
+              arNum(index + 1),
+              style: AppTypography.textTheme.titleMedium?.copyWith(
+                color: isWinner ? AppColors.brass : AppColors.creamMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              racer.name,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.textTheme.titleMedium,
+            ),
+          ),
+          Text(
+            MinigamesStrings.roadProgress(racer.at, game.trackLength),
+            style: AppTypography.textTheme.labelMedium,
+          ),
+          // Points only on the winner's row: the race is decided by arriving
+          // first, and a loser with more points printed beside him reads as a
+          // bug to anyone at the table.
+          if (isWinner) ...<Widget>[
+            const SizedBox(width: AppSpacing.md),
+            Text(
+              MinigamesStrings.roadPoints(racer.points),
+              style: AppTypography.textTheme.labelMedium?.copyWith(color: AppColors.brass),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _action(String label, VoidCallback onTap, {bool primary = false}) {
+    return Material(
+      color: primary ? AppColors.brass.withValues(alpha: 0.18) : AppColors.surfaceHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: primary ? AppColors.brass : AppColors.hairlineStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: AppTypography.textTheme.titleMedium?.copyWith(
+              color: primary ? AppColors.brassSoft : AppColors.creamDim,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

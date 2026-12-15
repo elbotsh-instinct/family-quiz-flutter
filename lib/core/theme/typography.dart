@@ -1,11 +1,42 @@
+import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'tokens.dart';
 
 /// Bundled families. Cairo carries the UI; Baloo Bhaijaan 2 is display-only.
 abstract final class AppFonts {
   static const String body = 'Cairo';
   static const String display = 'Baloo';
+}
+
+/// Explicit sizes for dense UI — board tiles, counters, badges — where a full
+/// text style would be too heavy. Anything read in sentences uses [TextTheme].
+///
+/// They exist so no widget writes a number at the call site: `fontSize: 10`
+/// scattered through screens is how a type scale rots.
+abstract final class AppTypeSize {
+  static const double micro = 10;
+  static const double microPlus = 10.5;
+  static const double tiny = 11;
+  static const double tinyPlus = 11.5;
+  static const double small = 13;
+  static const double reading = 17;
+  static const double button = 18;
+  static const double points = 22;
+  static const double questionLarge = 24;
+
+  /// A one-line statement read across a table by two people at once.
+  static const double statement = 30;
+
+  /// The 3-2-1 of a buzzer round: the biggest thing on the screen, read at arm's
+  /// length across a table.
+  static const double countdown = 120;
+
+  /// The seconds left to answer: smaller than the countdown, bigger than the
+  /// question, because it is the second thing a table watches.
+  static const double clock = 64;
+
+  /// A final score on a scoreboard tile: the number a table reads from the far
+  /// side, so it takes the height the tile gives it.
+  static const double scoreBoard = 200;
 }
 
 /// Arabic type scale.
@@ -15,6 +46,10 @@ abstract final class AppFonts {
 /// descenders of one line touch the next. Letter spacing stays at zero: Arabic
 /// is connected script and spacing breaks the joins.
 abstract final class AppTypography {
+  /// A grid tile's label: a table cell, one step below labelSmall, because
+  /// twenty-one tiles share one screen and the label has to stay legible.
+  static const double tileLabelSize = 10.5;
+
   static const TextTheme textTheme = TextTheme(
     displayLarge: TextStyle(
       fontFamily: AppFonts.display,

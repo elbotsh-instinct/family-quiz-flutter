@@ -1,6 +1,6 @@
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/tokens.dart';
 
 /// A hairline with a small brass diamond in the middle — the only "ornament"
 /// the shared shell uses. Reads as a printed rule on a game card rather than as
@@ -76,7 +76,7 @@ class InfoPill extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: 'Cairo',
-              fontSize: 11.5,
+              fontSize: AppTypeSize.tinyPlus,
               height: 1.4,
               fontWeight: FontWeight.w600,
               color: color,

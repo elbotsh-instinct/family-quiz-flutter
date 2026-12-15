@@ -1,0 +1,391 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/widgets/screen_frame.dart';
+import 'package:family_quiz/core/widgets/screen_placeholder.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'test_harness.dart';
+
+/// The enforcement the frame cannot do by convention.
+///
+/// Three lanes independently built a screen that filled the top of a tall phone
+/// and left the rest empty, and each of them would have passed any test they
+/// wrote for themselves. So a screen's own test calls this: it measures the
+/// rendered height of the content against the band it was given, and fails when
+/// the content occupies less than [AppFrame.filledShare] of it.
+///
+/// A screen that genuinely has one small element and wants it centred opts in
+/// with `align: FrameAlign.center`, and this says so out loud instead of
+/// silently passing: the opt-in is the decision, and it should be visible in the
+/// test output as well as in review.
+///
+/// **This is a floor, not a proof of density.** It measures the card against the
+/// band, not the content against the card. A lane can pass it by stretching an
+/// empty card: a 723 px card holding one label, one question and one number is
+/// very nearly what the frame demo does. A green fill check means the screen is
+/// not wasting the phone's height, and nothing more. It is a dead-space alarm,
+/// so do not read it as a finished screen.
+void expectFrameFilled(WidgetTester tester, {double share = AppFrame.filledShare}) {
+  final ScreenFrame frame = tester.widget<ScreenFrame>(find.byType(ScreenFrame));
+  if (frame.align == FrameAlign.center) {
+    debugPrint('screen_frame: content is centred on purpose, fill check skipped');
+    return;
+  }
+  if (frame.scrolls) {
+    // A scrolling band can only hand its child a minimum height, so the
+    // measurement below would read the wrapper and pass an empty card. Say so
+    // rather than reporting a green that means nothing: the pixel scan is the
+    // guard for these screens.
+    debugPrint('screen_frame: the band scrolls, fill check skipped (use the pixel scan)');
+    return;
+  }
+
+  final Size band = tester.getSize(find.byKey(ScreenFrame.bandKey));
+  final Size content = tester.getSize(find.byKey(ScreenFrame.contentKey));
+  expect(
+    content.height,
+    greaterThanOrEqualTo(band.height * share),
+    reason:
+        'the content uses ${(content.height / band.height * 100).toStringAsFixed(0)}% of its '
+        'band (${content.height.toStringAsFixed(0)} of ${band.height.toStringAsFixed(0)} px). '
+        'Either let the card grow to the band, or opt into FrameAlign.center by name.',
+  );
+}
+
+/// Where [pumpForScan] puts the boundary the pixel scan reads.
+const Key frameScanKey = Key('frame.pixel_scan');
+
+/// Pumps [child] inside the boundary the pixel scan reads.
+Future<void> pumpForScan(WidgetTester tester, Widget child) async {
+  await tester.pumpWidget(RepaintBoundary(key: frameScanKey, child: child));
+  // Some screens never settle: a spinner while an image decodes, an idle
+  // animation, a clock. Settling is the right first attempt because it lets
+  // images finish, and a fixed pump is the honest fallback when it cannot.
+  try {
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 3),
+    );
+  } on FlutterError {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+  // Pictures are part of what the player sees. Without this a screen that is
+  // still showing its spinner paints a 300px box of background and the scan
+  // reports the loading state as an empty screen.
+  try {
+    await settleImages(tester);
+  } on Object {
+    // No images in the tree, or nothing to decode: the scan still works.
+  }
+}
+
+/// The chrome's own pixels, with nothing in the content slot.
+///
+/// The scan cannot compare against a flat colour: the app's chrome paints a
+/// gradient over the whole screen, so no row equals [AppColors.ink] and a
+/// flat-colour check would report every screen as full. So the reference is the
+/// same chrome painted empty, and a row counts as bare when it matches that
+/// row. That survives a gradient, a vignette and a texture, and it still fails
+/// an empty screen.
+@immutable
+class BareChrome {
+  const BareChrome._(this._pixels, this.width, this.height);
+
+  final Uint8List _pixels;
+  final int width;
+  final int height;
+}
+
+/// Paints [chromeWithoutContent] - the screen's real chrome with an empty
+/// content slot - and keeps its pixels as the reference.
+Future<BareChrome> captureBareChrome(WidgetTester tester, Widget chromeWithoutContent) async {
+  await pumpForScan(tester, chromeWithoutContent);
+  final (Uint8List, int, int) shot = await _capture(tester);
+  return BareChrome._(shot.$1, shot.$2, shot.$3);
+}
+
+/// When true, the scan prints every bare run it found, not just the longest.
+bool debugPrintRuns = false;
+
+/// The other half of the frame guard: fails when a run of rows identical to the
+/// empty chrome is taller than [share] of the screen.
+///
+/// [expectFrameFilled] measures the content against the band, so a lane can
+/// satisfy it by stretching an empty card: the card is the band, the band is
+/// used, and the middle of the card is still nothing. This reads the pixels and
+/// asks the question a constraint cannot answer: how much of the screen shows
+/// nothing but the chrome, in one piece.
+///
+/// It measures emptiness, not design. A screen that passes can still be dull,
+/// and a screen that fails can still be right if the emptiness is the point (a
+/// full-bleed backdrop, a centred countdown). A screen that wants the gap says
+/// so in a comment next to its own test, the same way [FrameAlign.center] is
+/// asked for by name.
+///
+/// Pump the screen inside the chrome it really runs in, the warm background and
+/// the app's scaffold included. A guard whose own test paints something the app
+/// never paints is a guard that reports green and means nothing.
+Future<void> expectNoEmptyBand(
+  WidgetTester tester,
+  BareChrome reference,
+  Widget screen, {
+  double share = 0.15,
+}) async {
+  await pumpForScan(tester, screen);
+  final (Uint8List px, int width, int height) = await _capture(tester);
+  expect(
+    (width, height),
+    (reference.width, reference.height),
+    reason: 'the screen and the bare chrome were painted at different sizes',
+  );
+
+  bool rowIsBare(int y) {
+    for (int x = 0; x < width; x++) {
+      final int i = (y * width + x) * 4;
+      if (px[i] != reference._pixels[i] ||
+          px[i + 1] != reference._pixels[i + 1] ||
+          px[i + 2] != reference._pixels[i + 2]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  int bestStart = 0;
+  int bestLength = 0;
+  int runStart = 0;
+  int runLength = 0;
+  for (int y = 0; y < height; y++) {
+    if (rowIsBare(y)) {
+      if (runLength == 0) {
+        runStart = y;
+      }
+      runLength++;
+      if (runLength > bestLength) {
+        bestLength = runLength;
+        bestStart = runStart;
+      }
+    } else {
+      runLength = 0;
+    }
+  }
+
+  if (debugPrintRuns) {
+    final List<String> runs = <String>[];
+    int y = 0;
+    while (y < height) {
+      if (rowIsBare(y)) {
+        final int start = y;
+        while (y < height && rowIsBare(y)) {
+          y++;
+        }
+        runs.add('$start..${y - 1} (${y - start}px)');
+      } else {
+        y++;
+      }
+    }
+    debugPrint('frame scan runs: ${runs.join(', ')}');
+  }
+
+  final double limit = height * share;
+  expect(
+    bestLength.toDouble(),
+    lessThanOrEqualTo(limit),
+    reason:
+        'rows y=$bestStart..${bestStart + bestLength - 1} (${bestLength}px) show nothing but the chrome: '
+        '${(bestLength / height * 100).toStringAsFixed(0)}% of a ${height}px screen, over the '
+        '${(share * 100).toStringAsFixed(0)}% limit. That is the band a card should have grown into. '
+        'Fill it, or opt out in a comment next to this test if the emptiness is deliberate.',
+  );
+}
+
+Future<(Uint8List, int, int)> _capture(WidgetTester tester) async {
+  final RenderRepaintBoundary boundary =
+      tester.renderObject(find.byKey(frameScanKey)) as RenderRepaintBoundary;
+  final ui.Image image = (await tester.runAsync(boundary.toImage))!;
+  final ByteData? data = await tester.runAsync<ByteData?>(
+    () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+  );
+  // The view's bytes, not the buffer's: a ByteData can start at a non-zero
+  // offset, and reading the whole buffer shifts every row index by a constant.
+  // That produced a plausible percentage over a band that contradicted the
+  // pixels it had just captured.
+  final Uint8List pixels = data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  return (pixels, image.width, image.height);
+}
+
+/// The third question a screen has to answer: is what is drawn there real?
+///
+/// [expectFrameFilled] asks whether the band was used. [expectNoEmptyBand] asks
+/// whether it was left bare. Neither can see a placeholder: a stand-in drawn as a
+/// gradient with a dashed border and a caption is not empty, so the scan passes
+/// it, and it is not content, so the player reads a screen that has not arrived.
+/// That is what the millionaire play screen shipped, and every guard we had said
+/// green.
+///
+/// So a temporary widget implements [ScreenPlaceholder], and this walks the tree
+/// and fails on it, naming the type. A plain `Container` with a drawing inside
+/// cannot be caught by any check - which is the reason for the rule rather than
+/// for this function.
+void expectNoPlaceholder(WidgetTester tester) {
+  final Set<Type> found = <Type>{
+    for (final Widget widget in tester.allWidgets)
+      if (widget is ScreenPlaceholder) widget.runtimeType,
+  };
+  expect(
+    found,
+    isEmpty,
+    reason:
+        'this screen still shows placeholder content: ${found.map((Type t) => t.toString()).join(', ')}. '
+        'A stand-in is not content and it is not empty, so no other guard can see it. '
+        'Draw the real thing, or make the stand-in a named type that implements ScreenPlaceholder '
+        'so this check keeps catching it.',
+  );
+}
+
+/// How much of a plate's own area is content rather than its background.
+///
+/// [expectNoEmptyBand] reads rows of pure chrome, so a plate covering half the
+/// screen with one line in the middle of it passes: the plate's own surface is
+/// not chrome. [expectFrameFilled] measures the card against the band, which a
+/// stretched empty card also passes. So this reads the plate's pixels: the plate's
+/// background is the colour that covers most of its area, and every pixel that
+/// differs from it is content.
+///
+/// The first version of this check measured the *span* from the top of the
+/// tallest thing drawn in the plate to the bottom of the lowest, which a single
+/// line of text satisfies: a line near the top and a line near the bottom span
+/// the whole card with nothing between them. That is the same shape of mistake as
+/// a check that found nothing and passed. Pixels do not have that hole.
+///
+/// The gate is the longest band inside the plate with nothing in it, over
+/// [emptyBandShare] of the plate's height. The ink percentage is printed too, but
+/// it cannot be the gate: a plate holding three lines of text at a readable size
+/// is 10-28% ink however tightly it is wrapped, because ink is what a glyph
+/// covers and most of a line of type is the space between the letters. Measured
+/// on every plate in the lane on 14 Dec: 4-28% for the text boards, 69% only for
+/// the finish tiles, where the content is a numeral filling its tile.
+///
+/// Every number is printed for every plate on every screen, green or red,
+/// because a percentage nobody reads is a check nobody has run.
+Future<void> expectPlatesFilled(
+  WidgetTester tester,
+  Widget screen, {
+  double emptyBandShare = 0.25,
+  int tolerance = 12,
+}) async {
+  // The screen is pumped again inside the scan boundary: this check reads
+  // pixels, and a check that reads the wrong tree measures nothing.
+  await pumpForScan(tester, screen);
+  final Finder plates = find.byType(MiniPlate);
+  final int count = plates.evaluate().length;
+  debugPrint('plate check: measuring $count plate(s)');
+  expect(count, greaterThan(0), reason: 'the plate check found no plates to measure');
+
+  final Finder scan = find.byKey(frameScanKey);
+  expect(
+    scan.evaluate().isNotEmpty,
+    isTrue,
+    reason:
+        'the plate check reads pixels, so the screen has to be pumped inside the scan boundary '
+        '(pumpForScan, or the band check that pumps it).',
+  );
+  final (Uint8List px, int width, int height) = await _capture(tester);
+  final Size screenSize = tester.getSize(scan);
+  final double scale = width / screenSize.width;
+  debugPrint(
+    'plate check: reading a ${width}x$height image of a '
+    '${screenSize.width.toStringAsFixed(0)}x${screenSize.height.toStringAsFixed(0)} screen '
+    '(scale ${scale.toStringAsFixed(2)})',
+  );
+
+  for (int i = 0; i < count; i++) {
+    final Finder plate = plates.at(i);
+    final Rect rect = tester.getRect(plate).shift(-tester.getTopLeft(scan));
+    // Two pixels in from the edge: the plate's own border is not content.
+    final int left = ((rect.left + 2) * scale).round().clamp(0, width - 1);
+    final int right = ((rect.right - 2) * scale).round().clamp(left + 1, width);
+    final int top = ((rect.top + 2) * scale).round().clamp(0, height - 1);
+    final int bottom = ((rect.bottom - 2) * scale).round().clamp(top + 1, height);
+
+    // The plate's background is whatever covers most of it. A gradient defeats a
+    // single colour, so the tally is per colour and the winner is the mode.
+    final Map<int, int> tally = <int, int>{};
+    for (int y = top; y < bottom; y++) {
+      for (int x = left; x < right; x++) {
+        final int at = (y * width + x) * 4;
+        final int key = (px[at] << 16) | (px[at + 1] << 8) | px[at + 2];
+        tally[key] = (tally[key] ?? 0) + 1;
+      }
+    }
+    int bg = 0;
+    int bgCount = -1;
+    tally.forEach((int colour, int n) {
+      if (n > bgCount) {
+        bgCount = n;
+        bg = colour;
+      }
+    });
+    final int br = (bg >> 16) & 0xFF;
+    final int bgG = (bg >> 8) & 0xFF;
+    final int bb = bg & 0xFF;
+
+    int content = 0;
+    int total = 0;
+    int rowsWithContent = 0;
+    int emptyRun = 0;
+    int longestEmptyRun = 0;
+    for (int y = top; y < bottom; y++) {
+      bool rowHasContent = false;
+      for (int x = left; x < right; x++) {
+        final int at = (y * width + x) * 4;
+        total++;
+        if ((px[at] - br).abs() > tolerance ||
+            (px[at + 1] - bgG).abs() > tolerance ||
+            (px[at + 2] - bb).abs() > tolerance) {
+          content++;
+          rowHasContent = true;
+        }
+      }
+      if (rowHasContent) {
+        rowsWithContent++;
+        emptyRun = 0;
+      } else {
+        emptyRun++;
+        longestEmptyRun = emptyRun > longestEmptyRun ? emptyRun : longestEmptyRun;
+      }
+    }
+    final double filled = total == 0 ? 0 : content / total;
+    final int rows = bottom - top;
+    final double rowShare = rows == 0 ? 0 : rowsWithContent / rows;
+    final double emptyShare = rows == 0 ? 0 : longestEmptyRun / rows;
+    debugPrint(
+      'plate $i: ink ${(filled * 100).toStringAsFixed(0)}% of $total px, '
+      'rows with content ${(rowShare * 100).toStringAsFixed(0)}% of $rows, '
+      'longest empty band ${(emptyShare * 100).toStringAsFixed(0)}% '
+      '($longestEmptyRun px, bg #${bg.toRadixString(16).padLeft(6, '0')})',
+    );
+    expect(
+      total,
+      greaterThan(0),
+      reason: 'plate ${i + 1} of $count measured no pixels, so this check did not run',
+    );
+    expect(
+      emptyShare,
+      lessThanOrEqualTo(emptyBandShare),
+      reason:
+          'plate ${i + 1} of $count holds a band of ${(emptyShare * 100).toStringAsFixed(0)}% of its '
+          'own height with nothing in it ($longestEmptyRun of $rows px). Its ink is only '
+          '${(filled * 100).toStringAsFixed(0)}% and ${(rowShare * 100).toStringAsFixed(0)}% of its '
+          'rows hold anything at all. A plate sizes to its content; a tall plate holding a line or '
+          'two is an empty box with a border, and neither the band scan nor the fill check sees it.',
+    );
+  }
+}

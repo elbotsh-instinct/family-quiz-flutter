@@ -1,10 +1,9 @@
+import 'package:family_quiz/core/l10n/app_strings.dart';
+import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/warm_background.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../l10n/app_strings.dart';
-import '../modes/game_mode.dart';
-import '../theme/tokens.dart';
-import '../theme/typography.dart';
-import 'warm_background.dart';
 
 /// Shared chrome for every mode: warm background, safe area, a top bar with the
 /// mode name and a back button, then the mode's own content.

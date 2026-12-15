@@ -1,0 +1,217 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:family_quiz/core/update/update_manifest.dart';
+import 'package:family_quiz/core/update/version.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Opens a byte stream for [url]. The one thing a test has to fake.
+typedef ApkStreamOpener = Stream<List<int>> Function(Uri url);
+
+/// One step of a download, in the order a person sees it.
+@immutable
+sealed class UpdateDownload {
+  const UpdateDownload();
+
+  /// Arabic line for the screen.
+  String get message;
+}
+
+/// Bytes arriving. [total] is null when the server did not say how many.
+class UpdateDownloadProgress extends UpdateDownload {
+  const UpdateDownloadProgress({required this.received, required this.total});
+
+  final int received;
+  final int? total;
+
+  double? get fraction => total == null || total == 0 ? null : received / total!;
+
+  @override
+  String get message => total == null
+      ? 'بننزّل التحديث · ${_mb(received)} ميجا'
+      : 'بننزّل التحديث · ${_mb(received)} من ${_mb(total!)} ميجا';
+}
+
+/// The last byte arrived and the file is being proven.
+///
+/// Its own state because a progress bar sitting at 100% while the hash is
+/// checked reads as finished, and then nothing happens for a moment - which
+/// looks like a hang. This is the line that fills that moment.
+class UpdateDownloadVerifying extends UpdateDownload {
+  const UpdateDownloadVerifying();
+
+  @override
+  String get message => 'بنتأكد من الملف…';
+}
+
+/// The file is on disk, whole, and its hash matches the manifest. Nothing has
+/// been installed: that step needs the phone and a platform channel.
+class UpdateReadyToInstall extends UpdateDownload {
+  const UpdateReadyToInstall({required this.file, required this.version});
+
+  final File file;
+  final AppVersion version;
+
+  @override
+  String get message => 'التحديث $version جاهز للتركيب';
+}
+
+/// The download did not produce a file that can be installed.
+///
+/// [corrupt] separates "the file arrived wrong" from "we never got it": they
+/// send a person to different places, and telling someone their network failed
+/// when the file was corrupt wastes the one thing they have.
+class UpdateDownloadFailed extends UpdateDownload {
+  const UpdateDownloadFailed(this.reason, {this.corrupt = false});
+
+  /// The technical cause, for tests and logs. It is often an English exception
+  /// from dart:io and it is never shown: a person reading the row gets one of
+  /// the two Arabic lines below, and both are true.
+  final String reason;
+
+  final bool corrupt;
+
+  @override
+  String get message => corrupt ? 'الملف اللي نزل مش سليم' : 'التحميل وقف في النص، جرّب تاني';
+}
+
+String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+/// Downloads an APK, proves it, and stops at "ready to install".
+///
+/// The hash is computed as the bytes arrive, so a wrong file never stays on disk
+/// where an installer could pick it up, and a corrupt transfer is retried once
+/// before it is reported: one bad transfer on a phone is common, two is not.
+class UpdateDownloader {
+  const UpdateDownloader({required this.directory, required this.open, this.attempts = 2});
+
+  /// Where the APK is written, resolved when a download starts: the app's own
+  /// directory comes from a plugin and is not available at construction time.
+  final Future<Directory> Function() directory;
+
+  final ApkStreamOpener open;
+
+  /// One try plus one retry, for a corrupt transfer.
+  final int attempts;
+
+  /// The real opener: `dart:io`, no package, and it refuses a non-200.
+  static ApkStreamOpener httpOpener() {
+    return (Uri url) {
+      final StreamController<List<int>> controller = StreamController<List<int>>();
+      unawaited(() async {
+        final HttpClient client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+        try {
+          final HttpClientRequest request = await client.getUrl(url);
+          final HttpClientResponse response = await request.close();
+          if (response.statusCode != HttpStatus.ok) {
+            throw HttpException('HTTP ${response.statusCode}', uri: url);
+          }
+          await for (final List<int> chunk in response) {
+            controller.add(chunk);
+          }
+        } on Object catch (error, stack) {
+          controller.addError(error, stack);
+        } finally {
+          client.close(force: true);
+          await controller.close();
+        }
+      }());
+      return controller.stream;
+    };
+  }
+
+  /// Runs the download. Emits progress, then exactly one terminal state.
+  Stream<UpdateDownload> download(UpdateAsset asset, {required AppVersion version}) async* {
+    Object? lastError;
+    bool lastWasCorrupt = false;
+
+    for (int attempt = 1; attempt <= attempts; attempt++) {
+      final Directory folder = await directory();
+      final File target = File('${folder.path}/family-quiz-${asset.sha256.substring(0, 12)}.apk');
+      IOSink? sink;
+      bool proven = false;
+      try {
+        await folder.create(recursive: true);
+        if (target.existsSync()) {
+          await target.delete();
+        }
+        sink = target.openWrite();
+        final _Sha256Accumulator digest = _Sha256Accumulator();
+        int received = 0;
+        final int total = asset.bytes;
+        await for (final List<int> chunk in open(asset.url)) {
+          received += chunk.length;
+          digest.add(chunk);
+          sink.add(chunk);
+          yield UpdateDownloadProgress(received: received, total: total);
+        }
+        await sink.flush();
+        await sink.close();
+        sink = null;
+        yield const UpdateDownloadVerifying();
+
+        if (received != asset.bytes) {
+          lastError = 'الحجم مش مطابق: $received بدل ${asset.bytes}';
+          lastWasCorrupt = true;
+          continue;
+        }
+        final String got = digest.close();
+        if (got != asset.sha256) {
+          lastError = 'البصمة مش مطابقة';
+          lastWasCorrupt = true;
+          continue;
+        }
+        proven = true;
+        yield UpdateReadyToInstall(file: target, version: version);
+        return;
+      } on Object catch (error) {
+        lastError = error;
+        lastWasCorrupt = false;
+      } finally {
+        if (sink != null) {
+          await sink.close();
+        }
+        // A file that was not proven never survives its attempt, so nothing can
+        // mistake it for a downloaded update.
+        if (!proven && target.existsSync()) {
+          await target.delete();
+        }
+      }
+    }
+    yield UpdateDownloadFailed('$lastError', corrupt: lastWasCorrupt);
+  }
+}
+
+/// Feeds bytes into a SHA-256 as they arrive and hands back lowercase hex.
+class _Sha256Accumulator {
+  _Sha256Accumulator() {
+    _sink = sha256.startChunkedConversion(_Output(this));
+  }
+
+  late final ByteConversionSink _sink;
+  String? _hex;
+
+  void add(List<int> chunk) => _sink.add(chunk);
+
+  String close() {
+    _sink.close();
+    return _hex!;
+  }
+}
+
+/// The [Sink] a hash writes its final digest into.
+class _Output implements Sink<Digest> {
+  _Output(this._accumulator);
+
+  final _Sha256Accumulator _accumulator;
+
+  @override
+  void add(Digest digest) {
+    _accumulator._hex = digest.toString();
+  }
+
+  @override
+  void close() {}
+}

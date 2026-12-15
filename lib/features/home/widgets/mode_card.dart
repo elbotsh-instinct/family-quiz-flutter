@@ -1,82 +1,112 @@
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/l10n/app_strings.dart';
+import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/ornament.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../../core/l10n/app_strings.dart';
-import '../../../core/modes/game_mode.dart';
-import '../../../core/theme/tokens.dart';
-import '../../../core/theme/typography.dart';
-import '../../../core/widgets/ornament.dart';
 
 /// A mode on the home screen: a lit card on the table.
 class ModeCard extends StatelessWidget {
   const ModeCard({super.key, required this.mode, required this.onTap});
 
   final GameMode mode;
-  final VoidCallback onTap;
+
+  /// The card hands its own context to the caller: a mode that enters on a
+  /// camera move needs the rectangle the player actually tapped, and only the
+  /// card knows it. A card that passed no context would leave the caller
+  /// guessing at the layout it does not own.
+  final void Function(BuildContext cardContext) onTap;
 
   @override
   Widget build(BuildContext context) {
     final bool ready = mode.isReady;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        gradient: AppGradients.cardSheen,
-        border: Border.all(color: ready ? AppColors.hairlineStrong : AppColors.hairline),
-        boxShadow: AppShadows.card,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: ready ? onTap : null,
+    final bool shadows = AppScope.qualityOf(context).useShadows;
+    // The card itself is the hero: the same surface flies to the setup screen
+    // and becomes its header, so entering a mode is a move, not a cut.
+    return Hero(
+      tag: 'mode-card-${mode.id}',
+      transitionOnUserGestures: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          splashColor: mode.accent.wash,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: mode.accent.wash,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: mode.accent.border),
+          gradient: AppGradients.cardSheen,
+          border: Border.all(color: ready ? AppColors.hairlineStrong : AppColors.hairline),
+          boxShadow: shadows ? AppShadows.card : const <BoxShadow>[],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: ready ? () => onTap(context) : null,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            splashColor: AppColors.brassWash,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: <Widget>[
+                  // Brass for every mode, not each mode's own accent: three
+                  // cards with three coloured icons is the rainbow the board was
+                  // pulled apart for, and here the colour said nothing - the
+                  // icon shape and the words already tell the three apart. A
+                  // mode keeps its accent inside its own screens.
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: AppColors.brassWash,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: AppColors.brass.withValues(alpha: 0.38),
+                      ),
+                    ),
+                    child: Icon(
+                      mode.icon,
+                      size: 26,
+                      color: ready ? AppColors.brass : AppColors.creamMuted,
+                    ),
                   ),
-                  child: Icon(
-                    mode.icon,
-                    size: 26,
-                    color: ready ? mode.accent.color : AppColors.creamMuted,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        mode.title,
-                        style: AppTypography.textTheme.titleLarge?.copyWith(
-                          color: ready ? AppColors.cream : AppColors.creamDim,
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            mode.title,
+                            style: AppTypography.textTheme.titleLarge?.copyWith(
+                              color: ready ? AppColors.cream : AppColors.creamDim,
+                            ),
+                            // Two lines: at 320 the widest title («مسابقات
+                            // المليونير») does not fit one line beside the icon
+                            // and the chevron, and it was reading «مسابقات الملي…».
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        mode.subtitle,
-                        style: AppTypography.textTheme.bodySmall,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                        const SizedBox(height: 3),
+                        // Flexible: this card is also a hero, and while it flies
+                        // between the home screen and a mode's header it is laid
+                        // out at the flight's own rect - shorter than the card.
+                        // Without this the column overflowed by 3.7 px mid-flight.
+                        Flexible(
+                          child: Text(
+                            mode.subtitle,
+                            style: AppTypography.textTheme.bodySmall,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                if (ready)
-                  Icon(Icons.chevron_left_rounded, size: 22, color: AppColors.creamMuted)
-                else
-                  const InfoPill(label: AppStrings.comingSoon, dense: true),
-              ],
+                  const SizedBox(width: AppSpacing.md),
+                  if (ready)
+                    const Icon(Icons.chevron_left_rounded, size: 22, color: AppColors.creamMuted)
+                  else
+                    const InfoPill(label: AppStrings.comingSoon, dense: true),
+                ],
+              ),
             ),
           ),
         ),

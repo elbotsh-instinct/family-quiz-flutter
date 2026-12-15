@@ -1,12 +1,13 @@
+import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/features/minigames/minigames_root.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../core/modes/game_mode.dart';
-import '../../core/widgets/mode_placeholder.dart';
 
 /// مجموعة الألعاب السريعة بين الفريقين.
 ///
-/// OWNER: agent 3. Replace the body of [build] with the real screens in this
-/// folder. Do not edit anything outside `lib/features/minigames/`.
+/// OWNER: agent 3. Everything this mode draws lives in this folder; the menu is
+/// `minigames_root.dart`, the catalogue of games is `mini_game.dart`, and each
+/// game gets a folder of its own.
 class MiniGamesMode extends GameMode {
   const MiniGamesMode();
 
@@ -14,13 +15,13 @@ class MiniGamesMode extends GameMode {
   String get id => 'minigames';
 
   @override
-  String get title => 'مينيجيمز';
+  String get title => MinigamesStrings.modeTitle;
 
   @override
-  String get subtitle => 'ألعاب سريعة بين الفريقين';
+  String get subtitle => MinigamesStrings.modeSubtitle;
 
   @override
-  String get description => 'خمس ألعاب صغيرة، كل واحدة في شاشة واحدة.';
+  String get description => MinigamesStrings.modeDescription;
 
   @override
   IconData get icon => Icons.sports_esports_rounded;
@@ -30,10 +31,6 @@ class MiniGamesMode extends GameMode {
 
   @override
   Widget build(BuildContext context) {
-    return const ModePlaceholder(
-      icon: Icons.sports_esports_rounded,
-      accent: ModeAccent.teal,
-      description: 'هنا هتتبني الألعاب السريعة: كل لعبة في شاشة، بنتيجة وفايز.',
-    );
+    return const MiniGamesRoot();
   }
 }

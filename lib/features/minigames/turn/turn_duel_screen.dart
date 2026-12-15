@@ -1,0 +1,988 @@
+import 'dart:async';
+
+import 'package:family_quiz/core/audio/sound_service.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/features/characters/character_atlas.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/characters/seat_store.dart';
+import 'package:family_quiz/features/minigames/content/minigame_content.dart';
+import 'package:family_quiz/features/minigames/minigames_seats.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
+import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// «الذكر بالدور» and «أطول سلسلة» on screen. One screen, because the two games
+/// are one engine: a prompt, ten seconds each, and the first to stumble loses.
+///
+/// The clock lives here and the rules live in [TurnDuelGame]. The prompt is the
+/// biggest thing on the screen — a category or a letter, whichever this round
+/// asks for — and the player on turn is the only lit row, with «قلت» and «كرّر /
+/// غلط» on it.
+class TurnDuelScreen extends StatefulWidget {
+  const TurnDuelScreen({
+    super.key,
+    required this.kind,
+    required this.onExit,
+    this.game,
+    this.seatStore,
+  });
+
+  final TurnDuelKind kind;
+  final VoidCallback onExit;
+
+  /// A round handed in by a test, so a golden can be captured in a chosen state.
+  final TurnDuelGame? game;
+
+  /// Where the two seats are read from. A test passes its own; the app reads the
+  /// seat file the character picker writes.
+  final SeatStore? seatStore;
+
+  @override
+  State<TurnDuelScreen> createState() => _TurnDuelScreenState();
+}
+
+class _TurnDuelScreenState extends State<TurnDuelScreen> {
+  List<CharacterId> _cast = kDefaultSeatCast;
+
+  /// The two seats the family picked, so the tokens wear the characters they
+  /// chose rather than a fixed pair.
+  Future<void> _loadCast() async {
+    final List<CharacterId> cast = await readSeatCast(
+      widget.seatStore ?? FileSeatStore(),
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _cast = cast);
+  }
+
+  TurnDuelGame? _game;
+
+  /// A game handed in by a test belongs to the test: the screen draws it and
+  /// must not dispose it, or a second pump of the same screen would use a
+  /// disposed notifier.
+  bool _ownsGame = false;
+  bool _started = false;
+  bool _prepared = false;
+  List<String> _names = <String>[
+    MinigamesStrings.playerOne,
+    MinigamesStrings.playerTwo,
+  ];
+
+  Timer? _clock;
+  int _left = 10;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_prepared) {
+      return;
+    }
+    _prepared = true;
+    unawaited(_loadCast());
+    if (widget.game != null) {
+      _game = widget.game;
+      _started = true;
+    }
+    unawaited(CharacterAtlasCache.instance.preload(_cast));
+    unawaited(SoundService.instance.prepare());
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    if (_ownsGame) {
+      _game?.dispose();
+    }
+    super.dispose();
+  }
+
+  TurnDuelGame _newGame() {
+    return TurnDuelGame(
+      kind: widget.kind,
+      players: <TurnDuelPlayer>[
+        TurnDuelPlayer(name: _names[0], character: _cast[0]),
+        TurnDuelPlayer(name: _names[1], character: _cast[1]),
+      ],
+    );
+  }
+
+  void _start(String one, String two) {
+    setState(() {
+      _names = <String>[one, two];
+      _ownsGame = true;
+      _game = _newGame();
+      _started = true;
+    });
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  /// A second round starts on its own: the rules were read before the first
+  /// one, and a table playing five rounds should not tap «ابدأ» five times.
+  void _restart() {
+    _clock?.cancel();
+    setState(() {
+      _ownsGame = true;
+      _game = _newGame()..start();
+    });
+    _runClock();
+  }
+
+  /// The rules, one tap away on the play screen instead of in the way of the
+  /// next round.
+  void _showRules() {
+    final TurnDuelGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: _rulesPlate(game),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The three rules as one plate: the same object on the ready screen and in
+  /// the sheet the play screen opens.
+  Widget _rulesPlate(TurnDuelGame game) {
+    return MiniPlate(
+      label: MinigamesStrings.chainReadyLabel,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _factRow(MinigamesStrings.chainFactSeconds(game.seconds)),
+          const SizedBox(height: AppSpacing.md),
+          _factRow(
+            widget.kind == TurnDuelKind.chain
+                ? MinigamesStrings.chainFactAlternate
+                : MinigamesStrings.maraFactAlternate,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _factRow(MinigamesStrings.chainFactLose, accent: true),
+        ],
+      ),
+    );
+  }
+
+  void _begin() {
+    final TurnDuelGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.start();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    _runClock();
+  }
+
+  void _runClock() {
+    final TurnDuelGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    _clock?.cancel();
+    setState(() => _left = game.seconds);
+    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_left > 1) {
+        setState(() => _left--);
+        return;
+      }
+      timer.cancel();
+      _clock = null;
+      setState(() => _left = 0);
+      game.timeUp();
+      unawaited(SoundService.instance.play(SoundCue.wrong));
+    });
+  }
+
+  void _say() {
+    final TurnDuelGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.say();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    _runClock();
+  }
+
+  void _bad() {
+    final TurnDuelGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    _clock?.cancel();
+    _clock = null;
+    game.bad();
+    unawaited(SoundService.instance.play(SoundCue.wrong));
+  }
+
+  /// Takes back the last «قلت»: a mis-tap on the count button must not become a
+  /// word nobody said, and the clock goes back to the player who is on turn
+  /// again.
+  void _undo() {
+    final TurnDuelGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.undo();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    _runClock();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_started) {
+      return DuelNames(
+        onStart: _start,
+        one: _names[0],
+        two: _names[1],
+        hint: widget.kind == TurnDuelKind.chain
+            ? MinigamesStrings.chainDesc
+            : MinigamesStrings.maraDesc,
+      );
+    }
+    final TurnDuelGame? game = _game;
+    if (game == null) {
+      return const SizedBox.shrink();
+    }
+    final bool chain = widget.kind == TurnDuelKind.chain;
+    return ListenableBuilder(
+      listenable: game,
+      builder: (BuildContext context, Widget? child) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.gutter,
+            AppSpacing.sm,
+            AppSpacing.gutter,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // The prompt is an object the game handed the table, so it gets a
+              // plate: a bare letter floating on the background has no weight.
+              // In play it sits in the play band with the clock, and a finished
+              // round shows the result alone.
+              if (game.phase == TurnDuelPhase.ready)
+                MiniPlate(
+                  label: chain
+                      ? MinigamesStrings.chainPromptLabel
+                      : MinigamesStrings.maraPromptLabel,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Text(
+                    game.prompt,
+                    textAlign: TextAlign.center,
+                    // The letter is the plate: at the countdown size the font's own
+                    // leading is a band of the plate's background above the glyph and
+                    // another under it, so the line box is pulled in to the glyph.
+                    style: chain
+                        ? AppTypography.textTheme.displayLarge?.copyWith(
+                            fontSize: AppTypeSize.countdown,
+                            height: 0.9,
+                            color: AppColors.brassSoft,
+                          )
+                        : AppTypography.textTheme.headlineMedium?.copyWith(
+                            fontSize: AppTypeSize.statement,
+                            color: AppColors.brassSoft,
+                          ),
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              // The middle is the game: the clock emptying and the chain growing.
+              Expanded(child: _middle(game)),
+              ..._footer(game),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _footer(TurnDuelGame game) {
+    if (game.phase == TurnDuelPhase.ready) {
+      return <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: MiniAction(
+                label: MinigamesStrings.bidStart,
+                onTap: _begin,
+                primary: true,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: MiniAction(
+                label: widget.kind == TurnDuelKind.chain
+                    ? MinigamesStrings.chainNewLetter
+                    : MinigamesStrings.bidChangeTopic,
+                onTap: () {
+                  game.newPrompt();
+                  unawaited(SoundService.instance.play(SoundCue.tap));
+                },
+              ),
+            ),
+          ],
+        ),
+      ];
+    }
+    return const <Widget>[];
+  }
+
+  Widget _middle(TurnDuelGame game) {
+    switch (game.phase) {
+      case TurnDuelPhase.ready:
+        // The rules are three lines, so the plate is three lines: the space it
+        // gives back goes to the two names facing each other across the phone,
+        // which is what the table is actually looking at before a turn starts.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _rulesPlate(game),
+            const SizedBox(height: AppSpacing.md),
+            Expanded(
+              child: Row(
+                children: <Widget>[
+                  for (int i = 0; i < game.players.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: _namePlate(game.players[i], i)),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      case TurnDuelPhase.play:
+        final bool chain = widget.kind == TurnDuelKind.chain;
+        // Every band holds something: the prompt, the clock with its label, the
+        // ladder (which grows into the room the blocks leave), the count row and
+        // the two player halves. Nothing is left bare, and no plate is taller
+        // than what is inside it.
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints room) {
+            final bool tight = room.maxHeight < 620;
+            // A short phone closes its gaps before it loses a block.
+            final double gap = tight ? AppSpacing.xs : AppSpacing.sm;
+            // The clock is the other object in the prompt band: on a tall phone
+            // it grows with the room so it reads as a timer across the table
+            // instead of a small ring beside the letter.
+            // The letter is the puzzle, so the clock stays a clock: 140 on a
+            // tall phone, 76 on a short one. It was 200 and out-shouted the
+            // letter.
+            final double clockSize = tight ? 76 : 140;
+            final Widget clock = MiniClock(
+              left: _left,
+              total: game.seconds,
+              size: clockSize,
+              label: MinigamesStrings.secondsLabel,
+            );
+            // The prompt's width is decided here, not by the plate's content:
+            // a plate that sizes itself from a glyph it has not laid out yet
+            // measured the wrong box and let the letter run out of the card.
+            final double promptW = (room.maxWidth - clockSize - AppSpacing.sm)
+                .clamp(80.0, room.maxWidth);
+
+            final Widget prompt = _promptPlate(
+              game,
+              chain: chain,
+              room: room.maxHeight,
+              width: promptW,
+            );
+            return Padding(
+              // The far player's half is turned half a turn, so its name sits at
+              // the bottom of its box: it gets real room above the edge instead
+              // of being cut by it.
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Column(
+                // The blocks pack from the top: the slack goes between them, never
+                // as a band of nothing under the header.
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(child: prompt),
+                      const SizedBox(width: AppSpacing.sm),
+                      clock,
+                    ],
+                  ),
+                  SizedBox(height: gap),
+                  if (chain) _letterLadder(game, compact: tight),
+                  SizedBox(height: gap),
+                  _countRow(game, chain: chain),
+                  SizedBox(height: gap),
+                  _zone(game, 0),
+                  SizedBox(height: gap),
+                  _zone(game, 1),
+                ],
+              ),
+            );
+          },
+        );
+      case TurnDuelPhase.finished:
+        return _finishCard(game);
+    }
+  }
+
+  /// The prompt as an object sized to the room it is given: the letter of the
+  /// chain, or the category of the turn game. The glyph grows with the band, so
+  /// the plate is the prompt rather than a box around it.
+  Widget _promptPlate(
+    TurnDuelGame game, {
+    required bool chain,
+    required double room,
+    required double width,
+  }) {
+    return SizedBox(
+      width: width,
+      child: MiniPlate(
+        fill: false,
+        label: chain
+            ? MinigamesStrings.chainPromptLabel
+            : MinigamesStrings.maraPromptLabel,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.sm,
+        ),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final TextStyle base = chain
+                ? AppTypography.textTheme.displayLarge!
+                : AppTypography.textTheme.headlineMedium!;
+            // The band the plate sits in: the plate hugs its words, so this is the
+            // ceiling the words may grow to.
+            final double bandH = box.maxHeight.isFinite ? box.maxHeight : room;
+            final double turnSize = (bandH * 0.13).clamp(22.0, 64.0);
+            // The room the words may take: all of it for a single letter, and what
+            // the turn line leaves for a category.
+            // Never more than the band, and never more than a share of the whole
+            // play area: a short phone has a thin band and the words must fit it.
+            final double textRoom = chain
+                ? (bandH * 0.80).clamp(20.0, room * 0.26)
+                : (bandH - turnSize - AppSpacing.md).clamp(20.0, room * 0.26);
+            // 72% of the width: the ink of a big Arabic glyph (the tail of «ص»,
+            // the bowl of «ع») reaches past its own advance width, so the box
+            // fitting the advance is not enough to keep the letter in the plate.
+            final double innerW = box.maxWidth.isFinite ? box.maxWidth : width;
+            // Three ceilings, and the size is the smallest of them:
+            //  - what a text painter says fits the box,
+            //  - the height the band can give,
+            //  - a width rule that does not trust the glyph's advance, because the
+            //    ink of «ص» and «ع» reaches well past it. The painter measured a
+            //    zero width on the first frame (before the font was ready) and the
+            //    letter came out at the height ceiling and ran off the card; the
+            //    width rule is the floor under that.
+            final double painterFit = fitWrappedSize(
+              game.prompt,
+              base,
+              innerW * 0.86,
+              textRoom,
+              maxLines: chain ? 1 : 3,
+              min: 18,
+              max: 230,
+            );
+            final double heightFit = chain ? bandH * 0.95 : bandH * 0.24;
+            // The ink of «ص» / «ع» is about 1.25× the glyph's advance, so the
+            // width rule uses 78% of the box: that is the number that keeps the
+            // letter inside the card on both phone sizes.
+            final double inkFit = innerW * (chain ? 0.78 : 0.78);
+            final double size = <double>[
+              painterFit,
+              heightFit,
+              inkFit,
+            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 230.0);
+            final Widget prompt = Text(
+              game.prompt,
+              key: const Key('turn.prompt'),
+              textAlign: TextAlign.center,
+              maxLines: chain ? 1 : 3,
+              overflow: TextOverflow.ellipsis,
+              style: base.copyWith(
+                fontSize: size,
+                height: chain ? 0.92 : 1.15,
+                color: AppColors.brassSoft,
+              ),
+            );
+            if (chain) {
+              return Center(child: prompt);
+            }
+            // The category plate carries the turn as well: the plate is what the
+            // two players look at, and the turn belongs on it.
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Center(child: prompt),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  MinigamesStrings.maraTurnLabel(game.count + 1),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.textTheme.displaySmall?.copyWith(
+                    fontSize: turnSize,
+                    color: AppColors.cream,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// The alphabet the chain is climbing: the letter on the table at the head of
+  /// the row, the ones it will climb to behind it, dimmer as they get further
+  /// away. «أطول سلسلة» is a ladder, so the screen shows a ladder.
+  Widget _letterLadder(TurnDuelGame game, {bool compact = false}) {
+    final int at = kArabicAlphabet.indexOf(game.prompt);
+    final int start = at < 0 ? 0 : at;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        // The ladder fills the band it is given: on a tall phone the rungs grow
+        // with the room and the letters grow with the rungs, so the climb is the
+        // second biggest object on the screen. A short phone gets the same
+        // ladder squeezed into one thin strip rather than no ladder at all.
+        // The rung height is what is left of the band after the plate's own
+        // label and padding, so the ladder always fits the room it was given.
+        final double height = compact
+            ? 40
+            : (box.maxHeight.isFinite
+                  ? (box.maxHeight * 0.30).clamp(48.0, 108.0)
+                  : 48);
+        return MiniPlate(
+          label: MinigamesStrings.chainLadderLabel,
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: compact ? 2 : AppSpacing.xs,
+          ),
+          child: Row(
+            children: <Widget>[
+              for (int i = 0; i < 5; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: _ladderCell(
+                    kArabicAlphabet[(start + i) % kArabicAlphabet.length],
+                    current: i == 0,
+                    fade: i / 5,
+                    height: height,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _ladderCell(
+    String letter, {
+    required bool current,
+    required double fade,
+    required double height,
+  }) {
+    final double size = current
+        ? (height * 0.62).clamp(17.0, 58.0)
+        : (height * 0.52).clamp(16.0, 44.0);
+    return Container(
+      key: Key('turn.ladder.$letter'),
+      height: height,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: current
+            ? AppColors.brass.withValues(alpha: 0.22)
+            : AppColors.surface.withValues(alpha: 0.45 * (1 - fade)),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(
+          color: current ? AppColors.brass : AppColors.hairline,
+        ),
+      ),
+      child: Text(
+        letter,
+        style:
+            (current
+                    ? AppTypography.textTheme.displayMedium!
+                    : AppTypography.textTheme.titleLarge!)
+                .copyWith(
+                  fontSize: size,
+                  // Every letter of the climb reads across a table: the ones ahead are
+                  // dimmer, not invisible.
+                  // The letters ahead are dimmer, not faint: at 60% opacity the last
+                  // rung's «ع» read as a «٤», which is how a letter turns into a bug.
+                  color: current
+                      ? AppColors.brassSoft
+                      : AppColors.cream.withValues(alpha: 1 - fade * 0.18),
+                ),
+      ),
+    );
+  }
+
+  /// A player's name as an object the size of the space it has.
+  /// A player as an object the size of the space it has: their token, their name
+  /// at a size that reads across the room, and whether the round opens on them.
+  ///
+  /// The panel is tall because it fills during play, but it earns that height now
+  /// rather than being an empty box with a word in the middle.
+  Widget _namePlate(TurnDuelPlayer player, int index) {
+    final bool opens = index == 0;
+    final Color colour = index == 0 ? AppColors.clay : AppColors.teal;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colour.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colour.withValues(alpha: 0.55)),
+        boxShadow: AppShadows.card,
+      ),
+      child: Column(
+        children: <Widget>[
+          MiniToken(size: 84, colour: colour),
+          const SizedBox(height: AppSpacing.sm),
+          Expanded(
+            child: Center(
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  // The name grows to the panel it is in, so the panel reads as a
+                  // name and a token rather than a box with a word in the middle.
+                  // Sized to the widest word so a long name stays on one line
+                  // instead of breaking inside the word.
+                  final double size = fitSizeForWidestWord(
+                    player.name,
+                    AppTypography.textTheme.displayMedium!,
+                    constraints.maxWidth,
+                    min: AppTypeSize.points,
+                    max: (constraints.maxHeight * 0.28).clamp(
+                      AppTypeSize.points,
+                      AppTypeSize.countdown,
+                    ),
+                  );
+                  return Text(
+                    player.name,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.textTheme.displayMedium?.copyWith(
+                      fontSize: size,
+                      color: AppColors.cream,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          if (opens)
+            const MiniChip(label: MinigamesStrings.turnOpens, accent: true),
+        ],
+      ),
+    );
+  }
+
+  /// One rule as a row: a brass dot and the words, readable from across a table.
+  Widget _factRow(String text, {bool accent = false}) {
+    return Row(
+      children: <Widget>[
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: accent ? AppColors.brass : AppColors.hairlineStrong,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Text(
+            text,
+            style: AppTypography.textTheme.titleMedium?.copyWith(
+              color: accent ? AppColors.brassSoft : AppColors.creamDim,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One player's half of the screen: their name, and their controls when the
+  /// round is on them.
+  ///
+  /// The far player's buttons are turned half a turn, because the two of them are
+  /// sitting across the phone from each other; the name stays upright so the
+  /// screen still reads to whoever is holding it. The controls sit in the middle
+  /// of each half, which is where both thumbs reach on a phone lying on a table.
+  Widget _zone(TurnDuelGame game, int index) {
+    // The far player's whole half is turned half a turn: they read the phone from
+    // the other side of the table, so an upright name would be upside down to the
+    // one person it belongs to.
+    return MiniFacing(far: index == 1, child: _zoneBody(game, index));
+  }
+
+  Widget _zoneBody(TurnDuelGame game, int index) {
+    final TurnDuelPlayer player = game.players[index];
+    final bool onTurn = game.turn == index;
+    return Container(
+      key: Key('turn.zone.$index'),
+      // A short phone closes the padding before it pushes the far player's half
+      // past the bottom of the screen.
+      padding: EdgeInsets.all(
+        MediaQuery.sizeOf(context).height < 620 ? AppSpacing.sm : AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: onTurn
+            ? AppColors.brass.withValues(alpha: 0.10)
+            : AppColors.surface.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: onTurn ? AppColors.brass : AppColors.hairline,
+        ),
+      ),
+      // The half is as tall as its content: a name row and the controls (or the
+      // waiting lines) under it. It used to be half the phone with two short
+      // lines floating in the middle of it.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  player.name,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: AppTypography.textTheme.headlineMedium?.copyWith(
+                    color: onTurn ? AppColors.brassSoft : AppColors.creamMuted,
+                  ),
+                ),
+              ),
+              // The counter lives in the player's own half, so a half that is
+              // turned half a turn turns whole: name, counter and controls.
+              Text(
+                MinigamesStrings.turnWords(game.saidBy(index)),
+                style: AppTypography.textTheme.titleLarge?.copyWith(
+                  fontSize: AppTypeSize.points,
+                  color: AppColors.brass,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            // A short phone gives the controls a shorter band rather than
+            // pushing the far player's half past the bottom of the screen.
+            height: MediaQuery.sizeOf(context).height < 620 ? 58 : 70,
+            child: Center(
+              child: onTurn
+                  ? Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: MiniAction(
+                            label: MinigamesStrings.chainSay,
+                            icon: Icons.check_rounded,
+                            onTap: _say,
+                            primary: true,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: MiniAction(
+                            label: MinigamesStrings.chainBad,
+                            icon: Icons.close_rounded,
+                            onTap: _bad,
+                            danger: true,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        // The counter is already in this half's header, so the
+                        // middle says what the number means instead of printing
+                        // it a second time.
+                        Text(
+                          MinigamesStrings.turnSaidShare(
+                            game.saidBy(index),
+                            game.count,
+                          ),
+                          textAlign: TextAlign.center,
+                          style: AppTypography.textTheme.headlineMedium
+                              ?.copyWith(color: AppColors.creamDim),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          MinigamesStrings.turnWaiting,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.creamMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The count under the ladder: the words said in a chain, the turn number in
+  /// the category game, and «رجّع» once there is something to take back.
+  Widget _countRow(TurnDuelGame game, {required bool chain}) {
+    return Row(
+      children: <Widget>[
+        if (chain) ...<Widget>[
+          Text(
+            arNum(game.count),
+            style: AppTypography.textTheme.headlineMedium?.copyWith(
+              color: AppColors.brass,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              MinigamesStrings.chainSaid,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.textTheme.titleLarge?.copyWith(
+                color: AppColors.creamMuted,
+              ),
+            ),
+          ),
+        ] else
+          const Spacer(),
+        if (game.count > 0)
+          TextButton(
+            onPressed: _undo,
+            child: const Text(MinigamesStrings.chainUndo),
+          ),
+        TextButton(
+          onPressed: _showRules,
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            minimumSize: const Size(44, 40),
+          ),
+          child: const Text(MinigamesStrings.turnRulesButton),
+        ),
+      ],
+    );
+  }
+
+  Widget _finishCard(TurnDuelGame game) {
+    final int winner = game.winner ?? 0;
+    final int loser = game.loser ?? 1;
+    final String reason = game.loss == TurnDuelLoss.timeout
+        ? MinigamesStrings.chainTimeout(game.players[loser].name)
+        : MinigamesStrings.chainRepeatLose(
+            game.players[loser].name,
+            game.count,
+          );
+    // A result is a slip, not a wall: the card is the size of what it says and
+    // sits in the middle of the band. Filling the band left two lines floating in
+    // a bordered box the height of the phone.
+    return Center(
+      child: MiniPlate(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              MinigamesStrings.buzzWinner(game.players[winner].name),
+              textAlign: TextAlign.center,
+              style: AppTypography.textTheme.displayLarge?.copyWith(
+                color: AppColors.brassSoft,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              reason,
+              textAlign: TextAlign.center,
+              style: AppTypography.textTheme.titleLarge?.copyWith(
+                color: AppColors.cream,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _plainButton(
+                    MinigamesStrings.roadAgain,
+                    _restart,
+                    primary: true,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _plainButton(
+                    MinigamesStrings.backToMenu,
+                    widget.onExit,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _plainButton(
+    String label,
+    VoidCallback onTap, {
+    bool primary = false,
+    bool danger = false,
+  }) {
+    final Color colour = danger
+        ? AppColors.danger
+        : primary
+        ? AppColors.brass
+        : AppColors.hairlineStrong;
+    return Material(
+      color: danger
+          ? AppColors.danger.withValues(alpha: 0.14)
+          : primary
+          ? AppColors.brass.withValues(alpha: 0.18)
+          : AppColors.surfaceHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: colour),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: AppTypography.textTheme.titleMedium?.copyWith(
+              color: danger
+                  ? AppColors.cream
+                  : primary
+                  ? AppColors.brassSoft
+                  : AppColors.creamDim,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

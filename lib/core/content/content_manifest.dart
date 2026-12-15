@@ -1,0 +1,107 @@
+import 'dart:convert';
+
+/// A content pack the app can download: one zip holding `bank.json` and the
+/// `img/` tree, plus the numbers needed to prove it arrived intact.
+///
+/// The manifest is a small JSON file published beside the releases:
+///
+/// ```json
+/// {
+///   "version": "v450",
+///   "archive": {
+///     "url": "https://…/content-v450.zip",
+///     "sha256": "9f2c…",
+///     "bytes": 6012345
+///   }
+/// }
+/// ```
+///
+/// `version` is the bank's own version string (`bank.json` carries `v449`
+/// today), so the pack, the bank and the footer all say the same thing.
+class ContentManifest {
+  const ContentManifest({required this.version, required this.archive});
+
+  final String version;
+  final ContentArchive archive;
+
+  /// Parses a manifest. Every failure names what was wrong: a pack the app
+  /// cannot describe is a pack it must not install.
+  static ContentManifest parse(String json, {String origin = 'content.json'}) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(json);
+    } on FormatException catch (error) {
+      throw ContentManifestException('$origin is not valid JSON: ${error.message}', origin: origin);
+    }
+    if (decoded is! Map<String, Object?>) {
+      throw ContentManifestException('$origin is not an object', origin: origin);
+    }
+    final Object? version = decoded['version'];
+    if (version is! String || version.trim().isEmpty) {
+      throw ContentManifestException('$origin has no version', origin: origin);
+    }
+    final Object? archive = decoded['archive'];
+    if (archive is! Map<String, Object?>) {
+      throw ContentManifestException('$origin has no archive object', origin: origin);
+    }
+    return ContentManifest(
+      version: version.trim(),
+      archive: ContentArchive.parse(archive, origin: origin),
+    );
+  }
+
+  @override
+  String toString() => 'ContentManifest($version, ${archive.bytes} bytes)';
+}
+
+/// Where the pack is and what it must hash to.
+class ContentArchive {
+  const ContentArchive({required this.url, required this.sha256, required this.bytes});
+
+  final Uri url;
+
+  /// Lowercase hex of the zip's SHA-256. Checked before anything is unpacked.
+  final String sha256;
+
+  final int bytes;
+
+  static ContentArchive parse(Map<String, Object?> raw, {required String origin}) {
+    final Object? url = raw['url'];
+    if (url is! String || Uri.tryParse(url) == null) {
+      throw ContentManifestException('$origin has no usable archive url', origin: origin);
+    }
+    final Uri parsed = Uri.parse(url);
+    if (!parsed.hasScheme || parsed.host.isEmpty) {
+      throw ContentManifestException('$origin archive url "$url" is not absolute', origin: origin);
+    }
+    final Object? sha = raw['sha256'];
+    if (sha is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(sha)) {
+      throw ContentManifestException(
+        '$origin archive sha256 is not 64 hex characters',
+        origin: origin,
+      );
+    }
+    final Object? bytes = raw['bytes'];
+    if (bytes is! int || bytes <= 0) {
+      throw ContentManifestException(
+        '$origin archive bytes is not a positive number',
+        origin: origin,
+      );
+    }
+    return ContentArchive(url: parsed, sha256: sha, bytes: bytes);
+  }
+
+  @override
+  String toString() => '$url ($bytes bytes, sha256 ${sha256.substring(0, 12)}…)';
+}
+
+/// A manifest the app cannot trust.
+class ContentManifestException implements Exception {
+  const ContentManifestException(this.message, {this.origin});
+
+  final String message;
+  final String? origin;
+
+  @override
+  String toString() => 'ContentManifestException(${origin ?? 'manifest'}): $message';
+}

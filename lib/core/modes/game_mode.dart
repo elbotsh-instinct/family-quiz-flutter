@@ -1,6 +1,5 @@
+import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/tokens.dart';
 
 /// Accent a mode may use. Kept to a closed set so three agents cannot invent
 /// three competing palettes.
@@ -59,4 +58,12 @@ abstract class GameMode {
   /// The mode's root content. The host supplies the surrounding scaffold,
   /// background and back button.
   Widget build(BuildContext context);
+
+  /// The route this mode opens on, if it wants its own entrance.
+  ///
+  /// A mode that wants a camera move from the card the player tapped returns a
+  /// route here; every other mode returns null and opens on the default push,
+  /// unchanged. This is a door, not a change of behaviour: a mode that does not
+  /// override it cannot tell it exists.
+  Route<void>? route(BuildContext context) => null;
 }

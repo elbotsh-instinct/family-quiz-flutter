@@ -1,0 +1,603 @@
+import 'dart:async';
+
+import 'package:family_quiz/core/audio/sound_service.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/features/minigames/bus/bus_game.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// «أتوبيس كومبليت» on screen: the letter, the seven boxes, then the table where
+/// the two teams agree what each answer is worth.
+///
+/// The writing is on paper, so the screen's job is the letter and the scoring.
+/// The letter is the largest thing on it while the teams are writing; the table
+/// is the whole screen while they are judging.
+class BusScreen extends StatefulWidget {
+  const BusScreen({super.key, required this.onExit, this.game});
+
+  /// Back to the mini-games menu.
+  final VoidCallback onExit;
+
+  /// A game handed in by a test, so a golden can be captured in a chosen state.
+  /// The screen disposes only the game it built itself.
+  final BusGame? game;
+
+  /// One scoring cell, addressable by a test: a round test taps a category and a
+  /// team, not "the third InkWell on the screen".
+  static Key cellKey(int category, int team) => Key('bus.cell.$category.$team');
+
+  @override
+  State<BusScreen> createState() => _BusScreenState();
+}
+
+class _BusScreenState extends State<BusScreen> {
+  BusGame? _game;
+  Timer? _clock;
+  int _left = 120;
+  bool _started = false;
+
+  /// «وقّف» ends the writing for both teams, so it takes two taps: the first one
+  /// asks, the second one stops. A single stray tap used to throw the round away
+  /// with no way back.
+  bool _stopArmed = false;
+  Timer? _armTimer;
+  List<String> _names = <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_game != null) {
+      return;
+    }
+    final BusGame? handed = widget.game;
+    if (handed != null) {
+      _game = handed;
+      _started = true;
+      _left = handed.seconds;
+      unawaited(SoundService.instance.prepare());
+      return;
+    }
+    _game = BusGame(teams: _names);
+    _left = _game!.seconds;
+    unawaited(SoundService.instance.prepare());
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    _armTimer?.cancel();
+    if (widget.game == null) {
+      _game?.dispose();
+    }
+    super.dispose();
+  }
+
+  void _start(String one, String two) {
+    setState(() {
+      _names = <String>[one, two];
+      _game?.dispose();
+      _game = BusGame(teams: _names);
+      _left = _game!.seconds;
+      _started = true;
+    });
+  }
+
+  void _runClock() {
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      final BusGame? game = _game;
+      if (game == null || !mounted || game.phase != BusPhase.play) {
+        timer.cancel();
+        return;
+      }
+      if (_left > 1) {
+        setState(() => _left--);
+        return;
+      }
+      timer.cancel();
+      setState(() => _left = 0);
+      // The clock is a nudge, not a judge: when it runs out the writing stops and
+      // the table opens, exactly as if a team had pressed «وقّف».
+      _stop(force: true);
+    });
+  }
+
+  void _toggleTimer() {
+    final BusGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.setTimed(!game.timed);
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _reveal() {
+    final BusGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.reveal();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    if (game.timed) {
+      _left = game.seconds;
+      _runClock();
+    }
+  }
+
+  void _stop({bool force = false}) {
+    final BusGame? game = _game;
+    if (game == null || game.phase != BusPhase.play) {
+      return;
+    }
+    if (!force && !_stopArmed) {
+      setState(() => _stopArmed = true);
+      _armTimer?.cancel();
+      _armTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) {
+          setState(() => _stopArmed = false);
+        }
+      });
+      unawaited(SoundService.instance.play(SoundCue.tap));
+      return;
+    }
+    _armTimer?.cancel();
+    _stopArmed = false;
+    _clock?.cancel();
+    _clock = null;
+    game.stop();
+    unawaited(SoundService.instance.play(SoundCue.stamp));
+  }
+
+  void _newLetter() {
+    final BusGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.newLetter();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _clear(int category, int team) {
+    final BusGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.clear(category, team);
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _cycle(int category, int team) {
+    final BusGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.cycle(category, team);
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _done() {
+    final BusGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.done();
+    unawaited(SoundService.instance.play(game.winner == null ? SoundCue.stamp : SoundCue.win));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_started) {
+      return DuelNames(
+        onStart: _start,
+        one: _names[0],
+        two: _names[1],
+        labelOne: MinigamesStrings.teamLabelOne,
+        labelTwo: MinigamesStrings.teamLabelTwo,
+        defaultOne: MinigamesStrings.teamOne,
+        defaultTwo: MinigamesStrings.teamTwo,
+        hint: MinigamesStrings.busDesc,
+      );
+    }
+    final BusGame? game = _game;
+    if (game == null) {
+      return const SizedBox.shrink();
+    }
+    return ListenableBuilder(
+      listenable: game,
+      builder: (BuildContext context, Widget? child) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.gutter,
+            AppSpacing.sm,
+            AppSpacing.gutter,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _header(game),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(child: _middle(game)),
+              const SizedBox(height: AppSpacing.xl),
+              _footer(game),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _header(BusGame game) {
+    final String label = switch (game.phase) {
+      BusPhase.ready => MinigamesStrings.busName,
+      BusPhase.play => MinigamesStrings.busBothWriting(game.letter),
+      BusPhase.score => '${MinigamesStrings.busLetterLabel} ${game.letter}',
+      BusPhase.finished => MinigamesStrings.busName,
+    };
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            label,
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brassSoft),
+          ),
+        ),
+        if (game.phase == BusPhase.play && game.timed)
+          MiniClock(left: _left, total: game.seconds, size: 64),
+      ],
+    );
+  }
+
+  Widget _middle(BusGame game) {
+    switch (game.phase) {
+      case BusPhase.ready:
+        // One card the size of its own words: the rules at a reading size, and
+        // the optional clock as one row directly under them. A card stretched to
+        // the height of the phone put the rules at the top and the clock at the
+        // bottom, with nothing in between.
+        return Center(
+          child: MiniPlate(
+            label: MinigamesStrings.busReadyLabel,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  MinigamesStrings.busRules(game.categories),
+                  style: AppTypography.textTheme.bodyLarge?.copyWith(
+                    fontSize: AppTypeSize.reading,
+                    color: AppColors.cream,
+                    height: 1.55,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _toggleRow(game),
+              ],
+            ),
+          ),
+        );
+      case BusPhase.play:
+        // The tile grows with the phone: a fixed stamp in the middle of a tall
+        // band is the same dead space in a smaller box.
+        final double tile = (MediaQuery.sizeOf(context).height * 0.30).clamp(150.0, 264.0);
+        // The letter is the biggest thing on the screen, but a solid cream square
+        // the height of the band was a lamp in the room: it pulled the eye off
+        // the clock and the categories, and left a dead band of its own surface
+        // under the «الحرف» label. A brass tile at a fixed size carries the letter
+        // and the categories sit right under it, and the card sizes to them both
+        // instead of standing on empty background.
+        return Center(
+          child: MiniPlate(
+            label: MinigamesStrings.busLetterLabel,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints.tightFor(width: tile, height: tile),
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints constraints) {
+                          final double size = fitSizeForBlock(
+                            game.letter,
+                            AppTypography.textTheme.displayLarge!,
+                            constraints.maxWidth * 0.84,
+                            constraints.maxHeight * 0.84,
+                            min: AppTypeSize.clock,
+                            max: AppTypeSize.scoreBoard * 3,
+                          );
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.brass.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(AppRadius.xl),
+                              border: Border.all(color: AppColors.brass, width: 1.5),
+                            ),
+                            child: Center(
+                              child: Text(
+                                game.letter,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                style: AppTypography.textTheme.displayLarge?.copyWith(
+                                  fontSize: size,
+                                  height: 1,
+                                  color: AppColors.brassSoft,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                // The seven boxes, as chips: the teams write one word for each,
+                // so they are the list to read while the letter is on the table.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: <Widget>[for (final String category in game.categories) _chip(category)],
+                ),
+              ],
+            ),
+          ),
+        );
+      case BusPhase.score:
+        return MiniPlate(
+          label: MinigamesStrings.busScoreHint,
+          fill: true,
+          child: _scoreTable(game),
+        );
+      case BusPhase.finished:
+        return Center(child: _finishCard(game));
+    }
+  }
+
+  Widget _chip(String category) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceHigh,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: AppColors.hairlineStrong),
+      ),
+      child: Text(
+        category,
+        style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.creamDim),
+      ),
+    );
+  }
+
+  /// The optional clock, as a row a table can read: what it does, and a tap to
+  /// turn it on or off.
+  Widget _toggleRow(BusGame game) {
+    // The description and its switch are one line read as one thing: the label,
+    // then the state next to it. Stretched across the card, the label sat on one
+    // edge and the switch on the other with the width of the card between them.
+    return Row(
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            MinigamesStrings.busTimerToggle(game.seconds),
+            style: AppTypography.textTheme.titleMedium?.copyWith(
+              fontSize: AppTypeSize.points,
+              color: game.timed ? AppColors.cream : AppColors.creamDim,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        MiniAction(
+          label: game.timed ? MinigamesStrings.busTimerOn : MinigamesStrings.busOff,
+          onTap: _toggleTimer,
+          primary: game.timed,
+        ),
+      ],
+    );
+  }
+
+  /// The scoring table: the two teams' columns, one row per category, and the
+  /// totals at the bottom. Every cell cycles 0 -> 10 -> 5 -> 0, which is the order
+  /// the two teams say their answers in.
+  Widget _scoreTable(BusGame game) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const SizedBox(width: 76),
+            Expanded(child: _teamHead(game, 0)),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: _teamHead(game, 1)),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        for (int i = 0; i < game.categories.length; i++)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 76,
+                    child: Text(
+                      game.categories[i],
+                      style: AppTypography.textTheme.titleMedium?.copyWith(
+                        color: AppColors.creamDim,
+                      ),
+                    ),
+                  ),
+                  Expanded(child: _cell(game, i, 0)),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: _cell(game, i, 1)),
+                ],
+              ),
+            ),
+          ),
+        const Divider(color: AppColors.hairline, height: AppSpacing.md),
+        Row(
+          children: <Widget>[
+            SizedBox(
+              width: 76,
+              child: Text(
+                MinigamesStrings.busTotal,
+                style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+              ),
+            ),
+            Expanded(child: _total(game, 0)),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: _total(game, 1)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _teamHead(BusGame game, int team) {
+    return Text(
+      game.teams[team],
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.textTheme.labelLarge?.copyWith(
+        color: team == 0 ? AppColors.clay : AppColors.teal,
+      ),
+    );
+  }
+
+  Widget _cell(BusGame game, int category, int team) {
+    final int value = game.scores[category][team];
+    final Color tint = value == 10
+        ? AppColors.success
+        : value == 5
+        ? AppColors.warning
+        : AppColors.hairlineStrong;
+    return Material(
+      color: value == 0 ? AppColors.surfaceHigh : tint.withValues(alpha: 0.22),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        side: BorderSide(color: tint),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: BusScreen.cellKey(category, team),
+        onTap: () => _cycle(category, team),
+        // Long press clears the cell: the cycle is 0 then 10 then 5, so a cell
+        // that should be empty again had to be walked all the way round.
+        onLongPress: () => _clear(category, team),
+        child: Center(
+          child: Text(
+            arNum(value),
+            style: AppTypography.textTheme.headlineMedium?.copyWith(
+              color: value == 0 ? AppColors.creamMuted : AppColors.cream,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _total(BusGame game, int team) {
+    return Text(
+      arNum(game.total(team)),
+      textAlign: TextAlign.center,
+      style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brassSoft),
+    );
+  }
+
+  Widget _finishCard(BusGame game) {
+    final int? winner = game.winner;
+    return MiniPlate(
+      label: MinigamesStrings.whoFinish,
+      fill: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < game.teams.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      game.teams[i],
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.textTheme.titleLarge?.copyWith(
+                        color: winner == i ? AppColors.brassSoft : AppColors.creamDim,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    arNum(game.total(i)),
+                    style: AppTypography.textTheme.headlineMedium?.copyWith(
+                      color: winner == i ? AppColors.brass : AppColors.creamMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            winner == null
+                ? MinigamesStrings.tfDraw
+                : MinigamesStrings.tfWinner(game.teams[winner]),
+            textAlign: TextAlign.center,
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footer(BusGame game) {
+    switch (game.phase) {
+      case BusPhase.ready:
+        return MiniAction(label: MinigamesStrings.busReveal, onTap: _reveal, primary: true);
+      case BusPhase.play:
+        return Row(
+          children: <Widget>[
+            Expanded(
+              child: MiniAction(label: MinigamesStrings.busNewLetter, onTap: _newLetter),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              flex: 2,
+              child: MiniAction(
+                label: _stopArmed
+                    ? MinigamesStrings.busStopConfirm
+                    : MinigamesStrings.busStop,
+                onTap: _stop,
+                primary: !_stopArmed,
+                danger: _stopArmed,
+              ),
+            ),
+          ],
+        );
+      case BusPhase.score:
+        return MiniAction(label: MinigamesStrings.busDone, onTap: _done, primary: true);
+      case BusPhase.finished:
+        return Row(
+          children: <Widget>[
+            Expanded(
+              child: MiniAction(
+                label: MinigamesStrings.roadAgain,
+                onTap: () => _start(_names[0], _names[1]),
+                primary: true,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: MiniAction(label: MinigamesStrings.backToMenu, onTap: widget.onExit),
+            ),
+          ],
+        );
+    }
+  }
+}

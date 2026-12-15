@@ -1,7 +1,8 @@
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/performance/quality_tier.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../modes/game_mode.dart';
-import '../theme/tokens.dart';
 
 /// The room behind every screen: a warm floor light, a lamp pool at the top, a
 /// cool bounce from the far corner, and a vignette so the edges fall away.
@@ -19,6 +20,10 @@ class WarmBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ModeAccent? accent = this.accent;
+    // The ambient layers are shader work. On the cheap tier the room is one
+    // gradient and nothing else — the whole point of having a tier.
+    final QualityProfile quality = AppScope.qualityOf(context);
+    final bool ambient = quality.useAmbientLayers;
     return DecoratedBox(
       decoration: const BoxDecoration(gradient: AppGradients.room),
       child: Stack(
@@ -44,7 +49,7 @@ class WarmBackground extends StatelessWidget {
               ),
             ),
           ),
-          if (accent != null)
+          if (accent != null && ambient)
             Positioned(
               top: -120,
               right: -100,
@@ -54,14 +59,15 @@ class WarmBackground extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: RadialGradient(colors: <Color>[accent.glow, const Color(0x00000000)]),
+                    gradient: RadialGradient(colors: <Color>[accent.glow, AppColors.transparent]),
                   ),
                 ),
               ),
             ),
-          const Positioned.fill(
-            child: IgnorePointer(child: CustomPaint(painter: _VignettePainter())),
-          ),
+          if (ambient)
+            const Positioned.fill(
+              child: IgnorePointer(child: CustomPaint(painter: _VignettePainter())),
+            ),
           child,
         ],
       ),
@@ -79,7 +85,7 @@ class _VignettePainter extends CustomPainter {
       ..shader = const RadialGradient(
         center: Alignment(0, -0.15),
         radius: 1.15,
-        colors: <Color>[Color(0x00000000), Color(0x66000000)],
+        colors: <Color>[AppColors.transparent, AppColors.vignette],
         stops: <double>[0.55, 1],
       ).createShader(rect);
     canvas.drawRect(rect, paint);

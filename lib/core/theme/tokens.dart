@@ -33,10 +33,54 @@ abstract final class AppColors {
   static const Color sapphire = Color(0xFF3C6DB0);
   static const Color teal = Color(0xFF2F8073);
 
+  // Tea in a glass: amber-brown, because tea is not a coral trapezoid. Light at
+  // the surface where the lamp reaches it, deep where the glass is thick.
+  static const Color teaAmber = Color(0xFFB9722A);
+  static const Color teaAmberDeep = Color(0xFF6B3710);
+  static const Color teaSurface = Color(0xFFD99551);
+
   // Semantic.
   static const Color success = Color(0xFF4F9E6A);
   static const Color danger = Color(0xFFC24B45);
   static const Color warning = Color(0xFFD99A3D);
+
+  // Fixed values the theme needs but that are not part of the palette story.
+  static const Color transparent = Color(0x00000000);
+  static const Color onBrass = Color(0xFF1A1206);
+  static const Color tealDeep = Color(0xFF1D3833);
+  static const Color brassWash = Color(0x1AD3A85B);
+  static const Color creamWash = Color(0x0FF4E9D8);
+  static const Color brassGlow = Color(0x66D3A85B);
+  static const Color vignette = Color(0x52000000);
+
+  /// Ink at zero alpha, for gradient stops that fade a surface out. Named
+  /// rather than written as a raw hex so the fade matches the background exactly.
+  static const Color inkClear = Color(0x000B0908);
+
+  /// The family row's edge mask. A ShaderMask reads only alpha, so these are
+  /// white on purpose: full white paints the row, zero hides it.
+  static const Color maskClear = Color(0x00FFFFFF);
+  static const Color maskSolid = Color(0xFFFFFFFF);
+  static const Color maskSoft = Color(0xD9FFFFFF);
+
+  /// The deepest tea, at the foot of the glass in the intro.
+  static const Color teaDeep = Color(0xFF3A1C06);
+
+  // The quiz board's glaze: one tonal family, three depths, so a 10/20/30 tile
+  // reads as the same piece of fired clay under different strengths instead of
+  // three traffic lights. Value rises with depth; the points stay the same
+  // cream on all three.
+  static const Color glazeLight = Color(0xFF3B2D22);
+  static const Color glazeMid = Color(0xFF4B3424);
+  static const Color glazeDeep = Color(0xFF5E3A27);
+
+  /// A played cell: the tile turned over. Barely a colour at all, because the
+  // hole the piece left is what the eye should read.
+  static const Color glazePlayed = Color(0xFF171310);
+
+  /// A cell one team has played and the other has not: quiet, but the
+  /// points have to stay readable, because the other team can still take it.
+  static const Color glazeClosed = Color(0xFF2A2019);
 
   // Lines and washes.
   static const Color hairline = Color(0x1FF4E9D8);
@@ -99,7 +143,7 @@ abstract final class AppGradients {
   static const LinearGradient room = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[Color(0xFF100C0A), AppColors.ink, Color(0xFF17100C)],
+    colors: <Color>[Color(0xFF1A120C), Color(0xFF130D09), Color(0xFF221609)],
     stops: <double>[0, 0.55, 1],
   );
 

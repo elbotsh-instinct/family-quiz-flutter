@@ -1,8 +1,8 @@
-import '../../features/millionaire/millionaire_mode.dart';
-import '../../features/minigames/minigames_mode.dart';
-import '../../features/quiz/quiz_mode.dart';
-import 'game_mode.dart';
-import 'mode_registry.dart';
+import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/modes/mode_registry.dart';
+import 'package:family_quiz/features/millionaire/millionaire_mode.dart';
+import 'package:family_quiz/features/minigames/minigames_mode.dart';
+import 'package:family_quiz/features/quiz/quiz_mode.dart';
 
 /// ---------------------------------------------------------------------------
 /// THE ONLY SHARED FILE A NEW MODE EDITS.

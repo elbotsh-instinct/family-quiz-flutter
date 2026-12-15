@@ -1,10 +1,10 @@
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/l10n/app_strings.dart';
+import 'package:family_quiz/core/l10n/numbers.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../../app/app_scope.dart';
-import '../../../core/l10n/app_strings.dart';
-import '../../../core/l10n/numbers.dart';
-import '../../../core/theme/tokens.dart';
-import '../../../core/theme/typography.dart';
 
 /// Proof at a glance that the bank actually loaded: version, question count and
 /// category count, straight from the parsed bank.
@@ -31,8 +31,9 @@ class BankFooter extends StatelessWidget {
               bank == null
                   ? '${AppStrings.loadFailedTitle} — ${error ?? AppStrings.loadFailedBody}'
                   : '${AppStrings.bankLabel} ${bank.version} · '
-                        '${formatThousands(bank.totalQuestions)} ${AppStrings.questionsLabel} · '
-                        '${bank.categoryCount} ${AppStrings.categoriesLabel}',
+                        '${arabicDigits(formatThousands(bank.totalQuestions)).replaceAll(',', '\u066C')} '
+                        '${QuizStrings.questions(bank.totalQuestions)} · '
+                        '${QuizStrings.categories(bank.categoryCount)}',
               style: AppTypography.textTheme.labelSmall,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

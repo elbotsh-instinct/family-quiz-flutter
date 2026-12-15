@@ -1,8 +1,9 @@
+import 'package:family_quiz/core/bank/bank_images.dart';
+import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/bank/question_deck.dart';
+import 'package:family_quiz/core/modes/mode_registry.dart';
+import 'package:family_quiz/core/performance/quality_tier.dart';
 import 'package:flutter/widgets.dart';
-
-import '../core/bank/bank_models.dart';
-import '../core/bank/question_deck.dart';
-import '../core/modes/mode_registry.dart';
 
 /// Everything a mode needs from the app shell, resolved once at boot.
 @immutable
@@ -10,8 +11,11 @@ class AppState {
   const AppState({
     required this.registry,
     required this.bank,
+    required this.images,
+    this.contentVersion,
     this.bankError,
     this.bankLoadDuration,
+    this.quality = QualityProfile.standard,
   });
 
   final ModeRegistry registry;
@@ -19,8 +23,17 @@ class AppState {
   /// Null when the bank failed to load; [bankError] then says why.
   final QuestionBank? bank;
 
+  /// Where a question's picture comes from: the downloaded pack, then the app.
+  final BankImages images;
+
+  /// The content pack in use, or null when the app is playing the bundle.
+  final String? contentVersion;
+
   final String? bankError;
   final Duration? bankLoadDuration;
+
+  /// How much visual work this device gets. Decided once at boot.
+  final QualityProfile quality;
 
   bool get hasBank => bank != null;
 
@@ -39,9 +52,28 @@ class AppScope extends InheritedWidget {
   final AppState state;
 
   static AppState of(BuildContext context) {
-    final AppScope? scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
-    assert(scope != null, 'AppScope.of() called outside the app shell');
-    return scope!.state;
+    final AppState? state = maybeOf(context);
+    assert(state != null, 'AppScope.of() called outside the app shell');
+    return state!;
+  }
+
+  /// Null outside the shell, for widgets that also run in isolated tests.
+  static AppState? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<AppScope>()?.state;
+  }
+
+  /// The quality profile, defaulting to [QualityProfile.standard] outside the
+  /// shell so a widget test never needs to build the whole app.
+  /// The picture resolver. Required: a question's picture has to come from
+  /// somewhere, and a default here would silently resolve to nothing.
+  static BankImages imagesOf(BuildContext context) {
+    final AppState? state = maybeOf(context);
+    assert(state != null, 'AppScope.imagesOf() called outside the app shell');
+    return state!.images;
+  }
+
+  static QualityProfile qualityOf(BuildContext context) {
+    return maybeOf(context)?.quality ?? QualityProfile.standard;
   }
 
   @override

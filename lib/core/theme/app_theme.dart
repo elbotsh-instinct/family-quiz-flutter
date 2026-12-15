@@ -1,19 +1,18 @@
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'tokens.dart';
-import 'typography.dart';
 
 /// Assembles the single app theme from the tokens.
 abstract final class AppTheme {
   static const ColorScheme _scheme = ColorScheme(
     brightness: Brightness.dark,
     primary: AppColors.brass,
-    onPrimary: Color(0xFF1A1206),
+    onPrimary: AppColors.onBrass,
     primaryContainer: AppColors.brassDeep,
     onPrimaryContainer: AppColors.brassSoft,
     secondary: AppColors.teal,
     onSecondary: AppColors.cream,
-    secondaryContainer: Color(0xFF1D3833),
+    secondaryContainer: AppColors.tealDeep,
     onSecondaryContainer: AppColors.creamDim,
     tertiary: AppColors.clay,
     onTertiary: AppColors.cream,
@@ -39,17 +38,17 @@ abstract final class AppTheme {
       fontFamily: AppFonts.body,
       scaffoldBackgroundColor: AppColors.ink,
       canvasColor: AppColors.ink,
-      splashColor: const Color(0x1AD3A85B),
-      highlightColor: Colors.transparent,
-      hoverColor: const Color(0x0FF4E9D8),
+      splashColor: AppColors.brassWash,
+      highlightColor: AppColors.transparent,
+      hoverColor: AppColors.creamWash,
       visualDensity: VisualDensity.standard,
       textTheme: AppTypography.textTheme,
     );
 
     return base.copyWith(
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: AppColors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
@@ -61,7 +60,7 @@ abstract final class AppTheme {
       dividerTheme: const DividerThemeData(color: AppColors.hairline, thickness: 1, space: 1),
       cardTheme: CardThemeData(
         color: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -71,7 +70,7 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.brass,
-          foregroundColor: const Color(0xFF1A1206),
+          foregroundColor: AppColors.onBrass,
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           textStyle: AppTypography.textTheme.labelLarge,

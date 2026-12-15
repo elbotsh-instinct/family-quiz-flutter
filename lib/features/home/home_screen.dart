@@ -1,21 +1,71 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+import 'dart:io';
 
-import '../../app/app_scope.dart';
-import '../../app/routes.dart';
-import '../../core/app_info.dart';
-import '../../core/l10n/app_strings.dart';
-import '../../core/modes/game_mode.dart';
-import '../../core/theme/tokens.dart';
-import '../../core/theme/typography.dart';
-import '../../core/widgets/warm_background.dart';
-import 'widgets/bank_footer.dart';
-import 'widgets/home_header.dart';
-import 'widgets/mode_card.dart';
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/app/routes.dart';
+import 'package:family_quiz/core/app_info.dart';
+import 'package:family_quiz/core/content/content_checker.dart';
+import 'package:family_quiz/core/content/content_pack_store.dart' show ContentPackStore;
+import 'package:family_quiz/core/content/content_pack_store.dart' show HttpClientContentFetcher;
+import 'package:family_quiz/core/content/content_source.dart';
+import 'package:family_quiz/core/l10n/app_strings.dart';
+import 'package:family_quiz/core/l10n/numbers.dart';
+import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/update/apk_installer.dart';
+import 'package:family_quiz/core/update/update_checker.dart';
+import 'package:family_quiz/core/update/update_downloader.dart';
+import 'package:family_quiz/core/update/update_manifest.dart';
+import 'package:family_quiz/core/update/update_source.dart';
+import 'package:family_quiz/core/update/version.dart';
+import 'package:family_quiz/core/widgets/ornament.dart';
+import 'package:family_quiz/core/widgets/screen_frame.dart';
+import 'package:family_quiz/core/widgets/warm_background.dart';
+import 'package:family_quiz/features/characters/seat_store.dart';
+import 'package:family_quiz/features/home/widgets/bank_footer.dart';
+import 'package:family_quiz/features/home/widgets/home_header.dart';
+import 'package:family_quiz/features/home/widgets/mode_card.dart';
+import 'package:family_quiz/features/quiz/quiz_resume.dart';
+import 'package:family_quiz/features/update/content_row.dart';
+import 'package:family_quiz/features/update/content_updater.dart';
+import 'package:family_quiz/features/update/update_controller.dart';
+import 'package:family_quiz/features/update/update_section.dart';
+
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Where the family lands: three modes on the table, a warm room behind them,
 /// and one line telling you which bank you are playing.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    this.seatStore,
+    this.updates,
+    this.content,
+    this.installer,
+    this.resumeStore,
+  });
+
+  /// Where the family's character choice is kept. Null means the app's own file
+  /// store; tests pass one in memory.
+  final SeatStore? seatStore;
+
+  /// The update row's controller. Null means the real one, pointed at the
+  /// published release; tests pass one with fakes so nothing reaches the network.
+  final UpdateController? updates;
+
+  /// The content pack updater. Null means the real one; tests pass a fake.
+  final ContentUpdater? content;
+
+  /// Where the unfinished night is read from. Null means the app's own file;
+  /// tests pass one in memory so a resume can be tested without a disk.
+  final QuizResumeStore? resumeStore;
+
+  /// The seam that hands a downloaded APK to Android's installer. Null means
+  /// the real method channel; tests pass one that records the call.
+  final ApkInstaller? installer;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -27,15 +77,263 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     duration: AppMotion.entrance,
   );
 
+  late final SeatStore _store = widget.seatStore ?? FileSeatStore();
+
+  /// The unfinished night, if there is one. Read once per home visit and
+  /// re-read after a game closes, so the card appears and disappears with
+  /// the file it is drawn from.
+  late final QuizResumeStore _resumeStore = widget.resumeStore ?? QuizResumeStore();
+  QuizSnapshot? _resume;
+  bool _resumeChecked = false;
+
+  late final UpdateController _updates = widget.updates ?? _buildUpdateController();
+
+  UpdateController _buildUpdateController() {
+    final AppVersion current = AppVersion.parse(AppInfo.version);
+    return UpdateController(
+      current: current,
+      checker: UpdateChecker(
+        fetcher: const HttpClientContentFetcher(),
+        manifestUrl: Uri.parse(kUpdateManifestUrl),
+        current: current,
+        abi: currentAbiName(),
+      ),
+      downloader: UpdateDownloader(
+        directory: () async {
+          final Directory base = await getApplicationSupportDirectory();
+          return Directory('${base.path}/updates');
+        },
+        open: UpdateDownloader.httpOpener(),
+      ),
+      installer: widget.installer ?? const PlatformApkInstaller(),
+    );
+  }
+
+  /// The family's stored character, once it has been read.
+  SeatCharacter? _chosen;
+
+  /// Set when the seat could not be read, so the entry can say so instead of
+  /// pretending nobody has picked yet.
+  bool _seatUnreadable = false;
+
+  ContentUpdater? _content;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_resumeChecked) {
+      return;
+    }
+    _resumeChecked = true;
+    unawaited(_loadResume());
+  }
+
+  /// The saved night, if the file exists and belongs to this bank version. A
+  /// night saved against another bank is not offered: its categories may be
+  /// gone, and a card that leads to a broken board is worse than no card.
+  Future<void> _loadResume() async {
+    final String? version = AppScope.of(context).bank?.version;
+    final QuizSnapshot? saved = await _resumeStore.read();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _resume = saved != null && version != null && saved.bankVersion == version ? saved : null;
+    });
+  }
+
+  Future<void> _continueNight() async {
+    final QuizSnapshot? saved = _resume;
+    if (saved == null) {
+      return;
+    }
+    await AppRoutes.openQuiz(context, resume: saved);
+    if (!mounted) {
+      return;
+    }
+    // The game clears the file when the night ends, so the card follows it.
+    setState(() => _resume = null);
+    await _loadResume();
+  }
+
   @override
   void initState() {
     super.initState();
     _entrance.forward();
+    unawaited(_startUp());
+    unawaited(_startContent());
+    // A newer build is looked for on every launch, quietly: it says something
+    // only if there is an update to offer. Waiting for someone to press
+    // "check" would make the app update only for people who remember to ask.
+    unawaited(_updates.checkQuietly());
+  }
+
+  /// A newer pack is fetched quietly at launch. Nothing is said on the home
+  /// screen unless there is something to say: a check he did not ask for must
+  /// never put a red line in front of him.
+  Future<void> _startContent() async {
+    try {
+      final ContentUpdater updater = widget.content ?? await _buildContentUpdater();
+      if (!mounted) {
+        updater.dispose();
+        return;
+      }
+      setState(() => _content = updater);
+      await updater.run();
+    } on Object {
+      // No directory, no network, no manifest: the bundled game plays and the
+      // screen says nothing about it.
+    }
+  }
+
+  Future<ContentUpdater> _buildContentUpdater() async {
+    // Read from the shell before any await, so no BuildContext crosses a gap.
+    final String currentVersion = AppScope.of(context).bank?.version ?? 'v0';
+    final Directory base = await getApplicationSupportDirectory();
+    return ContentUpdater(
+      checker: ContentChecker(
+        fetcher: const HttpClientContentFetcher(),
+        manifestUrl: Uri.parse(kContentManifestUrl),
+        currentVersion: currentVersion,
+      ),
+      store: ContentPackStore(
+        root: Directory('${base.path}/content'),
+        fetcher: const HttpClientContentFetcher(),
+      ),
+    );
+  }
+
+  /// Reads the seat, and opens the picker once when nobody has chosen yet.
+  ///
+  /// The board is never gated on this: if the seat cannot be read the family
+  /// plays and can pick from the «أنت» entry.
+  Future<void> _startUp() async {
+    SeatCharacter? stored;
+    bool readable = true;
+    try {
+      stored = await _store.read(AppRoutes.familySeat);
+    } on Object {
+      readable = false;
+      if (mounted) {
+        setState(() => _seatUnreadable = true);
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _chosen = stored);
+    // Only ask when we know nobody has chosen. A seat we could not read is not
+    // the same as an empty one: the entry says so on the board, and the family
+    // opens the picker from there, rather than a modal appearing over a state
+    // nobody understands.
+    if (readable && stored == null) {
+      await openCharacterPicker();
+    }
+  }
+
+  Future<void> openCharacterPicker() async {
+    await AppRoutes.openCharacterPicker(context, store: _store);
+    if (!mounted) {
+      return;
+    }
+    try {
+      final SeatCharacter? chosen = await _store.read(AppRoutes.familySeat);
+      if (mounted) {
+        setState(() {
+          _chosen = chosen;
+          _seatUnreadable = false;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() => _seatUnreadable = true);
+      }
+    }
+  }
+
+  /// What the entry says.
+  ///
+  /// It used to fall back to the character's own label, which is the *shirt
+  /// colour* - «أنت: عاجي» read like a name and was not one. A player is a name
+  /// they typed; with no name the entry is an invitation to type one.
+  String get _youLabel {
+    if (_seatUnreadable) {
+      return 'مش قادرين نقرا اسمك · دوس تكتبه من الأول';
+    }
+    final String? name = _chosen?.name;
+    if (name == null || name.trim().isEmpty) {
+      return 'اكتب اسمك';
+    }
+    return 'أنت: $name';
+  }
+
+  /// Everything about the build, one tap from the home screen instead of in the
+  /// middle of it: version, the update check, the content pack and the bank
+  /// count. `AppState` is read before the sheet opens so no context crosses a
+  /// gap inside it.
+  Future<void> _openSettings() async {
+    final AppState state = AppScope.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheet) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter,
+              AppSpacing.sm,
+              AppSpacing.gutter,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Text('إعدادات ومعلومات', style: AppTypography.textTheme.titleLarge),
+                    const Spacer(),
+                    const InfoPill(label: AppInfo.versionLabel, dense: true),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                UpdateSection(controller: _updates),
+                if (_content != null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  ContentRow(controller: _content!),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                const OrnamentDivider(),
+                const SizedBox(height: AppSpacing.lg),
+                BankFooter(state: state),
+                if (kDebugMode) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.of(sheet).pop();
+                        unawaited(AppRoutes.openCharacterLab(context, store: _store));
+                      },
+                      child: const Text('مختبر الشخصيات'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   void dispose() {
     _entrance.dispose();
+    if (widget.updates == null) {
+      _updates.dispose();
+    }
     super.dispose();
   }
 
@@ -43,69 +341,197 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final AppState state = AppScope.of(context);
     final List<GameMode> modes = state.registry.modes;
+    // The band scrolls, so the column cannot stretch the cards itself. On a tall
+    // phone the three modes take the spare height and the single Spacer between
+    // the name row and the modes stays a gap instead of a hole; on a short phone
+    // the cards keep their own height and the screen scrolls.
+    final double cardHeight = MediaQuery.sizeOf(context).height >= 700 ? 170 : 0;
 
     return Scaffold(
       backgroundColor: AppColors.ink,
       body: WarmBackground(
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.gutter,
-                  AppSpacing.lg,
-                  AppSpacing.gutter,
-                  AppSpacing.xl,
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight - 44),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        const Spacer(flex: 2),
-                        _Entrance(
-                          animation: _entrance,
-                          interval: const Interval(0, 0.55, curve: AppMotion.standard),
-                          child: const HomeHeader(versionLabel: AppInfo.versionLabel),
-                        ),
-                        const SizedBox(height: AppSpacing.xxl),
-                        _Entrance(
-                          animation: _entrance,
-                          interval: const Interval(0.15, 0.65, curve: AppMotion.standard),
-                          child: Text(AppStrings.chooseMode, style: AppTypography.overline),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        for (int i = 0; i < modes.length; i++) ...<Widget>[
-                          _Entrance(
-                            animation: _entrance,
-                            interval: Interval(
-                              0.22 + i * 0.12,
-                              (0.72 + i * 0.12).clamp(0.0, 1.0),
-                              curve: AppMotion.emphasized,
-                            ),
-                            child: ModeCard(
-                              mode: modes[i],
-                              onTap: () => AppRoutes.openMode(context, modes[i]),
-                            ),
-                          ),
-                          if (i != modes.length - 1) const SizedBox(height: AppSpacing.md),
-                        ],
-                        const Spacer(flex: 2),
-                        const SizedBox(height: AppSpacing.xl),
-                        _Entrance(
-                          animation: _entrance,
-                          interval: const Interval(0.5, 1, curve: AppMotion.standard),
-                          child: BankFooter(state: state),
-                        ),
-                      ],
+        child: ScreenFrame.contentOnly(
+          padding: false,
+          scrollable: true,
+          content: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.gutter,
+                AppSpacing.lg,
+                AppSpacing.gutter,
+                AppSpacing.xl,
+              ),
+              // The frame's band scrolls here, so it hands a minimum height
+              // rather than a tight one; IntrinsicHeight is what lets the
+              // column's Spacer see a bounded height inside it.
+              child: IntrinsicHeight(
+                // The band is taller than this content on a modern phone, and a
+                // single Spacer at the top dumped every spare pixel above the
+                // header: 321 px of nothing, 35% of a 915 px screen, which is the
+                // dead-space defect the frame guard exists to catch. spaceBetween
+                // spreads the same pixels between the blocks instead, so the
+                // header sits at the top, the modes end at the bottom, and no
+                // single gap is left looking like a missing screen.
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _Entrance(
+                      animation: _entrance,
+                      interval: const Interval(0, 0.55, curve: AppMotion.standard),
+                      child: HomeHeader(
+                        versionLabel: AppInfo.versionLabel,
+                        onSettings: _openSettings,
+                      ),
                     ),
-                  ),
+                    if (state.bank == null) ...<Widget>[
+                      const SizedBox(height: AppSpacing.md),
+                      BankFooter(state: state),
+                    ],
+                    const SizedBox(height: AppSpacing.lg),
+                    _Entrance(
+                      animation: _entrance,
+                      interval: const Interval(0.1, 0.6, curve: AppMotion.standard),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton.icon(
+                          onPressed: openCharacterPicker,
+                          icon: const Icon(Icons.person_rounded),
+                          label: Text(_youLabel),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (_resume != null) ...<Widget>[
+                      _Entrance(
+                        animation: _entrance,
+                        interval: const Interval(0.12, 0.62, curve: AppMotion.standard),
+                        child: _ResumeCard(snapshot: _resume!, onContinue: _continueNight),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                    ],
+                    _Entrance(
+                      animation: _entrance,
+                      interval: const Interval(0.15, 0.65, curve: AppMotion.standard),
+                      child: const Text(AppStrings.chooseMode, style: AppTypography.overline),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    for (int i = 0; i < modes.length; i++) ...<Widget>[
+                      _Entrance(
+                        animation: _entrance,
+                        interval: Interval(
+                          0.22 + i * 0.12,
+                          (0.72 + i * 0.12).clamp(0.0, 1.0),
+                          curve: AppMotion.emphasized,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: cardHeight),
+                          child: ModeCard(
+                            mode: modes[i],
+                            onTap: (BuildContext card) => AppRoutes.openMode(card, modes[i]),
+                          ),
+                        ),
+                      ),
+                      if (i != modes.length - 1) const SizedBox(height: AppSpacing.md),
+                    ],
+                  ],
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The unfinished night.
+///
+/// It is the first thing on the screen when there is one, because a family that
+/// stopped halfway is coming back to that board, not to a menu. Everything on it
+/// is read from the saved snapshot: the two team names, their scores and how
+/// many cells are gone - so the card cannot say something the file does not.
+class _ResumeCard extends StatelessWidget {
+  const _ResumeCard({required this.snapshot, required this.onContinue});
+
+  final QuizSnapshot snapshot;
+  final VoidCallback onContinue;
+
+  /// Named players across both teams. An empty slot is not a player.
+  int get _players => <String>[
+    for (final QuizSnapshotTeam team in snapshot.teams)
+      for (final String player in team.players)
+        if (player.trim().isNotEmpty) player,
+  ].length;
+
+  @override
+  Widget build(BuildContext context) {
+    final double share = snapshot.totalCells == 0
+        ? 0
+        : (snapshot.playedCells / snapshot.totalCells).clamp(0.0, 1.0);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFF33241A), Color(0xFF241B14)],
+        ),
+        border: Border.all(color: AppColors.brass.withValues(alpha: 0.42)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text('كمّل السهرة', style: AppTypography.textTheme.titleLarge),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            <String>[
+              for (final QuizSnapshotTeam team in snapshot.teams)
+                '${team.name} ${arabicDigits('${team.score}')}',
+            ].join(' · '),
+            style: AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.creamDim),
+          ),
+          const SizedBox(height: 2),
+          // What the night is, in words: two teams, how many players are named,
+          // and whose turn it is. The scores above say the score; this says the
+          // shape of the thing you are coming back to.
+          Text(
+            'فريقين · ${arabicDigits('$_players')} لاعبين · '
+            'الدور ${arabicDigits('${snapshot.turn + 1}')}',
+            style: AppTypography.textTheme.labelSmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          // The rail is the night's progress, and it sits above the button so
+          // nothing crosses behind it.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: LinearProgressIndicator(
+              value: share,
+              minHeight: 6,
+              backgroundColor: AppColors.ink.withValues(alpha: 0.55),
+              color: AppColors.brass,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '${arabicDigits('${snapshot.playedCells}')} من '
+            '${arabicDigits('${snapshot.totalCells}')} خانة',
+            style: AppTypography.textTheme.labelSmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: 48,
+            child: FilledButton(
+              onPressed: onContinue,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brass,
+                foregroundColor: AppColors.ink,
+                textStyle: AppTypography.textTheme.titleMedium,
+              ),
+              child: const Text('كمّل من حيث وقفت'),
+            ),
+          ),
+        ],
       ),
     );
   }

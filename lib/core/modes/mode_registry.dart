@@ -1,9 +1,9 @@
-import 'game_mode.dart';
+import 'package:family_quiz/core/modes/game_mode.dart';
 
 /// The list of modes the app knows about, in display order.
 ///
 /// The registry is the only thing the home screen reads. It is built from
-/// [mode_registrations.dart] at boot, so a new mode never touches navigation,
+/// the registration list at boot, so a new mode never touches navigation,
 /// the home screen or this class.
 class ModeRegistry {
   ModeRegistry(Iterable<GameMode> modes) : modes = List<GameMode>.unmodifiable(modes) {

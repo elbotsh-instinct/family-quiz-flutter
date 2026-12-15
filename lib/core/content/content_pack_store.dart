@@ -1,0 +1,249 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
+import 'package:family_quiz/core/content/content_manifest.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Fetches bytes for a pack. An interface so tests never touch the network.
+abstract interface class ContentFetcher {
+  /// Whole body of [url]. [onProgress] reports bytes received against the
+  /// expected total when the server sends one.
+  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress});
+}
+
+/// The real fetcher: `dart:io`, no package, and it does not follow redirects
+/// into a different scheme.
+class HttpClientContentFetcher implements ContentFetcher {
+  const HttpClientContentFetcher();
+
+  @override
+  Future<Uint8List> fetch(Uri url, {void Function(int received, int? total)? onProgress}) async {
+    final HttpClient client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final HttpClientRequest request = await client.getUrl(url);
+      final HttpClientResponse response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        throw ContentPackException('تحميل المحتوى رجع ${response.statusCode} من ${url.host}');
+      }
+      final int? total = response.contentLength > 0 ? response.contentLength : null;
+      final BytesBuilder builder = BytesBuilder(copy: false);
+      await for (final List<int> chunk in response) {
+        builder.add(chunk);
+        onProgress?.call(builder.length, total);
+      }
+      return builder.takeBytes();
+    } on SocketException catch (error) {
+      throw ContentPackException('مش قادرين نوصل للسيرفر: ${error.message}');
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+/// A pack that was downloaded, verified and unpacked.
+@immutable
+class ActivePack {
+  const ActivePack({required this.version, required this.directory});
+
+  final String version;
+  final Directory directory;
+
+  File get bankFile => File('${directory.path}/bank.json');
+  Directory get imageDirectory => Directory('${directory.path}/img');
+
+  @override
+  String toString() => 'ActivePack($version at ${directory.path})';
+}
+
+/// A pack that could not be installed, or a pack the app could not read.
+class ContentPackException implements Exception {
+  const ContentPackException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'ContentPackException($message)';
+}
+
+/// Where downloaded content lives, and the only place that decides which pack
+/// is in use.
+///
+/// Layout under [root]:
+///
+/// ```
+/// active.json          {"version":"v450","archiveSha256":"9f2c…"}
+/// v450/bank.json       the pack itself, complete or absent
+/// v450/img/fl/ae.webp
+/// v450.part            a download in flight, never read
+/// v450.unpacking/      a half-unpacked pack, never read
+/// ```
+///
+/// `active.json` is written last, so a pack that did not finish is never
+/// pointed at. Installing a new pack replaces the pointer only after the new
+/// directory is complete, and the old directory is deleted afterwards: the app
+/// either has the old pack or the new one, never a mixture.
+class ContentPackStore {
+  ContentPackStore({required this.root, required this.fetcher});
+
+  final Directory root;
+  final ContentFetcher fetcher;
+
+  static const String activeFileName = 'active.json';
+
+  File get _activeFile => File('${root.path}/$activeFileName');
+
+  /// The pack in use, or null when the app is running on the bundled copy.
+  ///
+  /// A pointer to a directory that is gone or incomplete is cleared here rather
+  /// than trusted, so a deleted pack falls back to the bundle instead of
+  /// crashing the first screen.
+  Future<ActivePack?> active() async {
+    if (!_activeFile.existsSync()) {
+      return null;
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(await _activeFile.readAsString());
+    } on Object {
+      await _clearPointer();
+      return null;
+    }
+    if (decoded is! Map<String, Object?>) {
+      await _clearPointer();
+      return null;
+    }
+    final Object? version = decoded['version'];
+    if (version is! String || version.isEmpty) {
+      await _clearPointer();
+      return null;
+    }
+    final Directory directory = Directory('${root.path}/$version');
+    final ActivePack pack = ActivePack(version: version, directory: directory);
+    if (!pack.bankFile.existsSync() || !pack.imageDirectory.existsSync()) {
+      await _clearPointer();
+      return null;
+    }
+    return pack;
+  }
+
+  /// Downloads, verifies and installs [manifest]'s pack, then points the app at
+  /// it. Throws [ContentPackException] and leaves the previous pack in place if
+  /// anything about the download is wrong.
+  Future<ActivePack> install(
+    ContentManifest manifest, {
+    void Function(int received, int? total)? onProgress,
+  }) async {
+    await root.create(recursive: true);
+    final Directory staging = Directory('${root.path}/${manifest.version}.unpacking');
+    final File part = File('${root.path}/${manifest.version}.part');
+    if (staging.existsSync()) {
+      await staging.delete(recursive: true);
+    }
+    if (part.existsSync()) {
+      await part.delete();
+    }
+
+    final Uint8List bytes = await fetcher.fetch(manifest.archive.url, onProgress: onProgress);
+    if (bytes.length != manifest.archive.bytes) {
+      throw ContentPackException(
+        'المحتوى نزل ${bytes.length} بايت والمفروض ${manifest.archive.bytes}',
+      );
+    }
+    final String digest = sha256.convert(bytes).toString();
+    if (digest != manifest.archive.sha256) {
+      throw ContentPackException(
+        'بصمة المحتوى مش مطابقة: المتوقع ${manifest.archive.sha256.substring(0, 12)}… '
+        'واللي وصل ${digest.substring(0, 12)}…',
+      );
+    }
+
+    // Verified before anything is written where the app could read it.
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(bytes);
+    } on Object catch (error) {
+      throw ContentPackException('الملف مش zip صالح: $error');
+    }
+    await staging.create(recursive: true);
+    for (final ArchiveFile file in archive) {
+      if (!file.isFile) {
+        continue;
+      }
+      final String name = file.name;
+      if (name.contains('..') || name.startsWith('/')) {
+        throw ContentPackException('مسار مرفوض جوه المحتوى: $name');
+      }
+      final File target = File('${staging.path}/$name');
+      await target.parent.create(recursive: true);
+      await target.writeAsBytes(file.content as List<int>);
+    }
+
+    // The bank inside the pack has to be the bank the manifest named. A pack
+    // that says v490 on the outside and carries v452 inside would install and
+    // then disagree with its own footer, so it is refused here, before anything
+    // moves where the app can read it.
+    final File stagedBank = File('${staging.path}/bank.json');
+    if (!stagedBank.existsSync()) {
+      await staging.delete(recursive: true);
+      throw const ContentPackException('المحتوى مفيش فيه bank.json');
+    }
+    final String inside;
+    try {
+      final Object? decoded = jsonDecode(await stagedBank.readAsString());
+      final Object? version = decoded is Map<String, Object?> ? decoded['version'] : null;
+      inside = version is String ? version.trim() : '';
+    } on Object catch (error) {
+      await staging.delete(recursive: true);
+      throw ContentPackException('bank.json جوه المحتوى مش مفهوم: $error');
+    }
+    if (inside != manifest.version) {
+      await staging.delete(recursive: true);
+      throw ContentPackException(
+        'البنك جوه المحتوى نسخته $inside والمنيفست بيقول ${manifest.version}',
+      );
+    }
+
+    final Directory destination = Directory('${root.path}/${manifest.version}');
+    if (destination.existsSync()) {
+      await destination.delete(recursive: true);
+    }
+    await staging.rename(destination.path);
+
+    final ActivePack pack = ActivePack(version: manifest.version, directory: destination);
+
+    await _activeFile.writeAsString(
+      jsonEncode(<String, Object?>{'version': manifest.version, 'archiveSha256': digest}),
+    );
+    await _prune(keep: manifest.version);
+    return pack;
+  }
+
+  /// Deletes every pack except [keep]. A pack being read right now is not
+  /// deleted: the pointer is already the new one, and the old directory is only
+  /// removed once nothing points at it.
+  Future<void> _prune({required String keep}) async {
+    if (!root.existsSync()) {
+      return;
+    }
+    for (final FileSystemEntity entity in root.listSync()) {
+      final String name = entity.uri.pathSegments.lastWhere((String s) => s.isNotEmpty);
+      if (entity is Directory && name == keep) {
+        continue;
+      }
+      if (entity is Directory) {
+        await entity.delete(recursive: true);
+      } else if (name.endsWith('.part')) {
+        await entity.delete();
+      }
+    }
+  }
+
+  Future<void> _clearPointer() async {
+    if (_activeFile.existsSync()) {
+      await _activeFile.delete();
+    }
+  }
+}

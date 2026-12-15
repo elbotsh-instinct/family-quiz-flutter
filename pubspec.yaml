@@ -1,7 +1,7 @@
 name: family_quiz
 description: "ليلة الألعاب — لعبة المسابقة العائلية"
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.5+6
 
 environment:
   sdk: ^3.14.0
@@ -15,6 +15,21 @@ dependencies:
   # Flutter 3.47+ moved Material and Cupertino out of the SDK. These two are the
   # current canonical imports; `package:flutter/material.dart` is deprecated.
   material_ui: ^1.13.0
+  # The one audio dependency for the whole app, added by shared decision (main,
+  # 14 Dec 2026): the mini-games and the launch intro both need cue playback, and
+  # two audio stacks would drift. Checked against pub.dev on the day it was
+  # added: 6.8.1, published 2026-06-27, needs Flutter >= 3.44 (the app is on
+  # 3.50.3). Nothing else may be added for sound.
+  audioplayers: ^6.8.1
+  # Where a seat's character choice is kept: one JSON file in the app's support
+  # directory. Added for the seat seam and nothing else - the app still has no
+  # other storage, and this package only answers "where do I write".
+  path_provider: ^2.1.6
+  # Content packs: one zip to unpack, and the SHA-256 that proves it arrived
+  # whole. Both are pure Dart and used only by the content pack path.
+  archive: ^3.6.1
+  crypto: ^3.0.7
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -27,6 +42,25 @@ flutter:
   assets:
     # Question bank. Shape is identical to the HTML game's bank.json.
     - assets/bank/
+    # Generated intro sound. Nothing licensed: every cue is synthesised by
+    # script, so the app ships no third-party audio.
+    - assets/audio/
+    # The studio's rendered launch intro. Empty until they deliver it; the
+    # animation runs whenever the file is missing, slow, or broken.
+    - assets/intro/
+    # The Millionaire mode's own bank: 15 rungs dealt five per tier, bundled so
+    # a night with no network still plays. Version-stamped inside the file.
+    - assets/bank/ml/
+    # Question images, keyed by the refs inside bank.json (`fl/ae`, `lm/sphinx`,
+    # `rb/soccer_0`). Every file is WebP so one rule resolves all of them:
+    #   assets/bank/img/<ref>.webp
+    - assets/bank/img/fl/
+    - assets/bank/img/lm/
+    - assets/bank/img/rb/
+    # Character beat atlases: one WebP per character, six 384x768 cells in a
+    # 3x2 grid. Placeholders for three of them; the final art replaces the files.
+    - assets/characters/
+    - assets/millionaire/
 
   fonts:
     # Cairo: UI and body text. Instanced from the variable font at 400/600/800.

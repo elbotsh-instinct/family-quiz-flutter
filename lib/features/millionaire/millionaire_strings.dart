@@ -1,0 +1,156 @@
+import 'package:family_quiz/features/millionaire/millionaire_money.dart';
+
+/// كل نصوص طور «المليونير».
+///
+/// Copy that already exists in the live build is taken from
+/// `src/js/00e-strings.js` (`ml.*`) word for word, so the family reads the same
+/// sentences they have seen on the web. Mode copy lives here, never in
+/// `lib/core/l10n/app_strings.dart` (that file belongs to the shell), and no
+/// Arabic literal belongs in a widget.
+///
+/// The host's lines keep `{name}`: the name is state, not copy, and it is
+/// filled at the moment the host speaks, never written into a constant.
+abstract final class MillionaireStrings {
+  // ---- mode
+  /// His name for the mode, in his words (15 Dec 2026): «اسمها مسابقات
+  /// المليونير». It is the label on the home card, the mode bar and the
+  /// start screen, because all three read this one string.
+  static const String title = 'مسابقات المليونير';
+  static const String subtitle = 'من سيربح المليون';
+  static const String description = 'طور منفصل بسلم جوائز ووسائل مساعدة خاصة بيه.';
+
+  // ---- start
+  static const String startTitle = 'استعد للسلم';
+  static const String startBody =
+      '15 سؤال، تلات نقاط أمان، وسلّم واحد. لو غلطت بتنزل لأقرب نقطة أمان.';
+  static const String nameLabel = 'اكتب اسمك';
+  static const String namePlaceholder = 'مثال: يوسف';
+  static const String nameHint = 'لو سيبت الاسم فاضي هنندهك «بطلنا».';
+  static const String defaultName = 'بطلنا';
+  static const String start = 'ابدأ اللعب';
+  /// The saved run is offered, never entered on the player's behalf.
+  static const String resume = 'كمّل من حيث وقفت؟';
+
+  // ---- the ladder
+  static const String ladder = 'سلّم الجوائز';
+
+  /// «السؤال {n} من {total}»
+  /// The rung counter, in the mode's own digits: «السؤال ٥ من ١٥».
+  static String rung(int n, int total) =>
+      'السؤال ${millionaireCount(n)} من ${millionaireCount(total)}';
+
+  // ---- the question card
+  static const String pick = 'اختار إجابة';
+  static const String lock = 'ثبّت الإجابة';
+  static const String locked = 'الإجابة اتثبّتت';
+  static const String reveal = 'اكشف الإجابة';
+  static const String correct = 'إجابة صح';
+  static const String wrong = 'إجابة غلط';
+  static const String next = 'السؤال اللي بعده';
+
+  /// The same button, on a row that shares its width with «خد المبلغ»: half a
+  /// plate cannot hold «السؤال اللي بعده», and a word cut in the middle is
+  /// worse than a shorter word.
+  static const String nextShort = 'التالي';
+
+  /// The show's other ending: take the money on a rung already banked. The
+  /// button only appears where the rules allow it, and it says what it does -
+  /// «انسحب» alone is a guess about whether the money is kept.
+  static const String takeMoney = 'خد المبلغ';
+  static const String close = 'إغلاق';
+
+  // ---- lifelines
+  static const String lfChoices = 'اختيارات';
+  static const String lfHint = 'تلميح';
+  static const String lfChange = 'غيّر';
+
+  /// «خمسين خمسين», in words: the digits «٥٠:٥٠» read as «٠:٠٠» on the phone
+  /// (Cairo draws ٥ as a circle and ٠ as a dot), so the medal names the
+  /// lifeline instead of numbering it.
+  static const String lfFifty = 'النصف';
+  static const String lfAudience = 'الجمهور';
+  static const String lfPhone = 'صديق';
+  static const String phoneTitle = 'صاحبك بيقول';
+  static const String phoneLead = 'صاحبك بيقول:';
+  static const String hostLabel = 'المذيع';
+
+  /// The confirm bubble. The host asks, the player answers with one of two
+  /// words; both are the show's, and the screen reads them from here.
+  static const String finalQuestion = 'ده قرارك النهائي؟';
+
+  /// The same question in the confirm bar, where it shares the row with two
+  /// buttons: «ده قرارك النهائي؟» does not fit and was cut mid-word.
+  static const String finalQuestionShort = 'قرارك النهائي؟';
+  static const String finalAnswer = 'نهائي';
+  /// «رجوع», not «غيّر»: the lifeline's short name is «غيّر» too, and two
+  /// buttons on one screen saying the same word mean two different things -
+  /// change my answer, and change the question.
+  static const String changeAnswer = 'رجوع';
+
+  /// What a screen reader hears where the bubble is.
+  static const String hostCaption = 'المذيع — ترجمة الكلام';
+
+  /// What the host says the moment a lifeline is spent. New copy for this
+  /// mode — the web build has no such line — because the spent moment is where
+  /// the show turns back to the player: the medal goes out and the host says
+  /// out loud that the help is gone, instead of the medal going grey in silence.
+  static const List<String> hostSpent = <String>[
+    'الوسيلة دي خلصت يا {name}. من هنا ورايح إنت لوحدك.',
+    'خلاص يا {name}، دي كانت آخر مساعدة في إيدك.',
+    'مفيش مساعدات تانية يا {name}. القرار قرارك.',
+  ];
+
+  /// «٤٢٪» — an audience share, in the mode's own digits.
+  static String share(int percent) => '${millionaireCount(percent)}٪';
+
+  // ---- the end
+  static const String resultWin = 'وصلت لآخر السلّم';
+  static const String resultLoss = 'الجولة خلصت';
+  static const String resultWalk = 'وقفت بالفلوس';
+  static const String resultTotal = 'رصيد الجولة';
+  static const String resultSafety = 'وقفت عند نقطة الأمان';
+  static const String resultZero = 'الجولة خلصت قبل أول نقطة أمان';
+
+  /// Beside the haven the money came from, on a fall. The cheque and the ladder
+  /// have to agree about which number the run ended on, and on a fall they are
+  /// two different rungs: the one it happened on and the one that kept the
+  /// money.
+  static const String savedRung = 'حفظت الفلوس';
+  static const String playAgain = 'العب تاني';
+  static const String exit = 'ارجع للبداية';
+  static const String waiting = 'أسئلة المليونير لسه مش جاهزة';
+
+  // ---- the host's lines
+  //
+  // Four moments, three lines each, exactly the ones the web mode ships. The
+  // host picks one per moment and fills the name.
+  static const List<String> hostAsk = <String>[
+    'يلا يا {name}، إحنا مستنيينك.',
+    'سؤال ساهل يا {name}، متخليش الشكل يضحك عليك.',
+    'خد وقتك يا {name}، إحنا مش مستعجلين.',
+  ];
+  static const List<String> hostPick = <String>[
+    'اختيارك واضح يا {name}.',
+    'الإجابة دي بتفرق يا {name}.',
+    'شكلها كده يا {name}، بس مش هقول حاجة.',
+  ];
+  static const List<String> hostLock = <String>[
+    'انت متأكد يا {name}؟',
+    'آخر كلمة يا {name}؟',
+    'ثبتناها يا {name}، ربنا يستر.',
+  ];
+  static const List<String> hostReveal = <String>[
+    'نشوف بقى يا {name}.',
+    'يلا بينا نشوف يا {name}.',
+    'اللحظة الحقيقة يا {name}.',
+  ];
+
+  /// The host says the name the show says it: when a question arrives, when the
+  /// answer is locked, and when the answer is turned over. Not on every tap.
+  /// The moment a safe haven is reached: the rule the gold diamonds mark, said
+  /// out loud once, when it starts to matter.
+  static const String safeHavenReached =
+      'دي نقطة أمان يا {name}: {amount} مضمونة ومش هتخسرها لو غلطت بعد كده.';
+
+  static String withName(String line, String name) => line.replaceAll('{name}', name);
+}

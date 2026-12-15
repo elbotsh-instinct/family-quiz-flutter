@@ -1,0 +1,2 @@
+The rendered launch intro lands here as launch_intro.mp4. Until it does, the
+hand-built animation plays; see lib/features/quiz/widgets/quiz_launch_player.dart.

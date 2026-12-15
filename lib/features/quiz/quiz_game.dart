@@ -1,0 +1,995 @@
+import 'dart:math';
+
+import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/bank/question_deck.dart';
+import 'package:family_quiz/features/quiz/quiz_resume.dart';
+import 'package:flutter/foundation.dart';
+
+/// Where the quiz mode is right now.
+enum QuizPhase {
+  /// Choosing categories, rows and teams.
+  setup,
+
+  /// The categories x difficulty board.
+  board,
+
+  /// One question on screen.
+  question,
+
+  /// Final scores.
+  result,
+}
+
+/// One answered question, kept for the turn logic (who plays next, streaks)
+/// and for the result sheet.
+@immutable
+class QuizLogEntry {
+  const QuizLogEntry({
+    required this.team,
+    required this.player,
+    required this.category,
+    required this.tier,
+    required this.correct,
+    required this.points,
+    required this.seconds,
+    this.stealTeam,
+    this.stealPoints = 0,
+  });
+
+  final int team;
+  final String player;
+  final String category;
+  final Tier tier;
+  final bool correct;
+
+  /// Points this answer put on the board, for [team] or for [stealTeam].
+  final int points;
+
+  /// Seconds the team spent before answering.
+  final int seconds;
+
+  /// Set when the other team stole the question in a challenge.
+  final int? stealTeam;
+  final int stealPoints;
+}
+
+/// A team's live state: name, players, score and what is left of its lifelines.
+class QuizTeam {
+  QuizTeam({required this.name, required this.players});
+
+  String name;
+  List<String> players;
+  int score = 0;
+
+  /// The game's own lifeline allowance: choices twice per team, hint once,
+  /// change question once.
+  int choicesLeft = 2;
+  int hintLeft = 1;
+  int changeLeft = 1;
+
+  QuizTeam copy() {
+    return QuizTeam(name: name, players: List<String>.of(players))
+      ..score = score
+      ..choicesLeft = choicesLeft
+      ..hintLeft = hintLeft
+      ..changeLeft = changeLeft;
+  }
+}
+
+/// The question on screen and everything the players can still change about it.
+class QuizCurrent {
+  QuizCurrent({
+    required this.team,
+    required this.categoryIndex,
+    required this.tier,
+    required this.question,
+    required this.optionOrder,
+    required this.secondsLeft,
+  });
+
+  final int team;
+  final int categoryIndex;
+  final Tier tier;
+  final Question question;
+
+  /// A fresh order for the four choices, drawn once per question so a rebuild,
+  /// the timer or an undo can never move them under the players' eyes. The
+  /// correct answer is matched by text, never by position.
+  final List<int> optionOrder;
+
+  /// Which clue «من أنا» is on: 0 is the hardest, 2 the easiest.
+  int stage = 0;
+
+  bool halved = false;
+  bool hinted = false;
+  bool answerVisible = false;
+  bool timeUp = false;
+  bool timerRunning = true;
+  int secondsLeft;
+
+  /// 0 = no challenge, 1 = offered to the other team, 2 = the other team is answering.
+  int challengeStep = 0;
+  int challengePoints = 0;
+
+  QuizCurrent copy() {
+    return QuizCurrent(
+        team: team,
+        categoryIndex: categoryIndex,
+        tier: tier,
+        question: question,
+        optionOrder: List<int>.of(optionOrder),
+        secondsLeft: secondsLeft,
+      )
+      ..stage = stage
+      ..halved = halved
+      ..hinted = hinted
+      ..answerVisible = answerVisible
+      ..timeUp = timeUp
+      ..timerRunning = timerRunning
+      ..challengeStep = challengeStep
+      ..challengePoints = challengePoints;
+  }
+}
+
+/// The quiz board's engine: board state, turn logic, lifelines and scoring.
+///
+/// It owns no widgets and no timers. The screen drives [tickDown] once a second
+/// while [QuizCurrent.timerRunning] is true, which keeps the whole game
+/// testable without a clock.
+///
+/// Rules ported from the live HTML build (`05-turn-flow.js`,
+/// `06-lifelines-undo-import.js`, `19-board-and-turns.js`):
+///  * each team has its own progress through the same board, so a cell one team
+///    answered is still open for the other team;
+///  * the turn passes to the other team after every question, unless that team
+///    has nothing left;
+///  * a team's current player rotates with that team's own progress;
+///  * choices halve the points, the hint takes 5 off them, «من أنا» pays by the
+///    clue the team reached (full, half, then about a quarter);
+///  * using a lifeline gives the full question time back.
+class QuizGame extends ChangeNotifier {
+  QuizGame({required this.bank, int? seed, this.challengeEnabled = true})
+    : _deck = QuestionDeck(bank: bank, seed: seed),
+      _random = Random(seed) {
+    for (final BankCategory category in bank.categories.take(defaultCategoryCount)) {
+      _selected.add(category.name);
+    }
+    _teams = <QuizTeam>[
+      // Empty, not «لاعب ١»: a name nobody typed is not a name, and the host must
+      // never be able to read a placeholder out loud as if it were one. The
+      // screen shows the position; the state keeps only what was typed.
+      QuizTeam(name: 'الفريق الأول', players: <String>['']),
+      QuizTeam(name: 'الفريق الثاني', players: <String>['']),
+    ];
+    _used = _emptyUsed();
+  }
+
+  /// How many categories a fresh board starts with, the same seven the HTML
+  /// build defaults to.
+  static const int defaultCategoryCount = 7;
+
+  /// The game's answer time, in seconds.
+  static const int questionSeconds = 60;
+
+  /// Rows on the board: the bank's own three tiers.
+  static const int maxRows = 3;
+
+  final QuestionBank bank;
+  final QuestionDeck _deck;
+  final Random _random;
+
+  bool challengeEnabled;
+
+  QuizPhase phase = QuizPhase.setup;
+
+  int _turn = 0;
+  late List<QuizTeam> _teams;
+  late List<List<List<bool>>> _used;
+  final List<QuizLogEntry> _log = <QuizLogEntry>[];
+  final List<_Snapshot> _history = <_Snapshot>[];
+
+  /// Selected category names, in bank order.
+  final List<String> _selected = <String>[];
+
+  int _rows = maxRows;
+
+  QuizCurrent? _current;
+  bool _changing = false;
+  int? _tiebreakWinner;
+
+  // ---------------------------------------------------------------- getters
+
+  List<QuizTeam> get teams => List<QuizTeam>.unmodifiable(_teams);
+
+  QuizTeam team(int index) => _teams[index];
+
+  int get turn => _turn;
+
+  int get rows => _rows;
+
+  bool get changing => _changing;
+
+  QuizCurrent? get current => _current;
+
+  int? get tiebreakWinner => _tiebreakWinner;
+
+  List<QuizLogEntry> get log => List<QuizLogEntry>.unmodifiable(_log);
+
+  bool get canUndo => _history.isNotEmpty;
+
+  /// The categories on the board, in bank order.
+  List<String> get categories {
+    final List<String> all = bank.categoryNames;
+    return <String>[
+      for (final String name in all)
+        if (_selected.contains(name)) name,
+    ];
+  }
+
+  bool isSelected(String category) => _selected.contains(category);
+
+  /// A category can be played when every selected row has at least one question.
+  bool isCategoryPlayable(String category, {int? rowCount}) {
+    final BankCategory? found = bank.category(category);
+    if (found == null) {
+      return false;
+    }
+    final int count = rowCount ?? _rows;
+    for (int row = 0; row < count; row++) {
+      if (found.countIn(Tier.values[row]) < 1) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  int get totalCells => categories.length * _rows;
+
+  int get questionsPlayed => _log.length;
+
+  int remainingFor(int teamIndex) {
+    int left = 0;
+    for (int c = 0; c < categories.length; c++) {
+      for (int row = 0; row < _rows; row++) {
+        if (!_used[teamIndex][c][row]) {
+          left++;
+        }
+      }
+    }
+    return left;
+  }
+
+  int doneBy(int teamIndex) => totalCells - remainingFor(teamIndex);
+
+  bool isUsed(int teamIndex, int categoryIndex, int row) {
+    return _used[teamIndex][categoryIndex][row];
+  }
+
+  /// The cell's outcome for the log, or null when it is still open.
+  QuizLogEntry? entryFor(int teamIndex, int categoryIndex, int row) {
+    final String category = categories[categoryIndex];
+    for (final QuizLogEntry entry in _log) {
+      if (entry.team == teamIndex && entry.category == category && entry.tier == Tier.values[row]) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  /// The cell's outcome for whoever played it tonight, or null when nobody has.
+  ///
+  /// [entryFor] answers for one team, which is what the turn rules need. The
+  /// board needs the other question - has this cell been taken at all - because
+  /// a cell the other team answered is not a fresh cell on screen.
+  QuizLogEntry? playedEntry(int categoryIndex, int row) {
+    final String category = categories[categoryIndex];
+    for (final QuizLogEntry entry in _log) {
+      if (entry.category == category && entry.tier == Tier.values[row]) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  /// The player whose turn it is, or an empty string when nobody typed a name.
+  ///
+  /// Empty is a real answer, not a missing one: an unnamed player is unnamed, and
+  /// every line that says a name has to read whole without one. Returning
+  /// «لاعب ١» here would put a position into the host's mouth as if it were a
+  /// name, which is the one thing the roster must never do.
+  String currentPlayer(int teamIndex) {
+    final List<String> players = _teams[teamIndex].players;
+    if (players.isEmpty) {
+      return '';
+    }
+    return players[doneBy(teamIndex) % players.length].trim();
+  }
+
+  /// Correct answers in a row for a team, newest first.
+  int streak(int teamIndex) {
+    int count = 0;
+    for (int i = _log.length - 1; i >= 0; i--) {
+      final QuizLogEntry entry = _log[i];
+      if (entry.team != teamIndex) {
+        continue;
+      }
+      if (entry.correct) {
+        count++;
+      } else {
+        break;
+      }
+    }
+    return count;
+  }
+
+  /// Points the question on screen is worth right now.
+  int currentPoints() {
+    final QuizCurrent? c = _current;
+    if (c == null) {
+      return 0;
+    }
+    final int base = c.tier.points;
+    if (c.question.format == QuestionFormat.whoAmI) {
+      return _whoPoints(base, c.stage);
+    }
+    int value = c.halved ? base ~/ 2 : base;
+    if (c.hinted) {
+      value = max(0, value - 5);
+    }
+    return value;
+  }
+
+  static int _whoPoints(int base, int stage) {
+    switch (stage) {
+      case 0:
+        return base;
+      case 1:
+        return (base / 2).round();
+      default:
+        return (base * 0.27).round();
+    }
+  }
+
+  bool get hasHintText => (_current?.question.hint ?? '').trim().isNotEmpty;
+
+  /// Lifelines that the current question cannot use at all: «من أنا» has no
+  /// choices and no hint, and a question without hint text cannot sell one.
+  bool get choicesAllowed =>
+      _current != null &&
+      _current!.question.format != QuestionFormat.whoAmI &&
+      _current!.question.choices.isNotEmpty;
+
+  bool get hintAllowed => _current != null && _current!.question.format != QuestionFormat.whoAmI;
+
+  // ---------------------------------------------------------------- setup
+
+  void toggleCategory(String name) {
+    if (_selected.contains(name)) {
+      // Deselecting the last one is allowed: an empty board is a real state,
+      // [setupBlocker] names it and [startGame] refuses to start from it, so
+      // the setup screen can let the family clear everything and see the
+      // start button leave rather than trapping one category on the board.
+      _selected.remove(name);
+    } else if (isCategoryPlayable(name)) {
+      _selected.add(name);
+    }
+    notifyListeners();
+  }
+
+  void setRows(int rows) {
+    final int next = rows.clamp(1, maxRows);
+    if (next == _rows) {
+      return;
+    }
+    _rows = next;
+    _selected.removeWhere((String name) => !isCategoryPlayable(name));
+    notifyListeners();
+  }
+
+  void setTeamName(int teamIndex, String name) {
+    _teams[teamIndex].name = name.trim().isEmpty
+        ? (teamIndex == 0 ? 'الفريق الأول' : 'الفريق الثاني')
+        : name.trim();
+    notifyListeners();
+  }
+
+  void setPlayer(int teamIndex, int index, String name) {
+    final List<String> players = _teams[teamIndex].players;
+    if (index < 0 || index >= players.length) {
+      return;
+    }
+    players[index] = name;
+    notifyListeners();
+  }
+
+  /// Three a side: the game was designed around teams of one to three, and a
+  /// roster longer than the team bar can hold is a roster nobody can read.
+  static const int maxPlayersPerTeam = 3;
+
+  void addPlayer(int teamIndex) {
+    if (_teams[teamIndex].players.length >= maxPlayersPerTeam) {
+      return;
+    }
+    _teams[teamIndex].players.add('');
+    notifyListeners();
+  }
+
+  /// Moves a player to the other team, if that team has room.
+  ///
+  /// One tap rather than a drag: the player lives in the card that names their
+  /// team, so moving them is the only thing the control has to say.
+  bool movePlayer(int teamIndex, int index) {
+    final int other = teamIndex == 0 ? 1 : 0;
+    final List<String> from = _teams[teamIndex].players;
+    final List<String> to = _teams[other].players;
+    if (index < 0 || index >= from.length || to.length >= maxPlayersPerTeam) {
+      return false;
+    }
+    if (from.length <= 1) {
+      return false;
+    }
+    to.add(from.removeAt(index));
+    notifyListeners();
+    return true;
+  }
+
+  void removePlayer(int teamIndex, int index) {
+    final List<String> players = _teams[teamIndex].players;
+    if (players.length <= 1 || index < 0 || index >= players.length) {
+      return;
+    }
+    players.removeAt(index);
+    notifyListeners();
+  }
+
+  /// Why the game cannot start yet, or null when it can.
+  String? get setupBlocker {
+    if (categories.isEmpty) {
+      return 'اختار تصنيف واحد على الأقل';
+    }
+    // No rule about names. A family that opens the app and wants to play plays:
+    // a team with nobody named is a team whose players are unnamed, not a form
+    // that has to be filled in first. Every line that would say a name reads
+    // whole without one.
+    return null;
+  }
+
+  void startGame() {
+    if (setupBlocker != null) {
+      return;
+    }
+    _resetGame();
+    phase = QuizPhase.board;
+    notifyListeners();
+  }
+
+  void _resetGame() {
+    _turn = 0;
+    _used = _emptyUsed();
+    _log.clear();
+    _history.clear();
+    _current = null;
+    _changing = false;
+    _tiebreakWinner = null;
+    _deck.reset();
+    for (final QuizTeam team in _teams) {
+      team
+        ..score = 0
+        ..choicesLeft = 2
+        ..hintLeft = 1
+        ..changeLeft = 1;
+    }
+  }
+
+  void backToSetup() {
+    _resetGame();
+    phase = QuizPhase.setup;
+    notifyListeners();
+  }
+
+  void playAgain() {
+    _resetGame();
+    phase = QuizPhase.board;
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- board
+
+  /// Opens the question in a cell, or starts the «change question» pick.
+  bool openQuestion(int categoryIndex, int row) {
+    if (phase != QuizPhase.board) {
+      return false;
+    }
+    if (categoryIndex < 0 || categoryIndex >= categories.length) {
+      return false;
+    }
+    if (row < 0 || row >= _rows) {
+      return false;
+    }
+    final int team = _turn;
+    if (_used[team][categoryIndex][row]) {
+      return false;
+    }
+    if (_changing && categoryIndex != _current?.categoryIndex) {
+      return false;
+    }
+    final Tier tier = Tier.values[row];
+    final Question? question = _deck.draw(category: categories[categoryIndex], tier: tier);
+    if (question == null) {
+      return false;
+    }
+    _snap();
+    if (_changing) {
+      _teams[team].changeLeft = max(0, _teams[team].changeLeft - 1);
+      _changing = false;
+    }
+    _current = QuizCurrent(
+      team: team,
+      categoryIndex: categoryIndex,
+      tier: tier,
+      question: question,
+      optionOrder: _shuffledOrder(question.choices.length),
+      secondsLeft: questionSeconds,
+    );
+    phase = QuizPhase.question;
+    notifyListeners();
+    return true;
+  }
+
+  /// «غيّر السؤال»: pick another cell in the same category.
+  bool beginChange() {
+    final QuizCurrent? c = _current;
+    if (c == null || phase != QuizPhase.question || c.challengeStep != 0) {
+      return false;
+    }
+    if (_teams[c.team].changeLeft < 1 || !canChange()) {
+      return false;
+    }
+    _snap();
+    _changing = true;
+    phase = QuizPhase.board;
+    notifyListeners();
+    return true;
+  }
+
+  bool canChange() {
+    final QuizCurrent? c = _current;
+    if (c == null || _teams[c.team].changeLeft < 1) {
+      return false;
+    }
+    for (int row = 0; row < _rows; row++) {
+      if (row != c.tier.index && !_used[c.team][c.categoryIndex][row]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void cancelChange() {
+    if (!_changing) {
+      return;
+    }
+    _changing = false;
+    phase = QuizPhase.question;
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- question
+
+  /// Choices lifeline: shows the four choices and halves the points.
+  bool useChoices() {
+    final QuizCurrent? c = _current;
+    if (c == null || phase != QuizPhase.question || c.challengeStep != 0) {
+      return false;
+    }
+    if (!choicesAllowed || c.halved || _teams[c.team].choicesLeft < 1) {
+      return false;
+    }
+    _snap();
+    _teams[c.team].choicesLeft--;
+    c.halved = true;
+    _resetTimer();
+    notifyListeners();
+    return true;
+  }
+
+  /// Hint lifeline: shows the hint and takes 5 points off. Spends nothing when
+  /// the question carries no hint text.
+  bool useHint() {
+    final QuizCurrent? c = _current;
+    if (c == null || phase != QuizPhase.question || c.challengeStep != 0) {
+      return false;
+    }
+    if (!hintAllowed || c.hinted || _teams[c.team].hintLeft < 1 || !hasHintText) {
+      return false;
+    }
+    _snap();
+    _teams[c.team].hintLeft--;
+    c.hinted = true;
+    _resetTimer();
+    notifyListeners();
+    return true;
+  }
+
+  /// Reveals the answer. The players keep judging afterwards: the sheet sits
+  /// above the action row and never covers it.
+  void revealAnswer() {
+    final QuizCurrent? c = _current;
+    if (c == null || c.answerVisible) {
+      return;
+    }
+    c.answerVisible = true;
+    notifyListeners();
+  }
+
+  void hideAnswer() {
+    final QuizCurrent? c = _current;
+    if (c == null || !c.answerVisible) {
+      return;
+    }
+    c.answerVisible = false;
+    notifyListeners();
+  }
+
+  void tickDown() {
+    final QuizCurrent? c = _current;
+    if (c == null || !c.timerRunning || c.secondsLeft <= 0) {
+      return;
+    }
+    c.secondsLeft--;
+    if (c.secondsLeft == 0) {
+      c.timerRunning = false;
+      c.timeUp = true;
+    }
+    notifyListeners();
+  }
+
+  void toggleTimer() {
+    final QuizCurrent? c = _current;
+    if (c == null) {
+      return;
+    }
+    if (c.secondsLeft <= 0) {
+      _resetTimer();
+    } else {
+      c.timerRunning = !c.timerRunning;
+    }
+    notifyListeners();
+  }
+
+  void restartTimer() {
+    if (_current == null) {
+      return;
+    }
+    _resetTimer();
+    notifyListeners();
+  }
+
+  void _resetTimer() {
+    final QuizCurrent? c = _current;
+    if (c == null) {
+      return;
+    }
+    c
+      ..secondsLeft = questionSeconds
+      ..timeUp = false
+      ..timerRunning = true;
+  }
+
+  /// The team answered correctly.
+  bool award() {
+    final QuizCurrent? c = _current;
+    if (c == null || phase != QuizPhase.question || c.challengeStep != 0) {
+      return false;
+    }
+    final int points = currentPoints();
+    _snap();
+    _teams[c.team].score += points;
+    _finish(correct: true, points: points, team: c.team);
+    notifyListeners();
+    return true;
+  }
+
+  /// The team answered wrong: the next clue in «من أنا», a challenge offer, or
+  /// the end of the question.
+  bool wrong() {
+    final QuizCurrent? c = _current;
+    if (c == null || phase != QuizPhase.question) {
+      return false;
+    }
+    if (c.challengeStep == 2) {
+      return challengeWrong();
+    }
+    _snap();
+    if (c.question.format == QuestionFormat.whoAmI && c.stage < 2) {
+      c.stage++;
+      _resetTimer();
+      notifyListeners();
+      return true;
+    }
+    if (challengeEnabled && !c.answerVisible && currentPoints() > 0 && c.challengeStep == 0) {
+      c.challengeStep = 1;
+      c.challengePoints = max(1, (currentPoints() / 2).ceil());
+      c.timerRunning = false;
+      notifyListeners();
+      return true;
+    }
+    _finish(correct: false, points: 0, team: c.team);
+    notifyListeners();
+    return true;
+  }
+
+  bool startChallenge() {
+    final QuizCurrent? c = _current;
+    if (c == null || c.challengeStep != 1) {
+      return false;
+    }
+    _snap();
+    c.challengeStep = 2;
+    _resetTimer();
+    notifyListeners();
+    return true;
+  }
+
+  bool skipChallenge() {
+    final QuizCurrent? c = _current;
+    if (c == null || c.challengeStep != 1) {
+      return false;
+    }
+    _snap();
+    _finish(correct: false, points: 0, team: c.team);
+    notifyListeners();
+    return true;
+  }
+
+  bool challengeRight() {
+    final QuizCurrent? c = _current;
+    if (c == null || c.challengeStep != 2) {
+      return false;
+    }
+    _snap();
+    final int other = 1 - c.team;
+    final int points = c.challengePoints;
+    _teams[other].score += points;
+    _finish(correct: false, points: 0, team: c.team, stealTeam: other, stealPoints: points);
+    notifyListeners();
+    return true;
+  }
+
+  bool challengeWrong() {
+    final QuizCurrent? c = _current;
+    if (c == null || c.challengeStep != 2) {
+      return false;
+    }
+    _snap();
+    _finish(correct: false, points: 0, team: c.team);
+    notifyListeners();
+    return true;
+  }
+
+  void _finish({
+    required bool correct,
+    required int points,
+    required int team,
+    int? stealTeam,
+    int stealPoints = 0,
+  }) {
+    final QuizCurrent? c = _current;
+    if (c == null) {
+      return;
+    }
+    final int spent = (questionSeconds - c.secondsLeft).clamp(0, questionSeconds);
+    _log.add(
+      QuizLogEntry(
+        team: team,
+        player: currentPlayer(team),
+        category: categories[c.categoryIndex],
+        tier: c.tier,
+        correct: correct,
+        points: points,
+        seconds: spent,
+        stealTeam: stealTeam,
+        stealPoints: stealPoints,
+      ),
+    );
+    _used[team][c.categoryIndex][c.tier.index] = true;
+    final int other = 1 - team;
+    _turn = remainingFor(other) > 0 ? other : team;
+    _current = null;
+    _changing = false;
+    phase = remainingFor(0) + remainingFor(1) == 0 ? QuizPhase.result : QuizPhase.board;
+  }
+
+  // ---------------------------------------------------------------- result
+
+  /// -1 for a tie, otherwise the winning team's index.
+  int get winnerIndex {
+    if (_teams[0].score == _teams[1].score) {
+      return -1;
+    }
+    return _teams[0].score > _teams[1].score ? 0 : 1;
+  }
+
+  void tieWin(int teamIndex) {
+    if (phase != QuizPhase.result || _teams[0].score != _teams[1].score) {
+      return;
+    }
+    _snap();
+    _teams[teamIndex].score++;
+    _tiebreakWinner = teamIndex;
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- undo
+
+  void undo() {
+    if (_history.isEmpty) {
+      return;
+    }
+    final _Snapshot snapshot = _history.removeLast();
+    phase = snapshot.phase;
+    _turn = snapshot.turn;
+    _teams = <QuizTeam>[for (final QuizTeam team in snapshot.teams) team.copy()];
+    _used = <List<List<bool>>>[
+      for (final List<List<bool>> team in snapshot.used)
+        <List<bool>>[for (final List<bool> row in team) List<bool>.of(row)],
+    ];
+    _log
+      ..clear()
+      ..addAll(snapshot.log);
+    _current = snapshot.current?.copy();
+    _changing = snapshot.changing;
+    _tiebreakWinner = snapshot.tiebreakWinner;
+    notifyListeners();
+  }
+
+  void _snap() {
+    _history.add(
+      _Snapshot(
+        phase: phase,
+        turn: _turn,
+        teams: <QuizTeam>[for (final QuizTeam team in _teams) team.copy()],
+        used: <List<List<bool>>>[
+          for (final List<List<bool>> team in _used)
+            <List<bool>>[for (final List<bool> row in team) List<bool>.of(row)],
+        ],
+        log: List<QuizLogEntry>.of(_log),
+        current: _current?.copy(),
+        changing: _changing,
+        tiebreakWinner: _tiebreakWinner,
+      ),
+    );
+    if (_history.length > 40) {
+      _history.removeAt(0);
+    }
+  }
+
+  List<int> _shuffledOrder(int length) {
+    final List<int> order = <int>[for (int i = 0; i < length; i++) i];
+    for (int i = length - 1; i > 0; i--) {
+      final int j = _random.nextInt(i + 1);
+      final int swap = order[i];
+      order[i] = order[j];
+      order[j] = swap;
+    }
+    return order;
+  }
+
+  /// Everything a saved night needs, taken from the live game.
+  QuizSnapshot snapshot() {
+    return QuizSnapshot(
+      bankVersion: bank.version,
+      teams: <QuizSnapshotTeam>[
+        for (final QuizTeam team in _teams)
+          QuizSnapshotTeam(
+            name: team.name,
+            players: List<String>.of(team.players),
+            score: team.score,
+            choicesLeft: team.choicesLeft,
+            hintLeft: team.hintLeft,
+            changeLeft: team.changeLeft,
+          ),
+      ],
+      categories: List<String>.of(categories),
+      rows: _rows,
+      turn: _turn,
+      used: <List<List<bool>>>[
+        for (final List<List<bool>> team in _used)
+          <List<bool>>[for (final List<bool> category in team) List<bool>.of(category)],
+      ],
+      log: List<QuizLogEntry>.of(_log),
+      savedAt: DateTime.now(),
+    );
+  }
+
+  /// Puts a saved night back on the board, and answers whether it could.
+  ///
+  /// It refuses rather than repairs: a snapshot from a different bank version,
+  /// or one whose categories no longer exist, is a night that cannot be honestly
+  /// redrawn. A partly-restored board would show cells that lead to questions
+  /// the bank no longer has, which is worse than starting fresh.
+  ///
+  /// The question that was open when the night was put down is not restored -
+  /// a half-answered question is not worth resuming - so this lands on the
+  /// board, with the turn where it was.
+  bool restore(QuizSnapshot saved) {
+    if (saved.bankVersion != bank.version) {
+      return false;
+    }
+    final Set<String> available = <String>{
+      for (final BankCategory category in bank.categories) category.name,
+    };
+    final List<String> kept = <String>[
+      for (final String name in saved.categories)
+        if (available.contains(name)) name,
+    ];
+    if (kept.isEmpty) {
+      return false;
+    }
+    _selected
+      ..clear()
+      ..addAll(kept);
+    _rows = saved.rows.clamp(1, maxRows);
+    _teams = <QuizTeam>[
+      for (final QuizSnapshotTeam team in saved.teams)
+        QuizTeam(name: team.name, players: List<String>.of(team.players))
+          ..score = team.score
+          ..choicesLeft = team.choicesLeft
+          ..hintLeft = team.hintLeft
+          ..changeLeft = team.changeLeft,
+    ];
+    while (_teams.length < 2) {
+      _teams.add(QuizTeam(name: 'الفريق الثاني', players: <String>['']));
+    }
+    _used = _emptyUsed();
+    for (int t = 0; t < _used.length && t < saved.used.length; t++) {
+      for (int c = 0; c < _used[t].length && c < saved.used[t].length; c++) {
+        for (int r = 0; r < maxRows && r < saved.used[t][c].length; r++) {
+          _used[t][c][r] = saved.used[t][c][r];
+        }
+      }
+    }
+    _log
+      ..clear()
+      ..addAll(saved.log);
+    // Undo does not cross a resume: the history that would let it is not saved,
+    // and an undo button that silently does nothing is worse than one that is
+    // not offered.
+    _history.clear();
+    _current = null;
+    _changing = false;
+    _turn = saved.turn % _teams.length;
+    phase = QuizPhase.board;
+    notifyListeners();
+    return true;
+  }
+
+  List<List<List<bool>>> _emptyUsed() {
+    return <List<List<bool>>>[
+      for (int t = 0; t < 2; t++)
+        <List<bool>>[for (int c = 0; c < categories.length; c++) List<bool>.filled(maxRows, false)],
+    ];
+  }
+}
+
+class _Snapshot {
+  _Snapshot({
+    required this.phase,
+    required this.turn,
+    required this.teams,
+    required this.used,
+    required this.log,
+    required this.current,
+    required this.changing,
+    required this.tiebreakWinner,
+  });
+
+  final QuizPhase phase;
+  final int turn;
+  final List<QuizTeam> teams;
+  final List<List<List<bool>>> used;
+  final List<QuizLogEntry> log;
+  final QuizCurrent? current;
+  final bool changing;
+  final int? tiebreakWinner;
+}

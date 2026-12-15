@@ -1,0 +1,545 @@
+import 'dart:async';
+
+import 'package:family_quiz/core/audio/sound_service.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/who/who_game.dart';
+import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// «مين أنا؟» on screen: one word, a ring of sixty seconds and two big taps.
+///
+/// The rules live in [WhoGame]; this file draws them and owns the two things the
+/// rules cannot: the clock that ticks and the sounds. The phone is held by the
+/// team that is explaining, so the word is the largest thing on it and the two
+/// taps are wide enough for a thumb holding the phone one-handed.
+class WhoScreen extends StatefulWidget {
+  const WhoScreen({super.key, required this.onExit, this.game});
+
+  /// Back to the mini-games menu.
+  final VoidCallback onExit;
+
+  /// A game handed in by a test, so a golden can be captured in a chosen state.
+  /// The screen disposes only the game it built itself: a game handed in belongs
+  /// to whoever handed it in, and a test that pumps the screen twice would
+  /// otherwise be using a disposed game on the second pump.
+  final WhoGame? game;
+
+  @override
+  State<WhoScreen> createState() => _WhoScreenState();
+}
+
+class _WhoScreenState extends State<WhoScreen> {
+  WhoGame? _game;
+  Timer? _clock;
+  int _left = 60;
+
+  /// False until the two team names are in, so a turn never starts on a default
+  /// nobody chose.
+  bool _started = false;
+  List<String> _names = <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_game != null) {
+      return;
+    }
+    final WhoGame? handed = widget.game;
+    if (handed != null) {
+      _game = handed;
+      _started = true;
+      _left = handed.seconds;
+      unawaited(SoundService.instance.prepare());
+      return;
+    }
+    _game = WhoGame(teams: _names);
+    _left = _game!.seconds;
+    unawaited(SoundService.instance.prepare());
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    // Only the game this screen built. A game handed in belongs to the caller.
+    if (widget.game == null) {
+      _game?.dispose();
+    }
+    super.dispose();
+  }
+
+  void _start(String one, String two) {
+    setState(() {
+      _names = <String>[one, two];
+      _game?.dispose();
+      _game = WhoGame(teams: _names);
+      _left = _game!.seconds;
+      _started = true;
+    });
+  }
+
+  void _runClock() {
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      final WhoGame? game = _game;
+      if (game == null || !mounted || game.phase != WhoPhase.play) {
+        timer.cancel();
+        return;
+      }
+      if (_left > 1) {
+        setState(() => _left--);
+        return;
+      }
+      timer.cancel();
+      setState(() => _left = 0);
+      game.timeUp();
+      unawaited(SoundService.instance.play(SoundCue.wrong));
+    });
+  }
+
+  /// The rules are read: the tablet goes to the first team, and the word stays
+  /// hidden until they say they are ready.
+  void _handOver() {
+    final WhoGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.startTurn();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  /// The explainer is holding the tablet: the clock starts and the first word
+  /// is drawn.
+  void _startTurn() {
+    final WhoGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.beginTurn();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    _runClock();
+  }
+
+  void _gotIt() {
+    final WhoGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.gotIt();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _skip() {
+    final WhoGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    game.skip();
+    unawaited(SoundService.instance.play(SoundCue.tap));
+  }
+
+  void _nextTurn() {
+    final WhoGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    _clock?.cancel();
+    _clock = null;
+    setState(() => _left = game.seconds);
+    game.nextTurn();
+    if (game.phase == WhoPhase.finished) {
+      unawaited(SoundService.instance.play(SoundCue.win));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_started) {
+      return DuelNames(
+        onStart: _start,
+        one: _names[0],
+        two: _names[1],
+        labelOne: MinigamesStrings.teamLabelOne,
+        labelTwo: MinigamesStrings.teamLabelTwo,
+        defaultOne: MinigamesStrings.teamOne,
+        defaultTwo: MinigamesStrings.teamTwo,
+        hint: MinigamesStrings.whoDesc,
+      );
+    }
+    final WhoGame? game = _game;
+    if (game == null) {
+      return const SizedBox.shrink();
+    }
+    return ListenableBuilder(
+      listenable: game,
+      builder: (BuildContext context, Widget? child) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.gutter,
+            AppSpacing.sm,
+            AppSpacing.gutter,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    MinigamesStrings.whoTurn(game.teams[game.turn]),
+                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                      color: AppColors.brassSoft,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  // Both counts, always. The game is a comparison, and a team that
+                  // cannot see the other team's count cannot pace itself.
+                  Row(
+                    children: <Widget>[
+                      for (int i = 0; i < game.teams.length; i++) ...<Widget>[
+                        if (i > 0) const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: _scoreChip(game, i)),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(child: _middle(game)),
+              // A clear gap: the clock ring used to sit on the top edge of the
+              // «جابها» button, so the two read as one crowded block.
+              const SizedBox(height: AppSpacing.xl),
+              _footer(game),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _middle(WhoGame game) {
+    switch (game.phase) {
+      case WhoPhase.ready:
+        // The rules the table has to agree on before the clock starts, in one
+        // card that is the size of its own words. The card used to fill the
+        // middle of the phone and spread three blocks down it, which left two
+        // dead bands inside a card that had nothing to put in them.
+        return Center(
+          child: MiniPlate(
+            label: MinigamesStrings.chainReadyLabel,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  MinigamesStrings.whoRules(game.seconds),
+                  style: AppTypography.textTheme.bodyLarge?.copyWith(
+                    fontSize: AppTypeSize.reading,
+                    color: AppColors.cream,
+                    height: 1.55,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _ruleRow(MinigamesStrings.whoGotIt, MinigamesStrings.whoGotItRule),
+                const SizedBox(height: AppSpacing.sm),
+                _ruleRow(MinigamesStrings.whoSkip, MinigamesStrings.whoSkipRule),
+              ],
+            ),
+          ),
+        );
+      case WhoPhase.handoff:
+        // The privacy gate. The word is already dealt and none of it is drawn
+        // here: this screen exists so the team that guesses never sees it.
+        return Center(
+          child: MiniPlate(
+            label: MinigamesStrings.whoHandoffLabel,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  game.teams[game.turn],
+                  textAlign: TextAlign.center,
+                  style: AppTypography.textTheme.displayMedium?.copyWith(
+                    color: AppColors.brassSoft,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  MinigamesStrings.whoHandoffLine,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.textTheme.bodyLarge?.copyWith(
+                    fontSize: AppTypeSize.reading,
+                    color: AppColors.cream,
+                    height: 1.55,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      case WhoPhase.play:
+        // The word is the game: it fills the plate, and the clock and the count
+        // sit under it as one group.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: MiniPlate(
+                fill: true,
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    // The word is the game, so it is sized to the plate it is
+                    // given: a fixed 120 in a plate the height of the phone left a
+                    // third of the plate as its own background.
+                    final TextStyle style = AppTypography.textTheme.displayLarge!;
+                    final double size = fitSizeForBlock(
+                      game.current,
+                      style,
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                      min: AppTypeSize.statement,
+                      max: AppTypeSize.countdown * 1.8,
+                    );
+                    return Center(
+                      child: Text(
+                        game.current,
+                        textAlign: TextAlign.center,
+                        style: style.copyWith(fontSize: size, color: AppColors.brassSoft),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                MiniClock(left: _left, total: game.seconds, size: 116),
+                const SizedBox(width: AppSpacing.lg),
+                MiniChain(count: game.got[game.turn]),
+              ],
+            ),
+          ],
+        );
+      case WhoPhase.summary:
+        // One fact, said once, in a card the size of the three lines that say it:
+        // whose turn ended, the count, and what was counted. The count was sized
+        // to the plate before, and a numeral drawn to the plate's height spilled
+        // out of the card and was cut off at the screen edge.
+        return Center(
+          child: MiniPlate(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  MinigamesStrings.whoTimeUp(game.teams[game.turn]),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.creamDim),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    final TextStyle style = AppTypography.textTheme.displayLarge!;
+                    // The card's width, less a margin on each side: the numeral
+                    // sits inside the card, never on its edge.
+                    final double size = fitSizeForBlock(
+                      arNum(game.got[game.turn]),
+                      style,
+                      constraints.maxWidth - AppSpacing.xxl,
+                      AppTypeSize.scoreBoard * 0.8,
+                      min: AppTypeSize.clock,
+                      max: AppTypeSize.scoreBoard,
+                    );
+                    return Text(
+                      arNum(game.got[game.turn]),
+                      textAlign: TextAlign.center,
+                      style: style.copyWith(fontSize: size, height: 1, color: AppColors.brassSoft),
+                    );
+                  },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  MinigamesStrings.whoOneWord,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+                ),
+              ],
+            ),
+          ),
+        );
+      case WhoPhase.finished:
+        return Center(child: _finishCard(game));
+    }
+  }
+
+  Widget _footer(WhoGame game) {
+    switch (game.phase) {
+      case WhoPhase.ready:
+        return MiniAction(label: MinigamesStrings.whoHandOver, onTap: _handOver, primary: true);
+      case WhoPhase.handoff:
+        return MiniAction(label: MinigamesStrings.whoReady, onTap: _startTurn, primary: true);
+      case WhoPhase.play:
+        return Row(
+          children: <Widget>[
+            Expanded(
+              flex: 2,
+              child: MiniAction(label: MinigamesStrings.whoGotIt, onTap: _gotIt, primary: true),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: MiniAction(label: MinigamesStrings.whoSkip, onTap: _skip),
+            ),
+          ],
+        );
+      case WhoPhase.summary:
+        // The last turn's button is the result, not another turn: a table that
+        // reads «دور الفريق التاني» after the second team is done waits for a
+        // turn that never comes.
+        return MiniAction(
+          label: game.turn == 0 ? MinigamesStrings.whoNextTeam : MinigamesStrings.whoFinish,
+          onTap: _nextTurn,
+          primary: true,
+        );
+      case WhoPhase.finished:
+        return Row(
+          children: <Widget>[
+            Expanded(
+              child: MiniAction(
+                label: MinigamesStrings.roadAgain,
+                onTap: () => _start(_names[0], _names[1]),
+                primary: true,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: MiniAction(label: MinigamesStrings.backToMenu, onTap: widget.onExit),
+            ),
+          ],
+        );
+    }
+  }
+
+  /// One team's count as a chip that also names the team, lit for the team on
+  /// turn. Two of them are the whole scoreboard.
+  Widget _scoreChip(WhoGame game, int team) {
+    final bool onTurn = game.turn == team;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: onTurn
+            ? AppColors.brass.withValues(alpha: 0.14)
+            : AppColors.surface.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: onTurn ? AppColors.brassDeep : AppColors.hairlineStrong),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              game.teams[team],
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.textTheme.labelMedium?.copyWith(
+                color: onTurn ? AppColors.brassSoft : AppColors.creamDim,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            arNum(game.got[team]),
+            style: AppTypography.textTheme.titleMedium?.copyWith(
+              color: onTurn ? AppColors.brass : AppColors.creamMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _finishCard(WhoGame game) {
+    final int? winner = game.winner;
+    return MiniPlate(
+      label: MinigamesStrings.whoFinish,
+      fill: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < game.teams.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      game.teams[i],
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.textTheme.titleLarge?.copyWith(
+                        color: winner == i ? AppColors.brassSoft : AppColors.creamDim,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    arNum(game.got[i]),
+                    style: AppTypography.textTheme.headlineMedium?.copyWith(
+                      color: winner == i ? AppColors.brass : AppColors.creamMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            winner == null
+                ? MinigamesStrings.tfDraw
+                : MinigamesStrings.tfWinner(game.teams[winner]),
+            textAlign: TextAlign.center,
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A rule as the button that does it, then what it does. The labels are the
+  /// ones on the buttons the team will press, so the rule reads as the action.
+  Widget _ruleRow(String label, String meaning) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+          decoration: BoxDecoration(
+            color: AppColors.brass.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: AppColors.brass),
+          ),
+          child: Text(
+            label,
+            style: AppTypography.textTheme.titleMedium?.copyWith(
+              fontSize: AppTypeSize.button,
+              color: AppColors.brassSoft,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            meaning,
+            style: AppTypography.textTheme.bodyMedium?.copyWith(
+              fontSize: AppTypeSize.points,
+              color: AppColors.creamDim,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

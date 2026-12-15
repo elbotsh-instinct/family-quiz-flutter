@@ -1,15 +1,24 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/l10n/app_strings.dart';
+import 'package:family_quiz/core/theme/app_theme.dart';
+import 'package:family_quiz/features/characters/seat_store.dart';
+import 'package:family_quiz/features/home/home_screen.dart';
+import 'package:family_quiz/features/update/update_controller.dart';
 
-import '../core/l10n/app_strings.dart';
-import '../core/theme/app_theme.dart';
-import '../features/home/home_screen.dart';
-import 'app_scope.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Root widget: one theme, Arabic locale, RTL from the very top of the tree.
 class FamilyQuizApp extends StatelessWidget {
-  const FamilyQuizApp({super.key, required this.state});
+  const FamilyQuizApp({super.key, required this.state, this.seatStore, this.updates});
 
   final AppState state;
+
+  /// Where a seat's character is kept. Null means the app's own file store;
+  /// tests pass one in memory.
+  final SeatStore? seatStore;
+
+  /// The update row's controller, for tests. Null means the real one.
+  final UpdateController? updates;
 
   static const Locale arabic = Locale('ar', 'EG');
 
@@ -41,7 +50,7 @@ class FamilyQuizApp extends StatelessWidget {
             ),
           );
         },
-        home: const HomeScreen(),
+        home: HomeScreen(seatStore: seatStore, updates: updates),
       ),
     );
   }

@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'bank_models.dart';
+import 'package:family_quiz/core/bank/bank_models.dart';
 
 /// Draws questions without repeats, per (category, tier) scope.
 ///

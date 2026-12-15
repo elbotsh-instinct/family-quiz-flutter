@@ -1,0 +1,151 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:family_quiz/core/audio/sound_service.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/screen_frame.dart';
+import 'package:family_quiz/features/characters/character_beat.dart';
+import 'package:family_quiz/features/characters/widgets/host_figure.dart';
+import 'package:family_quiz/features/quiz/quiz_game.dart';
+import 'package:family_quiz/features/quiz/quiz_strings.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_board_grid.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_team_bar.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The board: whose turn it is, the two team cards, and the categories x
+/// difficulty grid. Tapping a tile opens its question; when a team is changing
+/// a question the board comes back with everything but that category dimmed.
+class QuizBoardScreen extends StatelessWidget {
+  const QuizBoardScreen({super.key, required this.game, required this.onToast});
+
+  final QuizGame game;
+  final void Function(String message) onToast;
+
+  /// Everything on the board above the grid, in px: the team bar, the race bar
+  /// and the gaps between them. Measured on the rendered screens at both
+  /// 360x640 and 390x844, where it came out the same 139.2 px, so it is a fact
+  /// about this screen's chrome rather than a guess.
+  static const double _chromeAboveGrid = 139;
+
+  /// The tile height the grid refuses to go under, and the gap between rows.
+  static const double _rowFloor = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    final QuizTeam team = game.team(game.turn);
+    final QuizCurrent? current = game.current;
+    // The host's share of the screen height, capped by the board's own rule:
+    // seven rows at the floor plus the chrome above them need 495 px of a
+    // 640-tall phone, so a figure at 0.30 of the height (192 px) would push the
+    // last row off the screen and the board would scroll. He takes what is left
+    // over, and never less than 0.18 of the height.
+    final double screenHeight = MediaQuery.sizeOf(context).height;
+    final double rowsNeed =
+        game.categories.length * _rowFloor + (game.categories.length - 1) * AppSpacing.sm;
+    final double hostHeight = math.max(
+      screenHeight * 0.18,
+      math.min(screenHeight * 0.30, screenHeight - _chromeAboveGrid - rowsNeed),
+    );
+
+    return ScreenFrame.contentOnly(
+      padding: false,
+      content: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            QuizTeamBar(game: game),
+            QuizRaceBar(game: game),
+            // The host stands at the end of the turn row. The grid pays for him
+            // in tile height, not in rows: see [hostHeight] for the cap that
+            // keeps every row on the screen.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Expanded(
+                  child: game.changing
+                      ? Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                '${QuizStrings.pickAlt} (${current == null ? '' : game.categories[current.categoryIndex]})',
+                                style: AppTypography.textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.warning,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: game.cancelChange,
+                              child: const Text(QuizStrings.cancel),
+                            ),
+                          ],
+                        )
+                      : Text.rich(
+                          TextSpan(
+                            children: <InlineSpan>[
+                              const TextSpan(text: '${QuizStrings.turnOn} '),
+                              TextSpan(
+                                text: team.name,
+                                style: TextStyle(
+                                  color: game.turn == 0 ? AppColors.brass : AppColors.teal,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              TextSpan(
+                                text: game.currentPlayer(game.turn).isEmpty
+                                    ? ''
+                                    : ' — ${game.currentPlayer(game.turn)} ',
+                              ),
+                              const TextSpan(text: QuizStrings.picks),
+                            ],
+                          ),
+                          style: AppTypography.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.creamDim,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Semantics(
+                  button: true,
+                  label: QuizStrings.undo,
+                  child: IconButton(
+                    onPressed: game.canUndo
+                        ? () {
+                            game.undo();
+                            onToast(QuizStrings.undone);
+                          }
+                        : null,
+                    iconSize: 18,
+                    visualDensity: VisualDensity.compact,
+                    tooltip: QuizStrings.undo,
+                    icon: const Icon(Icons.undo_rounded, color: AppColors.creamDim),
+                  ),
+                ),
+                HostFigure(beat: CharacterBeat.waiting, height: hostHeight),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Expanded(
+              child: QuizBoardGrid(
+                game: game,
+                changing: game.changing,
+                onPick: (int categoryIndex, int row) {
+                  unawaited(SoundService.instance.play(SoundCue.tap));
+                  game.openQuestion(categoryIndex, row);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

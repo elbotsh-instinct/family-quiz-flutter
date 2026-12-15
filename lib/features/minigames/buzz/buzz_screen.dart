@@ -1,0 +1,935 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:family_quiz/core/audio/sound_service.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/screen_frame.dart';
+import 'package:family_quiz/features/characters/character_atlas.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/characters/seat_store.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
+import 'package:family_quiz/features/minigames/minigames_seats.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// «سؤال السرعة» on screen: the countdown, the question and the two buzzers.
+///
+/// The rules live in [BuzzGame]; this file owns the clocks (the 3-2-1, the pause
+/// before the question, the ten seconds to answer) and the sounds. The countdown
+/// is the biggest thing on the screen because it is read at arm's length across a
+/// table, and a locked-out player is told in words why, not just dimmed.
+class BuzzScreen extends StatefulWidget {
+  const BuzzScreen({
+    super.key,
+    required this.onExit,
+    this.game,
+    this.seatStore,
+  });
+
+  final VoidCallback onExit;
+
+  /// A round handed in by a test, so a golden can be captured in a chosen state.
+  final BuzzGame? game;
+
+  /// Where the two seats are read from. A test passes its own; the app reads the
+  /// seat file the character picker writes.
+  final SeatStore? seatStore;
+
+  @override
+  State<BuzzScreen> createState() => _BuzzScreenState();
+}
+
+class _BuzzScreenState extends State<BuzzScreen> {
+  List<CharacterId> _cast = kDefaultSeatCast;
+
+  /// The two seats the family picked, so the tokens wear the characters they
+  /// chose rather than a fixed pair.
+  Future<void> _loadCast() async {
+    final List<CharacterId> cast = await readSeatCast(
+      widget.seatStore ?? FileSeatStore(),
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _cast = cast);
+  }
+
+  static const int _answerSeconds = 10;
+
+  final Random _random = Random();
+
+  BuzzGame? _game;
+
+  /// A game handed in by a test belongs to the test: the screen draws it and
+  /// must not dispose it, or a second pump of the same screen would use a
+  /// disposed notifier.
+  bool _ownsGame = false;
+  bool _started = false;
+  bool _prepared = false;
+  List<String> _names = <String>[
+    MinigamesStrings.playerOne,
+    MinigamesStrings.playerTwo,
+  ];
+
+  Timer? _countdownTick;
+  Timer? _questionPause;
+  Timer? _answerClock;
+  int _count = 3;
+  int _answerLeft = _answerSeconds;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_prepared) {
+      return;
+    }
+    _prepared = true;
+    unawaited(_loadCast());
+    if (widget.game != null) {
+      _game = widget.game;
+      _started = true;
+    }
+    unawaited(CharacterAtlasCache.instance.preload(_cast));
+    unawaited(SoundService.instance.prepare());
+  }
+
+  @override
+  void dispose() {
+    _countdownTick?.cancel();
+    _questionPause?.cancel();
+    _answerClock?.cancel();
+    if (_ownsGame) {
+      _game?.dispose();
+    }
+    super.dispose();
+  }
+
+  BuzzGame _newGame() {
+    return BuzzGame(
+      players: <BuzzPlayer>[
+        BuzzPlayer(name: _names[0], character: _cast[0]),
+        BuzzPlayer(name: _names[1], character: _cast[1]),
+      ],
+    );
+  }
+
+  void _start(String one, String two) {
+    setState(() {
+      _names = <String>[one, two];
+      _ownsGame = true;
+      _game = _newGame()..start();
+      _started = true;
+    });
+    _runCountdown();
+  }
+
+  void _restart() {
+    _stopClocks();
+    setState(() {
+      _ownsGame = true;
+      _game = _newGame()..start();
+    });
+    _runCountdown();
+  }
+
+  void _stopClocks() {
+    _countdownTick?.cancel();
+    _questionPause?.cancel();
+    _answerClock?.cancel();
+    _countdownTick = null;
+    _questionPause = null;
+    _answerClock = null;
+  }
+
+  /// 3-2-1, then a short pause nobody can time, then the question is live.
+  void _runCountdown() {
+    _stopClocks();
+    setState(() => _count = 3);
+    unawaited(SoundService.instance.play(SoundCue.tick));
+    _countdownTick = Timer.periodic(const Duration(milliseconds: 700), (
+      Timer timer,
+    ) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_count > 1) {
+        setState(() => _count--);
+        unawaited(SoundService.instance.play(SoundCue.tick));
+        return;
+      }
+      timer.cancel();
+      _countdownTick = null;
+      _questionPause = Timer(
+        Duration(milliseconds: 300 + _random.nextInt(700)),
+        () {
+          if (!mounted) {
+            return;
+          }
+          _game?.arm();
+          unawaited(SoundService.instance.play(SoundCue.stamp));
+        },
+      );
+    });
+  }
+
+  void _buzz(int player) {
+    final BuzzGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    final bool? took = game.buzz(player);
+    if (took == null) {
+      return;
+    }
+    if (!took) {
+      unawaited(SoundService.instance.play(SoundCue.wrong));
+      if (game.bothJumpedEarly) {
+        game.dropQuestion();
+        _runCountdown();
+      }
+      return;
+    }
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    _startAnswerClock();
+  }
+
+  void _startAnswerClock() {
+    _answerClock?.cancel();
+    setState(() => _answerLeft = _answerSeconds);
+    _answerClock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_answerLeft > 1) {
+        setState(() => _answerLeft--);
+        return;
+      }
+      timer.cancel();
+      _answerClock = null;
+      _judge(false);
+    });
+  }
+
+  void _judge(bool correct) {
+    final BuzzGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    _answerClock?.cancel();
+    _answerClock = null;
+    game.judge(correct);
+    unawaited(
+      SoundService.instance.play(correct ? SoundCue.correct : SoundCue.wrong),
+    );
+    _afterChange(game);
+  }
+
+  void _afterChange(BuzzGame game) {
+    if (game.phase == BuzzPhase.finished) {
+      unawaited(SoundService.instance.play(SoundCue.win));
+      return;
+    }
+    if (game.phase == BuzzPhase.countdown) {
+      _runCountdown();
+      return;
+    }
+    if (game.phase == BuzzPhase.answering) {
+      _startAnswerClock();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_started) {
+      return DuelNames(
+        onStart: _start,
+        one: _names[0],
+        two: _names[1],
+        hint: MinigamesStrings.buzzDesc,
+      );
+    }
+    final BuzzGame? game = _game;
+    if (game == null) {
+      return const SizedBox.shrink();
+    }
+    return ListenableBuilder(
+      listenable: game,
+      builder: (BuildContext context, Widget? child) {
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double plateMax = (constraints.maxHeight * 0.55).clamp(
+              80.0,
+              constraints.maxHeight,
+            );
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.gutter,
+                AppSpacing.sm,
+                AppSpacing.gutter,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (game.phase == BuzzPhase.ready) ...<Widget>[
+                    Text(
+                      MinigamesStrings.buzzRules(game.target),
+                      style: AppTypography.textTheme.titleLarge?.copyWith(
+                        color: AppColors.brassSoft,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      MinigamesStrings.buzzRulesHint,
+                      style: AppTypography.textTheme.bodySmall,
+                    ),
+                  ],
+                  // The countdown is the one screen that asks for a centred numeral
+                  // on a full-bleed field by name, and the frame records that as a
+                  // decision rather than an accident: FrameAlign.center is why the
+                  // fill check stands down here, and the empty band scan is opted out
+                  // in the countdown's own test with the same reason.
+                  if (game.phase == BuzzPhase.armed)
+                    // The question takes five ninths of the room and the buzzers four:
+                    // both are bounded, so a long question on a 320dp phone shrinks its
+                    // type instead of pushing the buzzers off the bottom of the phone.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.md,
+                      ),
+                      child: ConstrainedBox(
+                        // The plate sizes to the question, up to a ceiling taken from
+                        // the phone: a long question shrinks its type instead of
+                        // pushing the buzzers off the bottom, and the room the plate
+                        // gives back goes to the buzzers below it.
+                        constraints: BoxConstraints(maxHeight: plateMax),
+                        child: _middle(game, maxHeight: plateMax),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: game.phase == BuzzPhase.countdown
+                          ? ScreenFrame.contentOnly(
+                              content: _middle(game),
+                              align: FrameAlign.center,
+                              padding: false,
+                            )
+                          : _middle(game),
+                    ),
+                  if (game.phase == BuzzPhase.armed)
+                    // The buzzers are the object in this state, so they take the
+                    // height the question plate gave back.
+                    Expanded(
+                      child: Column(
+                        children: <Widget>[
+                          for (
+                            int i = 0;
+                            i < game.players.length;
+                            i++
+                          ) ...<Widget>[
+                            if (i > 0) const SizedBox(height: AppSpacing.sm),
+                            Expanded(child: _buzzer(game, i, grow: true)),
+                          ],
+                        ],
+                      ),
+                    )
+                  else if (game.phase == BuzzPhase.answering) ...<Widget>[
+                    // Nobody can buzz while one player answers, so the two
+                    // buzzers become one line of score. As two rows they took the
+                    // height the question needed and pushed the second player's
+                    // row off the bottom of the phone. The gap above it keeps the
+                    // line off the judge buttons, and it is the last thing on the
+                    // screen, so it is the thing a short phone would clip.
+                    const SizedBox(height: AppSpacing.xs),
+                    _answerScoreBar(game),
+                  ] else if (game.phase != BuzzPhase.finished) ...<Widget>[
+                    for (int i = 0; i < game.players.length; i++) ...<Widget>[
+                      if (i > 0) const SizedBox(height: AppSpacing.sm),
+                      _buzzer(game, i),
+                    ],
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _middle(BuzzGame game, {double? maxHeight}) {
+    switch (game.phase) {
+      case BuzzPhase.ready:
+        return Center(child: _startButton());
+      case BuzzPhase.countdown:
+        // The numeral is the whole state, so it is sized from the field it is
+        // given rather than from the type scale: at a fixed 120 it sat in the
+        // middle of a full-bleed field with a quarter of the field empty above it
+        // and another quarter below.
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double size = (constraints.maxHeight * 0.98).clamp(
+              AppTypeSize.countdown,
+              constraints.maxWidth * 0.92,
+            );
+            return Center(
+              child: Text(
+                arNum(_count),
+                style: AppTypography.textTheme.displayLarge?.copyWith(
+                  fontSize: size,
+                  height: 0.92,
+                  color: AppColors.brassSoft,
+                ),
+              ),
+            );
+          },
+        );
+      case BuzzPhase.armed:
+        // Armed is the question and nothing else. The plate sizes to the
+        // question and its hint rather than taking the band, because a card the
+        // height of the phone holding two lines is a box of its own background
+        // with the words somewhere in the middle: measured at 31% of its height
+        // with nothing in it. The room the plate gives back goes to the buzzers
+        // below it, which are the thing a hand is aiming at in this state.
+        return MiniPlate(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final TextStyle style = AppTypography.textTheme.headlineMedium!;
+              final double room = (maxHeight ?? constraints.maxHeight) - 56;
+              final double size = fitSizeForBlock(
+                game.question.question,
+                style,
+                constraints.maxWidth,
+                room.clamp(40.0, room.isFinite ? room : 400.0),
+                min: AppTypeSize.tiny,
+                max: AppTypeSize.clock,
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    game.question.question,
+                    textAlign: TextAlign.center,
+                    style: style.copyWith(fontSize: size, height: 1.25),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    MinigamesStrings.buzzArmedHint,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                      color: AppColors.brassSoft,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      case BuzzPhase.answering:
+        return _answering(game);
+      case BuzzPhase.finished:
+        return Center(child: _finishCard(game));
+    }
+  }
+
+  Widget _answering(BuzzGame game) {
+    final BuzzPlayer player = game.players[game.buzzer ?? 0];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          MinigamesStrings.buzzAnswering(player.name, game.steal),
+          textAlign: TextAlign.center,
+          style: AppTypography.textTheme.titleLarge?.copyWith(
+            color: AppColors.brass,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        // The clock shrinks with the room it has: at a fixed 116 it took the
+        // height the question and the judge buttons needed on a 320dp phone.
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double size = constraints.maxWidth < 360 ? 96 : 116;
+            return Center(
+              child: MiniClock(
+                left: _answerLeft,
+                total: _answerSeconds,
+                size: size,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+        // The question fills the room it shares with the answer, and the answer
+        // keeps the height it needs: two elastic children, so a short phone takes
+        // the height out of both instead of overflowing the column.
+        Expanded(
+          child: MiniPlate(
+            fill: true,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final TextStyle style = AppTypography.textTheme.headlineMedium!;
+                final double size = fitSizeForBlock(
+                  game.question.question,
+                  style,
+                  constraints.maxWidth,
+                  constraints.maxHeight,
+                  min: AppTypeSize.tiny,
+                  max: AppTypeSize.countdown,
+                );
+                return Center(
+                  child: Text(
+                    game.question.question,
+                    textAlign: TextAlign.center,
+                    style: style.copyWith(fontSize: size, height: 1.3),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Expanded(
+          child: Center(
+            child: game.revealed
+                // The answer is what the two players are judging, so it is the
+                // second biggest thing on the screen after the question, and it
+                // takes the room it is given instead of sitting in the middle of
+                // it at the size of ordinary text.
+                ? LayoutBuilder(
+                    builder:
+                        (BuildContext context, BoxConstraints constraints) {
+                          final TextStyle style =
+                              AppTypography.textTheme.displayLarge!;
+                          final double size = fitSizeForWidestWord(
+                            game.question.answer,
+                            style,
+                            constraints.maxWidth,
+                            min: AppTypeSize.statement,
+                            max: (constraints.maxHeight * 0.8).clamp(
+                              AppTypeSize.statement,
+                              AppTypeSize.countdown * 1.4,
+                            ),
+                          );
+                          return Text(
+                            game.question.answer,
+                            textAlign: TextAlign.center,
+                            style: style.copyWith(
+                              fontSize: size,
+                              height: 1.1,
+                              color: AppColors.brassSoft,
+                            ),
+                          );
+                        },
+                  )
+                : _plainButton(MinigamesStrings.buzzReveal, () {
+                    game.reveal();
+                    unawaited(SoundService.instance.play(SoundCue.tap));
+                  }),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _judgeButton(
+                MinigamesStrings.buzzCorrect,
+                Icons.check_rounded,
+                AppColors.success,
+                () => _judge(true),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _judgeButton(
+                MinigamesStrings.buzzWrong,
+                Icons.close_rounded,
+                AppColors.danger,
+                () => _judge(false),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buzzer(BuzzGame game, int index, {bool grow = false}) {
+    // The far player's buzzer is turned half a turn: the two of them are sitting
+    // across the phone from each other, not side by side.
+    return MiniFacing(
+      far: index == 1,
+      child: _buzzerBody(game, index, grow: grow),
+    );
+  }
+
+  /// The two players as one line while a question is being answered: who has
+  /// what, and who is out of this question. The buzzers are dead in this state,
+  /// so they have no business taking two hundred pixels of it.
+  Widget _answerScoreBar(BuzzGame game) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < game.players.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      game.players[i].name,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.textTheme.titleMedium?.copyWith(
+                        color: game.buzzer == i
+                            ? AppColors.brassSoft
+                            : AppColors.creamMuted,
+                      ),
+                    ),
+                  ),
+                  if (game.locked[i]) ...<Widget>[
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      MinigamesStrings.buzzLocked,
+                      style: AppTypography.textTheme.labelSmall?.copyWith(
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    arNum(game.players[i].score),
+                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                      color: AppColors.brass,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buzzerBody(BuzzGame game, int index, {required bool grow}) {
+    final BuzzPlayer player = game.players[index];
+    final bool locked = game.locked[index];
+    final bool live =
+        game.phase == BuzzPhase.countdown || game.phase == BuzzPhase.armed;
+    final bool hasIt =
+        game.phase == BuzzPhase.answering && game.buzzer == index;
+    final Color border = locked
+        ? AppColors.danger.withValues(alpha: 0.55)
+        : live || hasIt
+        ? AppColors.brass
+        : AppColors.brassDeep.withValues(alpha: 0.6);
+    final Color surface = hasIt
+        ? AppColors.brass.withValues(alpha: 0.16)
+        : live
+        ? AppColors.brass.withValues(alpha: 0.12)
+        : AppColors.surfaceRaised.withValues(alpha: 0.9);
+    // The card is a plate, so the plate check measures it: a big buzzer with its
+    // label in the middle and 75% of its own height empty is the same defect as a
+    // big question card with one line in it, and it needs the same guard.
+    return Opacity(
+      opacity: locked ? 0.75 : 1,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: live ? () => _buzz(index) : null,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: MiniPlate(
+            fill: grow,
+            surface: surface,
+            border: border,
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: grow ? AppSpacing.md : AppSpacing.sm,
+            ),
+            child: grow
+                ? LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints constraints) {
+                      // The card is big because a hand aims at it under pressure,
+                      // so what is in it grows with it: the name on top, the tap
+                      // word as the biggest thing in the card, the score under it.
+                      final double h = constraints.maxHeight;
+                      final double name = (h * 0.16).clamp(18.0, 36.0);
+                      final double tap = (h * 0.34).clamp(26.0, 110.0);
+                      final double score = (h * 0.18).clamp(16.0, 44.0);
+                      return SizedBox.expand(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Text(
+                              player.name,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontSize: name,
+                                    color: locked
+                                        ? AppColors.creamMuted
+                                        : AppColors.cream,
+                                  ),
+                            ),
+                            Text(
+                              locked
+                                  ? MinigamesStrings.buzzLocked
+                                  : MinigamesStrings.buzzTap,
+                              textAlign: TextAlign.center,
+                              style: AppTypography.textTheme.displayLarge
+                                  ?.copyWith(
+                                    fontSize: tap,
+                                    height: 1.0,
+                                    color: locked
+                                        ? AppColors.danger
+                                        : AppColors.brassSoft,
+                                  ),
+                            ),
+                            // A locked-out player keeps the reason: the label
+                            // alone says what happened, not why.
+                            if (locked)
+                              Text(
+                                MinigamesStrings.buzzLockedWhy,
+                                textAlign: TextAlign.center,
+                                style: AppTypography.textTheme.labelSmall
+                                    ?.copyWith(color: AppColors.danger),
+                              ),
+                            Text(
+                              arNum(player.score),
+                              textAlign: TextAlign.center,
+                              style: AppTypography.textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontSize: score,
+                                    color: AppColors.brass,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  )
+                : _compactBuzzer(player, locked: locked, live: live),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The buzzer in the states where it is a row of information rather than a
+  /// target: a name, what it means, and the score.
+  Widget _compactBuzzer(
+    BuzzPlayer player, {
+    required bool locked,
+    required bool live,
+  }) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                player.name,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.textTheme.titleLarge,
+              ),
+              if (locked)
+                Row(
+                  children: <Widget>[
+                    Text(
+                      MinigamesStrings.buzzLocked,
+                      style: AppTypography.textTheme.labelMedium?.copyWith(
+                        color: AppColors.danger,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        MinigamesStrings.buzzLockedWhy,
+                        style: AppTypography.textTheme.labelSmall?.copyWith(
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  live ? MinigamesStrings.buzzTap : '',
+                  style: live
+                      ? AppTypography.textTheme.titleMedium?.copyWith(
+                          color: AppColors.brassSoft,
+                        )
+                      : AppTypography.textTheme.labelSmall?.copyWith(
+                          color: AppColors.creamMuted,
+                        ),
+                ),
+            ],
+          ),
+        ),
+        Text(
+          arNum(player.score),
+          style: AppTypography.textTheme.headlineMedium?.copyWith(
+            color: AppColors.brass,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _startButton() {
+    return _plainButton(MinigamesStrings.buzzStart, () {
+      final BuzzGame? game = _game;
+      if (game == null) {
+        return;
+      }
+      setState(() {});
+      _runCountdown();
+    }, primary: true);
+  }
+
+  Widget _plainButton(
+    String label,
+    VoidCallback onTap, {
+    bool primary = false,
+  }) {
+    return Material(
+      color: primary
+          ? AppColors.brass.withValues(alpha: 0.18)
+          : AppColors.surfaceHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(
+          color: primary ? AppColors.brass : AppColors.hairlineStrong,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56, minWidth: 160),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Text(
+            label,
+            style: AppTypography.textTheme.titleMedium?.copyWith(
+              color: primary ? AppColors.brassSoft : AppColors.creamDim,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _judgeButton(
+    String label,
+    IconData icon,
+    Color colour,
+    VoidCallback onTap,
+  ) {
+    return Material(
+      color: colour.withValues(alpha: 0.16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: colour.withValues(alpha: 0.9)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(icon, size: 20, color: colour),
+              const SizedBox(width: AppSpacing.xs),
+              Text(label, style: AppTypography.textTheme.titleMedium),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _finishCard(BuzzGame game) {
+    final BuzzPlayer? winner = game.winner;
+    // A result is a slip, not a wall: the card is the size of what it says and
+    // sits in the middle of the band. Filling the band left the winner and the
+    // two score rows in the top half of a bordered box the height of the phone.
+    return MiniPlate(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            winner == null
+                ? MinigamesStrings.tfDraw
+                : MinigamesStrings.buzzWinner(winner.name),
+            textAlign: TextAlign.center,
+            style: AppTypography.textTheme.displayLarge?.copyWith(
+              color: AppColors.brassSoft,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          for (final BuzzPlayer player in game.players)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      player.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.textTheme.titleLarge,
+                    ),
+                  ),
+                  Text(
+                    arNum(player.score),
+                    style: AppTypography.textTheme.headlineMedium?.copyWith(
+                      color: AppColors.brass,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _plainButton(
+                  MinigamesStrings.roadAgain,
+                  _restart,
+                  primary: true,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _plainButton(MinigamesStrings.backToMenu, widget.onExit),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

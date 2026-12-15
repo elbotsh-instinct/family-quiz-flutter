@@ -1,0 +1,57 @@
+import 'package:material_ui/material_ui.dart';
+
+/// The table's numbers, in one place.
+///
+/// Every duration here is a row of the design page's motion table; nothing in
+/// this screen invents a time of its own. A test reads these constants, so a
+/// change here and a change on the page cannot drift apart silently.
+abstract final class MillionaireTiming {
+  /// The chosen plate turns amber and its edge glows.
+  static const Duration tap = Duration(milliseconds: 150);
+
+  /// The host's bubble rises and «نهائي / غيّر» appear.
+  static const Duration bubble = Duration(milliseconds: 180);
+
+  /// The studio band and the ambient glow fall to 20% light. The question bar
+  /// and the four plates keep their light; the chosen plate breathes 90–100%.
+  static const Duration dim = Duration(milliseconds: 600);
+
+  /// The silence, after the dim finishes.
+  static const Duration silence = Duration(milliseconds: 2400);
+
+  /// One heartbeat, and the gap between the two.
+  static const Duration beat = Duration(milliseconds: 220);
+  static const Duration beatGap = Duration(milliseconds: 900);
+
+  /// The wrong plate fades to 35%.
+  static const Duration wrongFade = Duration(milliseconds: 300);
+
+  /// The right plate: three flashes of 160 on and 120 off.
+  static const Duration flashOn = Duration(milliseconds: 160);
+  static const Duration flashOff = Duration(milliseconds: 120);
+  static const Duration flash = Duration(milliseconds: 840);
+
+  /// How long the reveal holds before the run moves on.
+  static const Duration revealHold = Duration(milliseconds: 700);
+
+  /// A wrong answer holds the board longer than a right one: the right answer
+  /// has to be readable before the screen changes to the loss, or the player is
+  /// told he lost without being shown what won.
+  static const Duration wrongHold = Duration(milliseconds: 2000);
+
+  /// The host's line when a lifeline is spent.
+  static const Duration hostSpent = Duration(milliseconds: 2600);
+
+  /// The host's line when a safe haven is reached: long enough to read a rule,
+  /// short enough not to hold the game.
+  static const Duration hostSafeHaven = Duration(milliseconds: 3400);
+
+  /// The question bar changing to the next one.
+  static const Duration questionSwap = Duration(milliseconds: 300);
+
+  /// The cheque: it drops and settles with one small bounce. The only overshoot
+  /// on the page, and the reason the end of a run reads as a stamp rather than
+  /// as a fade.
+  static const Duration cheque = Duration(milliseconds: 340);
+  static const Cubic chequeCurve = Cubic(0.34, 1.56, 0.64, 1);
+}
