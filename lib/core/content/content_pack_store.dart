@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:family_quiz/core/bank/bank_loader.dart';
 import 'package:family_quiz/core/content/content_manifest.dart';
+import 'package:family_quiz/core/net/secure_url.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The most a pack may unpack to, whatever the download weighed.
@@ -30,10 +32,31 @@ abstract interface class ContentFetcher {
   });
 }
 
-/// The real fetcher: `dart:io`, no package, a 20 s connect timeout, and any
-/// status other than 200 is an error rather than a body to parse.
+/// The real fetcher: `dart:io`, no package, and it gives up rather than wait
+/// forever.
+///
+/// Three limits, because a phone on a bad network is the normal case and not an
+/// error: [connectTimeout] to reach the server, [idleTimeout] between two
+/// chunks, and [totalTimeout] for the whole body. A server that goes quiet or
+/// trickles is dropped instead of holding the download open until the app is
+/// killed.
+///
+/// Redirects are followed by hand, up to [maxRedirects], and each hop has to
+/// stay on https. `HttpClient` would follow them by itself, including a hop
+/// that leaves TLS, so following by hand is the only way the url rule means
+/// anything: the manifest is https, and the pack it points at has to be too.
 class HttpClientContentFetcher implements ContentFetcher {
-  const HttpClientContentFetcher();
+  const HttpClientContentFetcher({
+    this.connectTimeout = const Duration(seconds: 20),
+    this.idleTimeout = const Duration(seconds: 30),
+    this.totalTimeout = const Duration(minutes: 10),
+    this.maxRedirects = 5,
+  });
+
+  final Duration connectTimeout;
+  final Duration idleTimeout;
+  final Duration totalTimeout;
+  final int maxRedirects;
 
   @override
   Future<Uint8List> fetch(
@@ -41,28 +64,69 @@ class HttpClientContentFetcher implements ContentFetcher {
     void Function(int received, int? total)? onProgress,
     int? maxBytes,
   }) async {
-    final HttpClient client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    final HttpClient client = HttpClient()..connectionTimeout = connectTimeout;
     try {
-      final HttpClientRequest request = await client.getUrl(url);
-      final HttpClientResponse response = await request.close();
-      if (response.statusCode != HttpStatus.ok) {
-        throw ContentPackException('تحميل المحتوى رجع ${response.statusCode} من ${url.host}');
-      }
-      final int? total = response.contentLength > 0 ? response.contentLength : null;
-      final BytesBuilder builder = BytesBuilder(copy: false);
-      await for (final List<int> chunk in response) {
-        builder.add(chunk);
-        if (maxBytes != null && builder.length > maxBytes) {
-          throw const ContentPackException('المحتوى أكبر من المتوقع، وقفنا التحميل');
-        }
-        onProgress?.call(builder.length, total);
-      }
-      return builder.takeBytes();
+      return await _download(client, url, onProgress: onProgress, maxBytes: maxBytes).timeout(
+        totalTimeout,
+        onTimeout: () {
+          // Closing the client is what actually stops the transfer; the future
+          // alone would leave the socket open.
+          client.close(force: true);
+          throw const ContentPackException('التحميل خد وقت أطول من المسموح، وقفناه');
+        },
+      );
     } on SocketException catch (error) {
       throw ContentPackException('مش قادرين نوصل للسيرفر: ${error.message}');
+    } on TimeoutException {
+      throw const ContentPackException('السيرفر وقف يبعت، وقفنا التحميل');
     } finally {
       client.close(force: true);
     }
+  }
+
+  Future<Uint8List> _download(
+    HttpClient client,
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async {
+    Uri target = url;
+    HttpClientResponse response;
+    for (int hop = 0; ; hop += 1) {
+      final HttpClientRequest request = await client.getUrl(target);
+      request.followRedirects = false;
+      response = await request.close();
+      final int code = response.statusCode;
+      if (code < 300 || code >= 400) {
+        if (code != HttpStatus.ok) {
+          throw ContentPackException('تحميل المحتوى رجع $code من ${target.host}');
+        }
+        break;
+      }
+      final String? location = response.headers.value(HttpHeaders.locationHeader);
+      if (location == null) {
+        throw ContentPackException('تحويل من غير عنوان من ${target.host}');
+      }
+      if (hop >= maxRedirects) {
+        throw const ContentPackException('تحويلات أكتر من المسموح، وقفنا التحميل');
+      }
+      final Uri next = target.resolve(location);
+      if (!isSecureDownloadUrl(next)) {
+        throw ContentPackException('التحويل بيخرج من https إلى ${next.scheme}://${next.host}');
+      }
+      target = next;
+    }
+
+    final int? total = response.contentLength > 0 ? response.contentLength : null;
+    final BytesBuilder builder = BytesBuilder(copy: false);
+    await for (final List<int> chunk in response.timeout(idleTimeout)) {
+      builder.add(chunk);
+      if (maxBytes != null && builder.length > maxBytes) {
+        throw const ContentPackException('المحتوى أكبر من المتوقع، وقفنا التحميل');
+      }
+      onProgress?.call(builder.length, total);
+    }
+    return builder.takeBytes();
   }
 }
 
