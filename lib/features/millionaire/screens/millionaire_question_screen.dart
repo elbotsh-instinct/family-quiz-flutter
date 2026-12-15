@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:family_quiz/features/characters/character_beat.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/characters/widgets/character_sprite.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
 import 'package:family_quiz/features/millionaire/millionaire_audience.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
+import 'package:family_quiz/features/millionaire/millionaire_friend.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/millionaire_money.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
@@ -58,6 +61,22 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   );
 
   bool _polled = false;
+
+  /// The friend's note, written out a character at a time.
+  late final AnimationController _friendType = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 60 * MillionaireTiming.friendType),
+  );
+
+  /// Two pulses of the suggested plate's outline.
+  late final AnimationController _friendPulse = AnimationController(
+    vsync: this,
+    duration: MillionaireTiming.friendPulse * 2,
+  );
+
+  FriendCall? _friendShown;
+  String? _friendText;
+  Timer? _friendTimer;
 
   late final AnimationController _bubble = AnimationController(
     vsync: this,
@@ -117,9 +136,12 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _silenceTimer?.cancel();
     _revealTimer?.cancel();
     _hostTimer?.cancel();
+    _friendTimer?.cancel();
     _dim.dispose();
     _bars.dispose();
     _settle.dispose();
+    _friendType.dispose();
+    _friendPulse.dispose();
     _bubble.dispose();
     _breathe.dispose();
     _flash.dispose();
@@ -229,19 +251,31 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _polled = false;
     _bars.value = 0;
     _settle.value = 0;
+    _friendTimer?.cancel();
+    _friendShown = null;
+    _friendText = null;
+    _friendType.value = 0;
+    _friendPulse.value = 0;
   }
 
   /// Spends a lifeline. The engine owns what it does; this owns the moment it
   /// is spent, which is the part the player remembers: the host says the help
   /// is gone, and the medal walks its strike line out.
   void _useLifeline(MillionaireLifeline lifeline) {
-    if (!_game.useLifeline(lifeline)) {
+    final LifelineResult result = _game.useLifeline(lifeline);
+    if (result == LifelineResult.unavailable) {
       return;
     }
     _bubble.value = 0;
     _sfx.play(MillionaireCue.lifeline);
     if (lifeline == MillionaireLifeline.audience) {
       _sfx.play(MillionaireCue.crowdMurmur);
+    }
+    if (lifeline == MillionaireLifeline.phone) {
+      // The note is the moment: he is either writing an answer or apologising.
+      // An apology costs nothing, and the medal greys for this question only.
+      _startFriendNote();
+      return;
     }
     const List<String> lines = MillionaireStrings.hostSpent;
     final String line = lines[(_game.rung - 1) % lines.length];
@@ -268,6 +302,64 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       return;
     }
     _game.lock();
+  }
+
+  /// What the friend wrote, as one written line.
+  String _writtenLine(FriendCall call) {
+    final MillionaireQuestion? question = _game.question;
+    final String id = question?.id ?? '';
+    String pick(List<String> lines) =>
+        lines[(millionaireKnowability(id) * lines.length).floor().clamp(0, lines.length - 1)];
+    switch (call) {
+      case FriendAnswered(:final FriendRegister register):
+        final List<String> lines = switch (register) {
+          FriendRegister.confident => MillionaireStrings.friendConfident,
+          FriendRegister.hedging => MillionaireStrings.friendHedging,
+          FriendRegister.guessing => MillionaireStrings.friendGuessing,
+        };
+        // If the crowd was already polled, he has an opinion about it.
+        final List<int>? shares = _game.audience;
+        if (shares != null && shares.isNotEmpty) {
+          final int top = shares.indexOf(shares.reduce((int a, int b) => a > b ? a : b));
+          return pick(call.index == top
+              ? MillionaireStrings.friendWithCrowd
+              : MillionaireStrings.friendAgainstCrowd);
+        }
+        return pick(lines);
+      case FriendEliminated():
+        return pick(MillionaireStrings.friendEliminate);
+      case FriendRefused():
+        return pick(MillionaireStrings.friendRefuse);
+    }
+  }
+
+  void _startFriendNote() {
+    final FriendCall? call = _game.friendCall;
+    if (call == null) {
+      return;
+    }
+    final String text = _writtenLine(call);
+    _friendType.duration = Duration(milliseconds: text.length * MillionaireTiming.friendType);
+    setState(() {
+      _friendShown = call;
+      _friendText = text;
+    });
+    _friendType.forward(from: 0);
+    if (call is FriendAnswered) {
+      _friendPulse.forward(from: 0);
+    }
+    final Duration hold = call is FriendRefused
+        ? const Duration(milliseconds: 1600)
+        : MillionaireTiming.friendHold;
+    _friendTimer?.cancel();
+    _friendTimer = Timer(hold, () {
+      if (mounted) {
+        setState(() {
+          _friendShown = null;
+          _friendText = null;
+        });
+      }
+    });
   }
 
   /// The bars have filled. The room settles, the leader bounces once, and the
@@ -485,7 +577,24 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
                 ),
               ),
             ),
-            if (_game.phone != null) _FriendCard(choice: question.choices[_game.phone!]),
+            if (_friendShown != null && _friendText != null)
+              AnimatedBuilder(
+                animation: _friendType,
+                builder: (BuildContext context, Widget? child) => _FriendNote(
+                  text: _friendText!,
+                  written: _friendType.value,
+                  writing: _friendType.isAnimating,
+                  // A short or narrow phone cannot give the note 60 px without
+                  // taking them from the plates, so it gets 40: a 32 avatar, the
+                  // same 13 pt text and less padding around it.
+                  height: narrow || size.height < 720 ? 33 : 60,
+                  avatar: narrow || size.height < 720 ? 28 : 40,
+                  fontSize: narrow || size.height < 720 ? 13 : 15,
+                  character: _friendShown is FriendAnswered
+                      ? CharacterId.girl
+                      : CharacterId.youngMan,
+                ),
+              ),
             for (int i = 0; i < 4; i++)
               // The poll is the only thing that needs a second clock, so a board
               // with no poll in it keeps the tree it always had: an extra
@@ -618,7 +727,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   }
 
   Widget _plate(int index, MillionaireQuestion question, double height, double fontSize) {
-    return _ChoicePlate(
+    final Widget plate = _ChoicePlate(
       height: height,
       fontSize: fontSize,
       label: question.choices[index],
@@ -629,6 +738,36 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       barLift: _barLift(index),
       duration: _revealing ? MillionaireTiming.wrongFade : MillionaireTiming.tap,
       onTap: _game.canPick && !_game.removed.contains(index) ? () => _pick(index) : null,
+    );
+    if (index != _game.phone || _friendShown is! FriendAnswered) {
+      return plate;
+    }
+    // The suggested plate's outline pulses twice: a line of text that names an
+    // answer and a plate that does not move are easy to miss on a phone that is
+    // being held across a table.
+    return AnimatedBuilder(
+      animation: _friendPulse,
+      builder: (BuildContext context, Widget? child) => Stack(
+        children: <Widget>[
+          child!,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: _friendPulse.value == 0
+                    ? 0
+                    : (1 - (_friendPulse.value * 2 % 1)).clamp(0.0, 1.0) * 0.9,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: MillionairePalette.amber, width: 2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      child: plate,
     );
   }
 
@@ -921,50 +1060,129 @@ class _ChoicePlate extends StatelessWidget {
   }
 }
 
-class _FriendCard extends StatelessWidget {
-  const _FriendCard({required this.choice});
+/// The friend, written rather than spoken.
+///
+/// Generated voice is cancelled for this game, so the note must not look like it
+/// is waiting for audio: no waveform, no play button, no listening beat. What
+/// carries the person is the avatar and the words arriving one at a time.
+class _FriendNote extends StatelessWidget {
+  const _FriendNote({
+    required this.text,
+    required this.written,
+    required this.writing,
+    required this.height,
+    required this.avatar,
+    required this.fontSize,
+    required this.character,
+  });
 
-  final String choice;
+  final String text;
+
+  /// How much of [text] has been written, 0 to 1.
+  final double written;
+
+  /// True while the characters are still arriving, which is when the three dots
+  /// pulse.
+  final bool writing;
+
+  final double height;
+  final double avatar;
+  final double fontSize;
+  final CharacterId character;
 
   @override
   Widget build(BuildContext context) {
+    final double pad = height < 50 ? 2 : 6;
+    final int shown = (text.length * written).round().clamp(0, text.length);
     return Semantics(
-      label: '${MillionaireStrings.phoneTitle}: $choice',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: MillionairePalette.cream.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: MillionairePalette.amber.withValues(alpha: 0.5)),
-        ),
+      label: '${MillionaireStrings.phoneTitle}: $text',
+      child: SizedBox(
+        height: height,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const Icon(Icons.phone_in_talk_rounded, size: 14, color: MillionairePalette.amber),
-            const SizedBox(width: 6),
-            const Text(
-              MillionaireStrings.phoneLead,
-              style: TextStyle(
-                color: MillionairePalette.amber,
-                fontSize: MillionaireType.label,
-                fontWeight: FontWeight.w800,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: avatar,
+                height: avatar,
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  child: CharacterSprite(
+                    id: character,
+                    beat: CharacterBeat.tension,
+                    height: avatar * 2,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                choice,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: MillionairePalette.cream,
-                  fontSize: MillionaireType.body,
-                  fontWeight: FontWeight.w700,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: pad),
+                decoration: BoxDecoration(
+                  color: MillionairePalette.cream.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: MillionairePalette.amber.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        text.substring(0, shown),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: MillionairePalette.cream,
+                          fontSize: fontSize,
+                          height: height < 50 ? 1.15 : 1.25,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (writing) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _WritingDots(progress: written),
+                    ],
+                  ],
                 ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Three dots, so the bubble reads as someone typing rather than as a note that
+/// arrived whole.
+class _WritingDots extends StatelessWidget {
+  const _WritingDots({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (int i = 0; i < 3; i++)
+          Padding(
+            padding: const EdgeInsets.only(left: 2),
+            child: Opacity(
+              opacity: 0.25 + 0.75 * (((progress * 6) + i / 3) % 1),
+              child: Container(
+                width: 4,
+                height: 4,
+                decoration: const BoxDecoration(
+                  color: MillionairePalette.amber,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:family_quiz/features/millionaire/millionaire_audience.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
+import 'package:family_quiz/features/millionaire/millionaire_friend.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,18 @@ enum MillionairePhase {
 
   /// The run is over: won, walked away, or lost.
   finished,
+}
+
+/// What a lifeline did.
+enum LifelineResult {
+  /// It did its job and is now spent.
+  spent,
+
+  /// The friend had nothing and said so. Nothing is spent.
+  refused,
+
+  /// Already used, not in this run, or nothing to do on this question.
+  unavailable,
 }
 
 /// The game of one run: the ladder, the question on it, the four choices, the
@@ -75,7 +88,14 @@ class MillionaireGame extends ChangeNotifier {
   final Set<MillionaireLifeline> _used = <MillionaireLifeline>{};
   final Set<int> _removed = <int>{};
   List<int>? _audience;
-  int? _phone;
+  /// What the friend on the phone said, or null before anyone called him.
+  FriendCall? _friend;
+
+  /// The question a friend refused to help on. An apology greys the medal for
+  /// that question and gives the lifeline back on the next one: a refusal that
+  /// cost the lifeline would read as a bug, and a free retry on the same
+  /// question would be the exploit.
+  String? _friendRefusedFor;
   bool _hintShown = false;
 
   String _hostLine = '';
@@ -111,7 +131,11 @@ class MillionaireGame extends ChangeNotifier {
   List<int>? get audience => _audience;
 
   /// The one answer التليفون suggests.
-  int? get phone => _phone;
+  /// The answer he named, if he named one. The plate highlight and the saved
+  /// format read this.
+  int? get phone => _friend is FriendAnswered ? (_friend! as FriendAnswered).index : null;
+
+  FriendCall? get friendCall => _friend;
 
   bool get hintShown => _hintShown;
 
@@ -119,7 +143,9 @@ class MillionaireGame extends ChangeNotifier {
 
   bool get isOver => _phase == MillionairePhase.finished;
 
-  bool isUsed(MillionaireLifeline lifeline) => _used.contains(lifeline);
+  bool isUsed(MillionaireLifeline lifeline) => lifeline == MillionaireLifeline.phone
+      ? _used.contains(lifeline) || _friendRefusedFor == question?.id
+      : _used.contains(lifeline);
 
   /// True while the answer can still be changed.
   bool get canPick => _phase == MillionairePhase.asking;
@@ -208,7 +234,7 @@ class MillionaireGame extends ChangeNotifier {
     _chosen = null;
     _removed.clear();
     _audience = null;
-    _phone = null;
+    _friend = null;
     _hintShown = false;
     _speakAsk();
     notifyListeners();
@@ -230,15 +256,15 @@ class MillionaireGame extends ChangeNotifier {
   /// Uses a lifeline. Returns false when it is spent, unknown to this run, or
   /// has nothing to do on this question — a lifeline never silently does
   /// nothing.
-  bool useLifeline(MillionaireLifeline lifeline) {
+  LifelineResult useLifeline(MillionaireLifeline lifeline) {
     if (_phase != MillionairePhase.asking ||
         _used.contains(lifeline) ||
         !lifelines.contains(lifeline)) {
-      return false;
+      return LifelineResult.unavailable;
     }
     final MillionaireQuestion? current = question;
     if (current == null) {
-      return false;
+      return LifelineResult.unavailable;
     }
     switch (lifeline) {
       case MillionaireLifeline.choices:
@@ -246,12 +272,12 @@ class MillionaireGame extends ChangeNotifier {
         _removeTwoWrong(current);
       case MillionaireLifeline.hint:
         if (!current.hasHint) {
-          return false;
+          return LifelineResult.unavailable;
         }
         _hintShown = true;
       case MillionaireLifeline.change:
         if (!_swapQuestion(current)) {
-          return false;
+          return LifelineResult.unavailable;
         }
       case MillionaireLifeline.audience:
         _audience = millionaireAudiencePoll(
@@ -266,11 +292,31 @@ class MillionaireGame extends ChangeNotifier {
           random: _random,
         );
       case MillionaireLifeline.phone:
-        _phone = _phoneSuggestion(current);
+        final FriendCall call = millionaireFriendCall(
+          questionId: current.id,
+          tier: current.tier,
+          correctIndex: current.correctIndex,
+          removed: _removed,
+          random: _random,
+        );
+        _friend = call;
+        if (call is FriendRefused) {
+          // Nothing was spent: he apologised, the medal greys for this question
+          // and comes back on the next one.
+          _friendRefusedFor = current.id;
+          notifyListeners();
+          return LifelineResult.refused;
+        }
+        if (call is FriendEliminated) {
+          _removed.add(call.index);
+          if (_chosen == call.index) {
+            _chosen = null;
+          }
+        }
     }
     _used.add(lifeline);
     notifyListeners();
-    return true;
+    return LifelineResult.spent;
   }
 
   void _removeTwoWrong(MillionaireQuestion current) {
@@ -302,32 +348,10 @@ class MillionaireGame extends ChangeNotifier {
     _chosen = null;
     _removed.clear();
     _audience = null;
-    _phone = null;
+    _friend = null;
     _hintShown = false;
     _speakAsk();
     return true;
-  }
-
-  /// The one answer a friend on the phone suggests. Better on the easy rungs,
-  /// because that is how a friend behaves.
-  int _phoneSuggestion(MillionaireQuestion current) {
-    final int confidence = switch (current.tier) {
-      'easy' => 80,
-      'medium' => 65,
-      _ => 55,
-    };
-    if (_random.nextInt(100) < confidence) {
-      return current.correctIndex;
-    }
-    final List<int> wrong = <int>[
-      for (int i = 0; i < 4; i++)
-        if (i != current.correctIndex && !_removed.contains(i)) i,
-    ];
-    return wrong.isEmpty ? current.correctIndex : wrong[_random.nextInt(wrong.length)];
-  }
-
-  void _speakAsk() {
-    _hostLine = _line(MillionaireStrings.hostAsk);
   }
 
   String _line(List<String> lines) {
@@ -337,7 +361,39 @@ class MillionaireGame extends ChangeNotifier {
     return MillionaireStrings.withName(lines[_random.nextInt(lines.length)], playerName);
   }
 
-  // ----------------------------------------------------------- persistence
+  void _speakAsk() {
+    _hostLine = _line(MillionaireStrings.hostAsk);
+  }
+
+  /// Reads the friend back, preferring the new shape and falling back to the
+  /// answer index older saves carry.
+  void _restoreFriend(Map<Object?, Object?> raw) {
+    final Object? friend = raw['friend'];
+    if (friend is Map) {
+      final Object? index = friend['index'];
+      final String? register = friend['register'] as String?;
+      switch (friend['kind']) {
+        case 'answered':
+          _friend = FriendAnswered(
+            index as int,
+            FriendRegister.values.firstWhere(
+              (FriendRegister value) => value.name == register,
+              orElse: () => FriendRegister.hedging,
+            ),
+          );
+        case 'eliminated':
+          _friend = FriendEliminated(index as int);
+        case 'refused':
+          _friend = const FriendRefused();
+      }
+      _friendRefusedFor = friend['refusedFor'] as String?;
+      return;
+    }
+    final Object? phone = raw['phone'];
+    if (phone is int) {
+      _friend = FriendAnswered(phone, FriendRegister.hedging);
+    }
+  }
 
   /// Everything a restart needs, and nothing a restart can derive.
   Map<String, Object?> toJson() => <String, Object?>{
@@ -352,7 +408,25 @@ class MillionaireGame extends ChangeNotifier {
     'used': _used.map((MillionaireLifeline lifeline) => lifeline.name).toList(),
     'removed': _removed.toList(),
     'audience': _audience,
-    'phone': _phone,
+    'phone': phone,
+    'friend': _friend == null
+        ? null
+        : <String, Object?>{
+            'kind': switch (_friend!) {
+              FriendAnswered() => 'answered',
+              FriendEliminated() => 'eliminated',
+              FriendRefused() => 'refused',
+            },
+            'index': switch (_friend!) {
+              FriendAnswered(:final int index) => index,
+              FriendEliminated(:final int index) => index,
+              FriendRefused() => null,
+            },
+            'register': _friend is FriendAnswered
+                ? (_friend! as FriendAnswered).register.name
+                : null,
+            'refusedFor': _friendRefusedFor,
+          },
     'hint': _hintShown,
     'dealt': _dealt.toList(),
     'round': _round.questions.map((MillionaireQuestion row) => row.toJson()).toList(),
@@ -413,7 +487,7 @@ class MillionaireGame extends ChangeNotifier {
           .map((Object? value) => value is int ? value : 0)
           .toList(growable: false);
     }
-    game._phone = raw['phone'] as int?;
+    game._restoreFriend(raw);
     for (final Object? id in (raw['dealt'] as List?) ?? const <Object?>[]) {
       if (id is String) {
         game._dealt.add(id);

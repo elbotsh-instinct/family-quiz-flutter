@@ -122,9 +122,19 @@ void main() {
     // waiting for a quiet tree that no longer exists.
     await tester.pump(const Duration(seconds: 1));
 
-    final int suggested = game.phone!;
-    expect(find.text(MillionaireStrings.phoneLead), findsOneWidget);
-    expect(find.text(game.question!.choices[suggested]), findsWidgets);
+    // The friend is a written note now, so the proof is the note on screen and
+    // the plate it names, not a line of lead-in copy.
+    expect(
+      find.byWidgetPredicate(
+        (Widget w) =>
+            w is Semantics && (w.properties.label ?? '').startsWith(MillionaireStrings.phoneTitle),
+      ),
+      findsOneWidget,
+    );
+    final int? suggested = game.phone;
+    if (suggested != null) {
+      expect(find.text(game.question!.choices[suggested]), findsWidgets);
+    }
   });
 
   testWidgets('changing the question swaps it and clears the beats', (WidgetTester tester) async {

@@ -31,7 +31,7 @@ void main() {
     final Set<int> offsets = <int>{};
     for (int seed = 0; seed < 40; seed += 1) {
       final MillionaireGame game = newGame(bank, seed);
-      expect(game.useLifeline(MillionaireLifeline.audience), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.audience), LifelineResult.spent);
       final List<int> votes = game.audience!;
       final int right = game.question!.correctIndex;
       int biggest = -1;
@@ -57,10 +57,10 @@ void main() {
   test('the poll only shares the answers still on the board', () {
     for (int seed = 0; seed < 20; seed += 1) {
       final MillionaireGame game = newGame(bank, seed);
-      expect(game.useLifeline(MillionaireLifeline.fiftyFifty), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.fiftyFifty), LifelineResult.spent);
       final Set<int> removed = game.removed;
       expect(removed.length, 2);
-      expect(game.useLifeline(MillionaireLifeline.audience), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.audience), LifelineResult.spent);
       final List<int> votes = game.audience!;
       for (final int gone in removed) {
         expect(votes[gone], 0, reason: 'an answer off the board gets no share');

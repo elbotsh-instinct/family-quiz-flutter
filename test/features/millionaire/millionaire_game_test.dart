@@ -149,11 +149,11 @@ void main() {
     test('choices takes two wrong answers off the board and never the right one', () {
       final MillionaireGame game = newGame(bank);
       final int right = game.question!.correctIndex;
-      expect(game.useLifeline(MillionaireLifeline.choices), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.choices), LifelineResult.spent);
       expect(game.removed.length, 2);
       expect(game.removed.contains(right), isFalse);
       expect(game.isUsed(MillionaireLifeline.choices), isTrue);
-      expect(game.useLifeline(MillionaireLifeline.choices), isFalse, reason: 'once per run');
+      expect(game.useLifeline(MillionaireLifeline.choices), isNot(LifelineResult.spent), reason: 'once per run');
     });
 
     test('a removed answer cannot be picked', () {
@@ -165,7 +165,7 @@ void main() {
 
     test('the hint is the question own hint', () {
       final MillionaireGame game = newGame(bank);
-      expect(game.useLifeline(MillionaireLifeline.hint), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.hint), LifelineResult.spent);
       expect(game.hintShown, isTrue);
       expect(game.hintText, isNotEmpty);
     });
@@ -174,7 +174,7 @@ void main() {
       final MillionaireGame game = newGame(bank);
       final String before = game.question!.id;
       final String tier = game.question!.tier;
-      expect(game.useLifeline(MillionaireLifeline.change), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.change), LifelineResult.spent);
       expect(game.question!.id, isNot(before));
       expect(game.question!.tier, tier);
     });
@@ -183,7 +183,7 @@ void main() {
       final MillionaireGame game = newGame(bank);
       game.pick(game.question!.correctIndex);
       game.lock();
-      expect(game.useLifeline(MillionaireLifeline.hint), isFalse);
+      expect(game.useLifeline(MillionaireLifeline.hint), isNot(LifelineResult.spent));
     });
 
     test('the classic set can be switched on without touching the engine', () {
@@ -197,14 +197,14 @@ void main() {
           MillionaireLifeline.phone,
         ],
       );
-      expect(game.useLifeline(MillionaireLifeline.choices), isFalse, reason: 'not in this run');
-      expect(game.useLifeline(MillionaireLifeline.fiftyFifty), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.choices), isNot(LifelineResult.spent), reason: 'not in this run');
+      expect(game.useLifeline(MillionaireLifeline.fiftyFifty), LifelineResult.spent);
       expect(game.removed.length, 2);
-      expect(game.useLifeline(MillionaireLifeline.audience), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.audience), LifelineResult.spent);
       expect(game.audience, isNotNull);
       expect(game.audience!.length, 4);
       expect(game.audience!.reduce((int a, int b) => a + b), 100);
-      expect(game.useLifeline(MillionaireLifeline.phone), isTrue);
+      expect(game.useLifeline(MillionaireLifeline.phone), LifelineResult.spent);
       expect(game.phone, isNotNull);
     });
   });

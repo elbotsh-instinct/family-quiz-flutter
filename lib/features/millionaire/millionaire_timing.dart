@@ -64,4 +64,15 @@ abstract final class MillionaireTiming {
   static const Duration audienceStagger = Duration(milliseconds: 120);
   static const Duration audienceSettle = Duration(milliseconds: 120);
   static const Duration audienceHost = Duration(milliseconds: 2000);
+
+  /// How long the friend's note stays once it has been written.
+  static const Duration friendHold = Duration(milliseconds: 2200);
+
+  /// One pulse of the suggested plate's outline. Two of these.
+  static const Duration friendPulse = Duration(milliseconds: 220);
+
+  /// Milliseconds per character of the note. The only one in this mode that is
+  /// not a whole [Duration], and it lives here so the motion table is in one
+  /// place.
+  static const int friendType = 28;
 }
