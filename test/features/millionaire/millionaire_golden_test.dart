@@ -5,6 +5,8 @@ import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/widgets/warm_background.dart';
+import 'package:family_quiz/features/characters/character_atlas.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/millionaire_money.dart';
@@ -71,6 +73,10 @@ void main() {
   setUpAll(() async {
     await loadTestFonts();
     bank = loadBank();
+    // The host draws himself from the character atlas, and a decode is real
+    // async work that a widget test's fake clock never finishes: without this
+    // the host was simply missing from every capture of a screen he stands on.
+    await CharacterAtlasCache.instance.preload(<CharacterId>[CharacterId.host]);
   });
 
   testWidgets('start screen at 412x915', (WidgetTester tester) async {
