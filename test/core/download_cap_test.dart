@@ -38,7 +38,19 @@ class _Fetcher implements ContentFetcher {
 Uint8List buildPack({List<int>? filler}) {
   final Archive archive = Archive();
   final List<int> bank = utf8.encode(
-    jsonEncode(<String, Object?>{'version': 'v450', 'cats': <Object?>[]}),
+    jsonEncode(<String, Object?>{
+      'version': 'v450',
+      'cats': <Object?>[
+        <String, Object?>{
+          'name': 'دين',
+          'easy': <Object?>[
+            <String, Object?>{'q': 'سؤال', 'ch': <String>['أ', 'ب'], 'a': 'أ', 'id': 'c01-0001'},
+          ],
+          'medium': <Object?>[],
+          'hard': <Object?>[],
+        },
+      ],
+    }),
   );
   archive.addFile(ArchiveFile('bank.json', bank.length, bank));
   if (filler != null) {

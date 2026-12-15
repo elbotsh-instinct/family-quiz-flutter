@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
+import 'package:family_quiz/core/bank/bank_loader.dart';
 import 'package:family_quiz/core/content/content_manifest.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -245,6 +246,16 @@ class ContentPackStore {
         'البنك جوه المحتوى نسخته $inside والمنيفست بيقول ${manifest.version}',
       );
     }
+    // The version is not proof the bank is readable. A pack that parses on the
+    // release machine and not here would leave the app with no bank at all
+    // after it was made active, so it is parsed once, here, while the old pack
+    // is still the one in use.
+    try {
+      BankLoader.parse(await stagedBank.readAsString(), origin: 'pack ${manifest.version}');
+    } on Object catch (error) {
+      await staging.delete(recursive: true);
+      throw ContentPackException('البنك جوه المحتوى مش مقروء: $error');
+    }
 
     final Directory destination = Directory('${root.path}/${manifest.version}');
     if (destination.existsSync()) {
@@ -280,6 +291,11 @@ class ContentPackStore {
       }
     }
   }
+
+  /// Drops the pointer to the active pack without touching the pack itself, so
+  /// the app goes back to the bundle. Used when a pack that installed cleanly
+  /// turns out to be unreadable at boot.
+  Future<void> discardActive() => _clearPointer();
 
   Future<void> _clearPointer() async {
     if (_activeFile.existsSync()) {

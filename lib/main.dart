@@ -4,14 +4,17 @@ import 'package:family_quiz/app/app.dart';
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
+import 'package:family_quiz/core/content/content_pack_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // A content pack that is already on disk is used; one that is not means the
   // bundled game. Nothing here reaches the network, so boot cannot hang on it.
+  final ContentPackStore? contentStore = await openContentStore();
   final AppState state = await AppBootstrap.run(
-    pack: await findInstalledPack(),
+    pack: await findInstalledPack(contentStore),
+    store: contentStore,
   );
   // Warm the sound service once, at the one place every launch passes through,
   // so the first cue in any screen is the bundled file and not the system
