@@ -100,14 +100,16 @@ class ContentPackException implements Exception {
 /// active.json          {"version":"v450","archiveSha256":"9f2c…"}
 /// v450/bank.json       the pack itself, complete or absent
 /// v450/img/fl/ae.webp
-/// v450.part            a download in flight, never read
 /// v450.unpacking/      a half-unpacked pack, never read
+/// v450.old/            the copy a reinstall of v450 set aside, never read
 /// ```
 ///
-/// `active.json` is written last, so a pack that did not finish is never
-/// pointed at. Installing a new pack replaces the pointer only after the new
-/// directory is complete, and the old directory is deleted afterwards: the app
-/// either has the old pack or the new one, never a mixture.
+/// `active.json` is written to a temporary file and renamed into place, so a
+/// crash mid-write leaves the previous pointer, never half of one. Installing a
+/// new pack replaces the pointer only after the new directory is complete. The
+/// directory the running session started on is left alone until the next boot,
+/// because the app is still reading pictures out of it; the boot that finds a
+/// newer pack prunes everything else.
 class ContentPackStore {
   ContentPackStore({required this.root, required this.fetcher});
 
@@ -149,6 +151,13 @@ class ContentPackStore {
       await _clearPointer();
       return null;
     }
+    // Boot is the one moment nothing reads another pack, so the ones this
+    // session will not use are cleared here.
+    try {
+      await _prune(keep: version);
+    } on Object catch (error) {
+      debugPrint('content: could not clear old packs ($error)');
+    }
     return pack;
   }
 
@@ -161,12 +170,8 @@ class ContentPackStore {
   }) async {
     await root.create(recursive: true);
     final Directory staging = Directory('${root.path}/${manifest.version}.unpacking');
-    final File part = File('${root.path}/${manifest.version}.part');
     if (staging.existsSync()) {
       await staging.delete(recursive: true);
-    }
-    if (part.existsSync()) {
-      await part.delete();
     }
 
     final Uint8List bytes = await fetcher.fetch(
@@ -259,22 +264,33 @@ class ContentPackStore {
 
     final Directory destination = Directory('${root.path}/${manifest.version}');
     if (destination.existsSync()) {
-      await destination.delete(recursive: true);
+      // The running session may still be reading pictures out of this exact
+      // path, so it is moved aside rather than deleted. The next boot clears it.
+      final Directory aside = Directory('${destination.path}.old');
+      if (aside.existsSync()) {
+        await aside.delete(recursive: true);
+      }
+      await destination.rename(aside.path);
     }
     await staging.rename(destination.path);
 
     final ActivePack pack = ActivePack(version: manifest.version, directory: destination);
 
-    await _activeFile.writeAsString(
+    // Renamed into place, so the pointer is always one whole file.
+    final File pointerTemp = File('${_activeFile.path}.tmp');
+    await pointerTemp.writeAsString(
       jsonEncode(<String, Object?>{'version': manifest.version, 'archiveSha256': digest}),
+      flush: true,
     );
-    await _prune(keep: manifest.version);
+    await pointerTemp.rename(_activeFile.path);
     return pack;
   }
 
-  /// Deletes every pack except [keep]. A pack being read right now is not
-  /// deleted: the pointer is already the new one, and the old directory is only
-  /// removed once nothing points at it.
+  /// Deletes every pack except [keep], plus any leftover temporary pointer.
+  ///
+  /// Called at boot, after the active pack has been resolved: that is the first
+  /// moment in the process where nothing is reading another pack's files. An
+  /// install during the session leaves the previous directory alone on purpose.
   Future<void> _prune({required String keep}) async {
     if (!root.existsSync()) {
       return;
@@ -286,7 +302,7 @@ class ContentPackStore {
       }
       if (entity is Directory) {
         await entity.delete(recursive: true);
-      } else if (name.endsWith('.part')) {
+      } else if (name.endsWith('.tmp')) {
         await entity.delete();
       }
     }

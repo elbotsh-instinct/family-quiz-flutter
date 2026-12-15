@@ -380,7 +380,7 @@ void main() {
       expect(File('${temp.path}/escape.webp').existsSync(), isFalse);
     });
 
-    test('a second pack replaces the first and the old one is deleted', () async {
+    test('a second pack replaces the first, and the old one goes at the next boot', () async {
       final Uint8List first = buildPack(version: 'v450');
       final ContentPackStore packs = storeWith(first);
       await packs.install(manifestFor(first));
@@ -392,11 +392,63 @@ void main() {
       );
       await next.install(manifestFor(second, version: 'v451'));
 
+      expect(
+        Directory('${temp.path}/content/v450').existsSync(),
+        isTrue,
+        reason: 'the pack this session started on is still being read',
+      );
       expect(await next.active().then((ActivePack? p) => p?.version), 'v451');
       expect(
         Directory('${temp.path}/content/v450').existsSync(),
         isFalse,
-        reason: 'old pack removed',
+        reason: 'the next boot is the first moment nothing reads the old pack',
+      );
+    });
+
+    test('reinstalling the same version never deletes the pack in use', () async {
+      final Uint8List first = buildPack(version: 'v450', question: 'قديم');
+      final ContentPackStore packs = storeWith(first);
+      await packs.install(manifestFor(first));
+
+      final Uint8List again = buildPack(version: 'v450', question: 'جديد');
+      final ContentPackStore next = ContentPackStore(
+        root: Directory('${temp.path}/content'),
+        fetcher: FakeFetcher(again),
+      );
+      await next.install(manifestFor(again));
+
+      expect(
+        Directory('${temp.path}/content/v450').existsSync(),
+        isTrue,
+        reason: 'the version the running app reads is still on disk',
+      );
+      expect(
+        File('${temp.path}/content/v450.old/bank.json').existsSync(),
+        isTrue,
+        reason: 'the copy being replaced is set aside, not deleted',
+      );
+      final ActivePack pack = (await next.active())!;
+      expect(pack.bankFile.readAsStringSync(), contains('جديد'));
+    });
+
+    test('the pointer is swapped in one step and leaves no half-written file', () async {
+      final Uint8List body = buildPack();
+      final ContentPackStore packs = storeWith(body);
+      Directory('${temp.path}/content').createSync(recursive: true);
+      File('${temp.path}/content/active.json.tmp').writeAsStringSync('{"version":"v4');
+      await packs.install(manifestFor(body));
+
+      final File pointer = File('${temp.path}/content/active.json');
+      expect(pointer.existsSync(), isTrue);
+      expect(
+        jsonDecode(pointer.readAsStringSync()),
+        isA<Map<String, Object?>>(),
+        reason: 'the pointer is either the old one or the new one, never half',
+      );
+      expect(
+        File('${temp.path}/content/active.json.tmp').existsSync(),
+        isFalse,
+        reason: 'the temporary file is renamed, not left behind',
       );
     });
 
