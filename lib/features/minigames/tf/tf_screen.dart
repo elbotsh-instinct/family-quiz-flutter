@@ -235,9 +235,17 @@ class _TfScreenState extends State<TfScreen> {
           // band of background under a floating card.
           // A plate, so the plate check can see it: a card outside every
           // guard is a screen nobody is measuring.
+          // The card is the screen: it takes the height between the top of the
+          // phone and the buttons, and the two scores share that height between
+          // them. A card sized to its content and centred in the same space left
+          // 26% of the screen as background above it.
           Expanded(
-            child: Center(child: MiniPlate(child: _finishCard(game))),
+            child: MiniPlate(
+              fill: true,
+              child: SizedBox.expand(child: _finishCard(game)),
+            ),
           ),
+          const SizedBox(height: AppSpacing.md),
           Row(
             children: <Widget>[
               Expanded(child: _action(MinigamesStrings.roadAgain, _restart, primary: true)),
@@ -251,67 +259,86 @@ class _TfScreenState extends State<TfScreen> {
     );
   }
 
+  /// The line the verdict keeps whether or not there is one, so the rows under
+  /// the plate do not jump when a player taps.
+  static const double _verdictHeight = 30;
+
   Widget _statementCard(TfGame game, {required double boardMax}) {
+    final TextStyle counterStyle =
+        AppTypography.textTheme.labelSmall!.copyWith(color: AppColors.brass);
+    final String counter = MinigamesStrings.tfCounter(game.index + 1, game.total);
+    // The counter's line and the verdict's reserved line are spent before the
+    // statement gets one. The counter is measured rather than guessed at: a
+    // guessed 16 against a real 19 is the plate overflowing by 3. The last 8
+    // pixels are the rounding the painter does not do: it reports a line box,
+    // and each line the text really paints can round up by a fraction of a
+    // pixel, which six lines of the longest statement turn into 3.
+    final TextPainter counterPainter = TextPainter(
+      text: TextSpan(text: counter, style: counterStyle),
+      textDirection: TextDirection.rtl,
+    )..layout();
+    final double counterHeight = counterPainter.height;
+    counterPainter.dispose();
+    final double inner = boardMax - AppSpacing.lg * 2;
+    final double room = (inner - counterHeight - _verdictHeight - 8).clamp(60.0, inner);
+    // The style is the one that gets painted, line height included: measuring at
+    // the theme's line height and painting at 1.25 is how the longest statement
+    // came out taller than the plate it was measured for.
+    final TextStyle style = AppTypography.textTheme.headlineMedium!.copyWith(height: 1.25);
     // One of the shared plates, so the plate check measures this board too. It
     // sizes to the statement - the counter, the sentence and the verdict - and no
     // height beyond that.
     return MiniPlate(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      // The counter holds the top, the statement owns the middle at a size two
-      // people can read at once, and the verdict takes the bottom.
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            MinigamesStrings.tfCounter(game.index + 1, game.total),
-            style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass),
-          ),
-          // The sentence is the plate. Its type is sized to the block it has to
-          // live in - both dimensions, because Arabic breaks between words and a
-          // wrapped sentence needs a size the lines fit at, not a size the string
-          // fits at.
-          Builder(
-            builder: (BuildContext context) {
-              final TextStyle style = AppTypography.textTheme.headlineMedium!;
-              final double room = (boardMax - 72).clamp(60.0, boardMax);
-              final double size = fitSizeForBlock(
-                game.statement.text,
-                style,
-                MediaQuery.sizeOf(context).width - AppSpacing.gutter * 2 - AppSpacing.lg * 2,
-                room,
-                min: AppTypeSize.statement,
-                max: AppTypeSize.countdown,
-              );
-              return Text(
+      // The width comes from the plate, not from arithmetic on the phone's
+      // width: two pixels of difference is a different line break, and the
+      // longest statement wrapped to one line more than it was measured for and
+      // overflowed the plate by 3.
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double size = fitSizeForBlock(
+            game.statement.text,
+            style,
+            constraints.maxWidth,
+            room,
+            min: AppTypeSize.statement,
+            max: AppTypeSize.countdown,
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(counter, style: counterStyle),
+              Text(
                 game.statement.text,
                 textAlign: TextAlign.center,
-                style: style.copyWith(fontSize: size, height: 1.25),
-              );
-            },
-          ),
-          // The verdict keeps its line whether or not there is one: the statement
-          // plate used to grow the moment a player tapped, and the two rows under
-          // it jumped at the same time.
-          SizedBox(
-            height: 30,
-            child: game.phase == TfPhase.reveal
-                ? Text(
-                    game.bothWrong
-                        ? MinigamesStrings.tfBothWrong(_answerWord(game))
-                        : MinigamesStrings.tfAnswerLine(
-                            game.players[game.revealPlayer ?? 0].name,
-                            _answerWord(game),
-                          ),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
-                      color: game.bothWrong ? AppColors.danger : AppColors.success,
-                    ),
-                  )
-                : null,
-          ),
-        ],
+                style: style.copyWith(fontSize: size),
+              ),
+              // The verdict keeps its line whether or not there is one: the
+              // statement plate used to grow the moment a player tapped, and the
+              // two rows under it jumped at the same time.
+              SizedBox(
+                height: _verdictHeight,
+                child: game.phase == TfPhase.reveal
+                    ? Text(
+                        game.bothWrong
+                            ? MinigamesStrings.tfBothWrong(_answerWord(game))
+                            : MinigamesStrings.tfAnswerLine(
+                                game.players[game.revealPlayer ?? 0].name,
+                                _answerWord(game),
+                              ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.textTheme.titleMedium?.copyWith(
+                          color: game.bothWrong ? AppColors.danger : AppColors.success,
+                        ),
+                      )
+                    : null,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -324,10 +351,9 @@ class _TfScreenState extends State<TfScreen> {
   Widget _scoreTile(TfPlayer player, {required bool isWinner}) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      // The tile is the size of a score row now that the result card hugs its
-      // content: with no ceiling the number took the clamp's maximum and the two
-      // tiles filled the phone on their own.
-      constraints: const BoxConstraints.tightFor(height: 104),
+      // The tile takes the share of the card the card gives it. The number is
+      // sized from that height inside, so a taller card is a bigger number and
+      // not a bigger band of background around a small one.
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       decoration: BoxDecoration(
         color: isWinner
@@ -502,14 +528,11 @@ class _TfScreenState extends State<TfScreen> {
 
   Widget _finishCard(TfGame game) {
     final TfPlayer? winner = game.winner;
+    // The plate behind this card is the frame. The card used to carry a second
+    // border and shadow of its own, which read as a box inside a box once the
+    // card started filling the plate instead of floating in the middle of it.
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceRaised.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.hairlineStrong),
-        boxShadow: AppShadows.card,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.start,
@@ -533,8 +556,11 @@ class _TfScreenState extends State<TfScreen> {
             textAlign: TextAlign.center,
             style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.creamDim),
           ),
+          const SizedBox(height: AppSpacing.md),
           for (final TfPlayer player in game.players)
-            _scoreTile(player, isWinner: winner != null && player == winner),
+            Expanded(
+              child: _scoreTile(player, isWinner: winner != null && player == winner),
+            ),
         ],
       ),
     );
