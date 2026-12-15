@@ -52,7 +52,7 @@ class HttpClientContentFetcher implements ContentFetcher {
       await for (final List<int> chunk in response) {
         builder.add(chunk);
         if (maxBytes != null && builder.length > maxBytes) {
-          throw ContentPackException('التحميل عدّى الحجم المتوقع ($maxBytes بايت)');
+          throw const ContentPackException('المحتوى أكبر من المتوقع، وقفنا التحميل');
         }
         onProgress?.call(builder.length, total);
       }
@@ -203,10 +203,8 @@ class ContentPackStore {
         continue;
       }
       unpacked += file.size;
-      if (unpacked > kMaxUnpackedContentBytes || unpacked > bytes.length * kMaxUnpackRatio) {
-        throw ContentPackException(
-          'المحتوى بيفك لـ $unpacked بايت من ${bytes.length} بايت، وده أكبر من المسموح',
-        );
+      if (unpacked > bytes.length * kMaxUnpackRatio || unpacked > kMaxUnpackedContentBytes) {
+        throw const ContentPackException('المحتوى أكبر من المتوقع، مش هنفكّه');
       }
     }
     await staging.create(recursive: true);
