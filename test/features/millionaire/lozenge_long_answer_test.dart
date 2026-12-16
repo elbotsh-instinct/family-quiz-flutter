@@ -26,7 +26,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      Directionality(
+      const Directionality(
         textDirection: TextDirection.rtl,
         child: Center(
           child: SizedBox(
