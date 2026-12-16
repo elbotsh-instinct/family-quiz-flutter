@@ -37,6 +37,10 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          # Pinned, not `channel: stable`. The goldens in this repo are rendered
+          # by one Skia, and a floating channel means the reference images and
+          # the toolchain that judges them can drift apart without a commit.
+          flutter-version: 3.50.3
           channel: stable
           cache: true
 

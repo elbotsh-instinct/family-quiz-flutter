@@ -23,7 +23,11 @@ import '../support/test_harness.dart';
 /// are 824x1830. The shared harness stops the host for `pumpAndSettle`; this
 /// test turns motion back on for itself, which is the only reason the frames
 /// differ from each other.
-const String _out = '/downloads/reaction-frames';
+// Inside the repo, not /downloads: an absolute path outside the package is
+// writable on one machine and not on the runner, and a test that only passes
+// where /downloads happens to exist is the same defect as a guard that goes
+// green over a broken screen. build/ is gitignored and writable everywhere.
+const String _out = 'build/reaction-frames';
 const Key _shot = Key('reaction.frames');
 
 Future<void> _write(WidgetTester tester, String name) async {
