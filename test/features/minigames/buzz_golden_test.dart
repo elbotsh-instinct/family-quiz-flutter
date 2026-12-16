@@ -104,6 +104,18 @@ void main() {
     await shoot(tester, game, 'buzz_long_320_android');
   });
 
+  // The state a player sees first, and the one no golden had: every defect in
+  // the ready screen was invisible to this suite until this case existed.
+  testWidgets('buzz ready', (WidgetTester tester) async {
+    await useViewport(tester, const Size(412, 915));
+    await shoot(tester, newGame(), 'buzz_ready_412');
+  });
+
+  testWidgets('buzz ready at 320', (WidgetTester tester) async {
+    await useViewport(tester, const Size(320, 568));
+    await shoot(tester, newGame(), 'buzz_ready_320');
+  });
+
   testWidgets('buzz armed with one locked out', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
     final BuzzGame game = newGame()..start();
