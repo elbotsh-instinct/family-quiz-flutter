@@ -15,10 +15,13 @@ library;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/widgets/character_sprite.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
+import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_backdrop.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_launch_intro.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_medal_row.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_explain_stage.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_timer_ring.dart';
@@ -88,6 +91,11 @@ void main() {
   // screen in the file that draws a character comes out empty.
   setUpAll(() async {
     await prepareTestApp();
+    // The atlases have to be in the cache before the first pump, and preload is
+    // real async so it runs here rather than under the fake clock. Without this
+    // the sprite draws an empty box of the right size: 20,000 transparent pixels
+    // that an RGB-only ink check reads as content.
+    await CharacterAtlasCache.instance.preload(CharacterId.values);
   });
 
   testWidgets('quiz_explain_stage repaints when the beat moves', (WidgetTester tester) async {
@@ -139,9 +147,11 @@ void main() {
     // What the sprite DREW, before asking whether it redrew: a sprite with no
     // atlas paints an empty box of the right size, and a diff of that is 0.00%
     // for a reason that has nothing to do with stale paint.
+    // Alpha first: a transparent pixel is not drawn content, and comparing only
+    // RGB read a box of nothing as 20,000 px of ink.
     int ink = 0;
     for (int i = 0; i < a.length; i += 4) {
-      if ((a[i] - 0x1B).abs() > 8 || (a[i + 1] - 0x15).abs() > 8 || (a[i + 2] - 0x12).abs() > 8) {
+      if (a[i + 3] > 8) {
         ink++;
       }
     }
@@ -149,6 +159,77 @@ void main() {
         '${first.name} -> ${second.name} changed $n (${(n / (w * h) * 100).toStringAsFixed(2)}%)');
     expect(ink, greaterThan(0), reason: 'the sprite drew nothing, so a 0.00% change measures nothing');
     expect(n, greaterThan(0), reason: 'the sprite kept its first cell when the beat changed');
+  });
+
+  testWidgets('millionaire_backdrop repaints when the room dims', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget room(double dim) => SizedBox(
+      width: 400,
+      height: 300,
+      child: MillionaireBackdrop(dim: dim),
+    );
+
+    await tester.pumpWidget(_host(room(0)));
+    await tester.pump(const Duration(milliseconds: 16));
+    final (Uint8List a, int w, int h) = await _capture(tester);
+    await tester.pumpWidget(_host(room(1)));
+    await tester.pump(const Duration(milliseconds: 16));
+    final (Uint8List b, _, _) = await _capture(tester);
+
+    final int n = _changed(a, b);
+    debugPrint('millionaire_backdrop: dim 0 -> 1 changed $n of ${w * h} px '
+        '(${(n / (w * h) * 100).toStringAsFixed(2)}%)');
+    expect(n, greaterThan(0), reason: 'the room did not dim');
+  });
+
+  testWidgets('millionaire_backdrop keeps moving under fixed pumps', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_host(const SizedBox(
+      width: 400, height: 300, child: MillionaireBackdrop(dim: 0),
+    )));
+    await tester.pump(const Duration(milliseconds: 16));
+    final (Uint8List a, int w, int h) = await _capture(tester);
+    // The crowd breathes once every 3 s: 1.5 s is half a breath, and the lights
+    // sweep on a 12 s cycle. Both are real motion, and both are driven by the
+    // widget's own ticker rather than by a prop.
+    for (int i = 0; i < 90; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final (Uint8List b, _, _) = await _capture(tester);
+
+    final int n = _changed(a, b);
+    debugPrint('millionaire_backdrop: 1.44 s of its own motion changed $n of ${w * h} px '
+        '(${(n / (w * h) * 100).toStringAsFixed(2)}%)');
+    expect(n, greaterThan(0), reason: 'the backdrop ticked and painted nothing');
+  });
+
+  testWidgets('quiz_launch_intro repaints as its own clock runs', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_host(SizedBox(
+      width: 400,
+      height: 600,
+      child: QuizLaunchIntro(picked: 3, rows: 4, onDone: () {}),
+    )));
+    await tester.pump(const Duration(milliseconds: 16));
+    final (Uint8List a, int w, int h) = await _capture(tester);
+    for (int i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final (Uint8List b, _, _) = await _capture(tester);
+
+    final int n = _changed(a, b);
+    debugPrint('quiz_launch_intro: 0.96 s into its 3.0 s changed $n of ${w * h} px '
+        '(${(n / (w * h) * 100).toStringAsFixed(2)}%)');
+    expect(n, greaterThan(0), reason: 'the intro ran its clock and painted one frame');
   });
 
   testWidgets('the sweep can fail: a painter that refuses to repaint measures zero', (
