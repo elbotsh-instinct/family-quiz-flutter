@@ -50,20 +50,10 @@ Future<Uint8List> _rgba(WidgetTester tester) async {
   return bytes;
 }
 
-/// Fraction of differing pixels, optionally inside [rect] (logical px) of an
-/// image captured at [ratio]. The host is a small part of a full board, so a
-/// whole-frame number buries his motion under 97% of unchanged screen.
-double _diff(Uint8List a, Uint8List b, {int tol = 8, Rect? rect, int ratio = 2, int width = 0}) {
-  if (rect == null || width == 0) {
-    final int n = a.length < b.length ? a.length : b.length;
-    int changed = 0;
-    for (int i = 0; i < n; i += 4) {
-      if ((a[i] - b[i]).abs() > tol || (a[i + 1] - b[i + 1]).abs() > tol || (a[i + 2] - b[i + 2]).abs() > tol) {
-        changed += 1;
-      }
-    }
-    return n == 0 ? 0 : changed / (n / 4);
-  }
+/// Fraction of differing pixels inside [rect] (logical px) of a capture at
+/// [ratio]. The host is a small part of a full board, so a whole-frame number
+/// buries his motion under 97% of unchanged screen.
+double _diff(Uint8List a, Uint8List b, Rect rect, int ratio, int width, {int tol = 8}) {
   final int x0 = (rect.left * ratio).round(), x1 = (rect.right * ratio).round();
   final int y0 = (rect.top * ratio).round(), y1 = (rect.bottom * ratio).round();
   int total = 0, changed = 0;
@@ -84,10 +74,8 @@ void main() {
   setUpAll(() async {
     await prepareTestApp();
     // The shared harness stops the host so `pumpAndSettle` cannot hang. This
-    // test is about the host moving, so it turns motion back on for itself -
-    // the same thing the referee's own frame test does. Without this line the
-    // figure's controllers are never started and every capture below is the
-    // stance, which is exactly the reading that made this look like a defect.
+    // test is about the host moving, so it turns motion back on for itself,
+    // the same thing the referee's own frame test does.
     RefereeFigure.motionEnabled = true;
   });
   tearDownAll(() => RefereeFigure.motionEnabled = false);
@@ -121,7 +109,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(HostFigure), findsOneWidget, reason: 'the board draws no host to react');
     final Rect hostBox = tester.getRect(find.byType(HostFigure));
-    final int imgWidth = (tester.view.physicalSize.width).round();
+    final int imgWidth = tester.view.physicalSize.width.round();
     final Uint8List at150 = await _rgba(tester);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
@@ -141,11 +129,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     final Uint8List idle250 = await _rgba(tester);
 
-    final double drawn = _diff(at150, idle150, rect: hostBox, width: imgWidth);
-    final double moving = _diff(at150, at250, rect: hostBox, width: imgWidth);
-    final double idleDrift = _diff(idle150, idle250, rect: hostBox, width: imgWidth);
+    final double drawn = _diff(at150, idle150, hostBox, 2, imgWidth);
+    final double moving = _diff(at150, at250, hostBox, 2, imgWidth);
+    final double idleDrift = _diff(idle150, idle250, hostBox, 2, imgWidth);
     // ignore: avoid_print
-    print('HOST BOX $hostBox in a $imgWidth px wide capture');
+    print('HOST BOX $hostBox');
 
     // ignore: avoid_print
     print('REACTION at150 vs idle150 = ${(drawn * 100).toStringAsFixed(2)}%');
