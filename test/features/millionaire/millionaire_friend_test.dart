@@ -138,7 +138,6 @@ void main() {
         MillionaireStrings.friendCorrectConfident,
         MillionaireStrings.friendCorrectHedging,
         MillionaireStrings.friendCorrectGuessing,
-        MillionaireStrings.friendSelfCorrect,
       ].any(
         (List<String> lines) =>
             lines.any((String line) => find.text(line).evaluate().isNotEmpty),

@@ -160,14 +160,6 @@ abstract final class MillionaireStrings {
     'استنى، فكرت.',
   ];
 
-  /// The second half: he takes it back. The outline moves to the answer he
-  /// settles on as this line is written, so the line points at a plate rather
-  /// than at a number nobody said.
-  static const List<String> friendSelfCorrect = <String>[
-    'لأ خلاص، هي دي.',
-    'لا لا، أنا غلط. هي دي.',
-  ];
-
   static const List<String> friendBackground = <String>['(في صوت عيال في البيت)'];
 
   static const List<String> friendWithCrowd = <String>['شفت الجمهور؟ أنا معاهم.'];
@@ -188,7 +180,6 @@ abstract final class MillionaireStrings {
     friendCorrectHedging,
     friendCorrectGuessing,
     friendReconsider,
-    friendSelfCorrect,
     friendBackground,
     friendWithCrowd,
     friendAgainstCrowd,

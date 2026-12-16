@@ -381,7 +381,9 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     final int callIndex = call is FriendAnswered ? call.index : 0;
     final FriendBeat beat = friendBeatFor(id, callIndex);
     if (call is FriendAnswered && beat.selfCorrect) {
-      return pick(MillionaireStrings.friendSelfCorrect);
+      // The correction speaks in the friend's own register, from the same call
+      // the outline and the avatar read. One source, not a second lookup.
+      return pick(MillionaireStrings.friendCorrectFor(call.register));
     }
     final String line = _spokenLine(call, pick);
     return beat.background
@@ -445,8 +447,10 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     // answer on the screen and nothing to be "التانية" about.
     final bool corrects =
         call is FriendAnswered && friendBeatFor(id, call.index).selfCorrect;
-    final String first =
-        corrects ? _pickFor(id, MillionaireStrings.friendReconsider) : text;
+    final FriendRegister? register = call is FriendAnswered ? call.register : null;
+    final String first = corrects
+        ? _pickFor(id, MillionaireStrings.friendReconsiderFor(register!))
+        : text;
     _friendFixTimer?.cancel();
     _friendType.duration =
         Duration(milliseconds: first.length * MillionaireTiming.friendType);
