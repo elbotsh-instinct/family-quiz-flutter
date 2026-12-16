@@ -228,7 +228,10 @@ void main() {
         expect(zones, isNotEmpty, reason: '$id: no badge on this screen at all');
 
         // A band with no ink anywhere is a band this test cannot judge.
-        final (int anywhere, _) = inkIn(before, w, h, Rect.fromLTWH(0, 0, size.width, 60), dpr);
+        // The sanity band is the whole frame, not the top of it: a screen whose
+        // header has moved into its card - باز's ready state - has a top band
+        // that is bare on purpose, and that is not a harness failure.
+        final (int anywhere, _) = inkIn(before, w, h, Rect.fromLTWH(0, 0, size.width, size.height), dpr);
         expect(
           anywhere,
           greaterThan(0),
