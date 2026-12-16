@@ -1,28 +1,26 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:family_quiz/app/app_scope.dart';
-
-import 'dart:math';
-
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
 import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
 import 'package:family_quiz/features/minigames/bus/bus_game.dart';
-import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
-import 'package:family_quiz/features/minigames/road/road_game.dart';
-import 'package:family_quiz/features/minigames/tf/tf_game.dart';
-import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
-import 'package:family_quiz/features/minigames/who/who_game.dart';
 import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/road/road_screen.dart';
+import 'package:family_quiz/features/minigames/tf/tf_game.dart';
 import 'package:family_quiz/features/minigames/tf/tf_screen.dart';
+import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_screen.dart';
+import 'package:family_quiz/features/minigames/who/who_game.dart';
 import 'package:family_quiz/features/minigames/who/who_screen.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

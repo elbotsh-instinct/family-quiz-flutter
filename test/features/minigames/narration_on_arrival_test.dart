@@ -1,7 +1,7 @@
 import 'package:family_quiz/core/audio/narration.dart';
+import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,13 +108,13 @@ Widget entrance({required String gameId, bool enabled = true, VoidCallback? onDo
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
     Narration.isMuted = () => false;
     lastNarrator = null;
     allStarts.clear();
     clipLength = const Duration(seconds: 20);
     Narration.newNarrator = () => lastNarrator = FakeNarrator(clipLength);
-    MiniNarration.stop();
+    await MiniNarration.stop();
   });
 
   tearDown(() async {
