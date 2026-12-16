@@ -486,10 +486,19 @@ class _WhoScreenState extends State<WhoScreen> {
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
+          // A zero in Arabic-Indic is a dot, and at this size a dot reads as a
+          // full stop: the team with nothing scored looked like the team whose
+          // count had gone missing. The digit stays the digit, drawn larger and
+          // at full ink so it reads as a numeral rather than punctuation.
           Text(
             arNum(game.got[team]),
             style: AppTypography.textTheme.titleMedium?.copyWith(
-              color: onTurn ? _accent : AppColors.creamMuted,
+              color: game.got[team] == 0
+                  ? AppColors.cream
+                  : (onTurn ? _accent : AppColors.creamMuted),
+              fontSize: game.got[team] == 0
+                  ? (AppTypography.textTheme.titleMedium?.fontSize ?? 16) * 1.4
+                  : null,
             ),
           ),
         ],

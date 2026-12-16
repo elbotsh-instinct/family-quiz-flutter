@@ -79,6 +79,21 @@ void main() {
     await shoot(tester, game, TurnDuelKind.chain, 'chain_play_android');
   });
 
+  testWidgets('mara in play', (WidgetTester tester) async {
+    await useViewport(tester, const Size(412, 915));
+    // The mara game in its play state: the clock running, the topic on the
+    // table and two answers already said. Until now only its ready state had a
+    // capture, so nothing measured what the game looks like while it is being
+    // played.
+    final TurnDuelGame game = newGame(
+      TurnDuelKind.mara,
+      prompts: const <String>['حاجات في المطبخ'],
+    )..start();
+    game.say();
+    game.say();
+    await shoot(tester, game, TurnDuelKind.mara, 'mara_play_android');
+  });
+
   testWidgets('mara ready', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
     final TurnDuelGame game = newGame(

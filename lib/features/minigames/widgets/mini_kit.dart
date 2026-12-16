@@ -263,6 +263,9 @@ class MiniChain extends StatelessWidget {
     if (count == 0) {
       return const SizedBox.shrink();
     }
+    // The newest link is the game's own mark, so it takes the game's colour:
+    // read here, in this widget's build, which sits below the scope.
+    final Color accent = MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         // One row, always. The chain used to be a Wrap, so the seventh chip fell
@@ -284,7 +287,12 @@ class MiniChain extends StatelessWidget {
               // at the reading edge, and the chain grows away from it.
               for (int i = shown - 1; i >= 0; i--) ...<Widget>[
                 if (i != shown - 1) const SizedBox(width: gap),
-                _chip(index: first + i + 1, newest: i == shown - 1, age: shown - i - 1),
+                _chip(
+                  index: first + i + 1,
+                  newest: i == shown - 1,
+                  age: shown - i - 1,
+                  accent: accent,
+                ),
               ],
             ],
           ),
@@ -293,7 +301,12 @@ class MiniChain extends StatelessWidget {
     );
   }
 
-  Widget _chip({required int index, required bool newest, required int age}) {
+  Widget _chip({
+    required int index,
+    required bool newest,
+    required int age,
+    required Color accent,
+  }) {
     final double fade = (1 - age * 0.14).clamp(0.25, 1.0);
     return Opacity(
       opacity: fade,
@@ -302,14 +315,16 @@ class MiniChain extends StatelessWidget {
         height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: newest ? AppColors.brass.withValues(alpha: 0.22) : AppColors.surfaceHigh,
+          color: newest ? accent.withValues(alpha: 0.22) : AppColors.surfaceHigh,
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: newest ? AppColors.brass : AppColors.hairline),
+          border: Border.all(color: newest ? accent : AppColors.hairline),
         ),
         child: Text(
           arNum(index),
           style: AppTypography.textTheme.labelMedium?.copyWith(
-            color: newest ? AppColors.brassSoft : AppColors.creamMuted,
+            // The frame takes the accent; the numeral keeps the ink, because a
+            // 12 px digit in a muted colour cannot carry the accent too.
+            color: newest ? AppColors.cream : AppColors.creamMuted,
           ),
         ),
       ),

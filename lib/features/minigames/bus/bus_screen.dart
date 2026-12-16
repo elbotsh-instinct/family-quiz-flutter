@@ -562,13 +562,19 @@ class _BusScreenState extends State<BusScreen> {
         // Long press clears the cell: the cycle is 0 then 10 then 5, so a cell
         // that should be empty again had to be walked all the way round.
         onLongPress: () => _clear(category, team),
+        // A cell worth nothing yet draws nothing: the cycle starts at 0, so a
+        // zero here means "not scored", and a dot in the box made an untouched
+        // cell and a cell scored zero look the same. The box's own neutral fill
+        // and edge already say empty.
         child: Center(
-          child: Text(
-            arNum(value),
-            style: AppTypography.textTheme.headlineMedium?.copyWith(
-              color: value == 0 ? AppColors.creamMuted : AppColors.cream,
-            ),
-          ),
+          child: value == 0
+              ? const SizedBox.shrink()
+              : Text(
+                  arNum(value),
+                  style: AppTypography.textTheme.headlineMedium?.copyWith(
+                    color: AppColors.cream,
+                  ),
+                ),
         ),
       ),
     );
