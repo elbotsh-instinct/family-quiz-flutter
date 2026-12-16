@@ -149,7 +149,7 @@ class QuizBoardScreen extends StatelessWidget {
                     icon: const Icon(Icons.undo_rounded, color: AppColors.creamDim),
                   ),
                 ),
-                HostFigure(beat: CharacterBeat.waiting, height: hostHeight),
+                HostFigure(beat: CharacterBeat.waiting, reaction: game.hostReaction, height: hostHeight),
               ],
             ),
             const SizedBox(height: AppSpacing.xs),

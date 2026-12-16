@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/bank/question_deck.dart';
+import 'package:family_quiz/features/characters/referee/referee_pose.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
 import 'package:flutter/foundation.dart';
 
@@ -179,6 +180,17 @@ class QuizGame extends ChangeNotifier {
   int _rows = maxRows;
 
   QuizCurrent? _current;
+
+  /// The reaction the host is playing, and a serial that changes every time it
+  /// is set. The field rather than a getter over the log is the point:
+  /// `log.last.stealTeam` stays set until the next entry, so a widget reading it
+  /// would hold a steal reaction over every later question.
+  RefereeReaction? _hostReaction;
+  int _hostSerial = 0;
+
+  RefereeReaction? get hostReaction => _hostReaction;
+
+  int get hostSerial => _hostSerial;
   bool _changing = false;
   int? _tiebreakWinner;
 
@@ -503,6 +515,11 @@ class QuizGame extends ChangeNotifier {
     if (phase != QuizPhase.board) {
       return false;
     }
+    // A new question clears the last verdict's reaction; the host goes back to
+    // whatever his beat decides.
+    if (_hostReaction != null) {
+      _setHostReaction(null);
+    }
     if (categoryIndex < 0 || categoryIndex >= categories.length) {
       return false;
     }
@@ -801,6 +818,17 @@ class QuizGame extends ChangeNotifier {
     _current = null;
     _changing = false;
     phase = remainingFor(0) + remainingFor(1) == 0 ? QuizPhase.result : QuizPhase.board;
+    // A steal has no reaction of its own in this tree: RefereeReaction carries
+    // idle, listening, locked, correct, wrong, celebrate, defeat and thinking,
+    // and the character lane's timeout and steal clips are not here yet. A steal
+    // therefore plays the wrong-answer reaction, which is what the verdict is
+    // for the team that lost the question.
+    _setHostReaction(correct ? RefereeReaction.correct : RefereeReaction.wrong);
+  }
+
+  void _setHostReaction(RefereeReaction? reaction) {
+    _hostReaction = reaction;
+    _hostSerial += 1;
   }
 
   // ---------------------------------------------------------------- result
