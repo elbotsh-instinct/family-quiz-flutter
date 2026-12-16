@@ -60,13 +60,25 @@ jobs:
         run: flutter analyze
 
       - name: Test
+        # A red run has to explain itself in a place anyone can read. The step
+        # summary needs a signed-in session; annotations do not. So the failing
+        # tests are printed as ::error:: annotations carrying their names, and a
+        # report that is missing or empty fails loudly instead of exiting 1 with
+        # nothing named.
         run: |
           set +e
+          flutter --version
+          echo "command: flutter test --reporter json"
           flutter test --reporter json > test-report.json
           STATUS=$?
+          if [ ! -s test-report.json ]; then
+            echo "::error::flutter test wrote no test-report.json (exit $STATUS). Nothing can name the failure."
+            exit 1
+          fi
           python3 tools/test_summary.py test-report.json >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/annotate_failures.py test-report.json
           if [ $STATUS -ne 0 ]; then
-            echo "::error::flutter test failed. The failing tests are named in this run's summary."
+            echo "::error::flutter test exited $STATUS. Every failing test is named in an annotation above."
           fi
           exit $STATUS
 
