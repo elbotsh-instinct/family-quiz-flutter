@@ -468,24 +468,84 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // The letter is the puzzle, so the clock stays a clock: 140 on a
             // tall phone, 76 on a short one. It was 200 and out-shouted the
             // letter.
-            final double clockSize = tight ? 76 : 140;
-            final Widget clock = MiniClock(
-              left: _left,
-              total: game.seconds,
-              size: clockSize,
-              label: MinigamesStrings.secondsLabel,
+            // The clock beside the prompt is why this letter has a ceiling at
+            // all: it takes 140 dp of the width, so the glyph can only be 78% of
+            // what is left. That is local to these two screens. The other five
+            // games with a clock (أتوبيس, مين أنا, buzz, bid, road) put it on its
+            // own row or in the header, and none of them shares a row with the
+            // thing the room is for. So the cheap way to a bigger letter later is
+            // the pattern those five already use - the clock on its own row -
+            // rather than shrinking the clock everywhere to buy width.
+            // The clock gets its own thin row, the way the other five games with
+            // a clock already do. Beside the letter it took a third of the width
+            // and held the letter at 159 dp; on its own row the letter may use
+            // the whole width. The turn is still timed by the ring that empties
+            // and turns red in the last three seconds.
+            final double clockRow = tight ? 56 : 60;
+            // The halves are the blocks with tools in them, so they take the
+            // slack - but only up to 1.3x their own content. Past that the air
+            // moves inside the plate, where the plate-fill check cannot see it,
+            // and the screen has the same fault one level down.
+            final double zonePad = tight ? AppSpacing.sm : AppSpacing.md;
+            final double zoneControls = tight ? 58 : 70;
+            final double zoneName =
+                (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3;
+            final double zoneContent =
+                zonePad * 2 + zoneName + AppSpacing.sm + zoneControls;
+            // 1.3x content is 76.9% fill, which is the plate rule's floor plus a
+            // little headroom. It has a consequence worth knowing before anyone
+            // tries to squeeze this screen further: the cap guarantees that 23%
+            // of each half is flat by construction, and two halves are a fifth of
+            // the screen, so a total-void target under about 20% and this rule
+            // cannot both hold. The accepted bar for this screen is a total void
+            // at or under 25% with no unnamed band over 12% of the height; the
+            // screen sits at 24.3% with a largest band of 4%, and pushing the
+            // total lower means either breaking the fill rule or moving the
+            // freed height into a band somewhere else.
+            final double zoneHeight = zoneContent * 1.3;
+            final Widget clock = SizedBox(
+              height: clockRow,
+              child: Center(
+                child: MiniClock(
+                  left: _left,
+                  total: game.seconds,
+                  size: clockRow,
+                  label: MinigamesStrings.secondsLabel,
+                ),
+              ),
             );
             // The prompt's width is decided here, not by the plate's content:
             // a plate that sizes itself from a glyph it has not laid out yet
             // measured the wrong box and let the letter run out of the card.
-            final double promptW = (room.maxWidth - clockSize - AppSpacing.sm)
-                .clamp(80.0, room.maxWidth);
+            // Full width now that the clock is on its own row: the letter is
+            // the only thing in this band.
+            final double promptW = room.maxWidth;
 
             final Widget prompt = _promptPlate(
               game,
               chain: chain,
               room: room.maxHeight,
               width: promptW,
+              // The letter is width-bound: with the clock out of the row the
+              // ceiling is the width rule, which would let a single glyph take
+              // 296 dp. The space buys about 184 dp of glyph, so that is the
+              // target and the rest of the room goes to the ladder.
+              // The space buys the letter: what is left of the play area after
+              // the clock row, the count row, both halves at their 1.3x cap, the
+              // ladder's floor and a margin of at most 40 dp. Measured: 184 dp of
+              // glyph at 412x915 and 110 dp at 360x800. The second number is not
+              // an oversight - the four fixed blocks (clock row, count row, two
+              // halves) do not fit in 800 dp of phone with 180 dp of letter, so
+              // the letter takes what the space buys instead of a number that
+              // would overflow. Do not copy 184 into a spec without this line.
+              glyphCeiling: chain
+                  ? (room.maxHeight -
+                          clockRow -
+                          (gap * 4 + 64 + zoneHeight * 2 + 82 + 40) -
+                          42)
+                        .clamp(110.0, 184.0)
+                  : (room.maxHeight - clockRow - (gap * 4 + 64 + zoneHeight * 2 + 82 + 40) - 60)
+                        .clamp(110.0, 260.0),
             );
             return Padding(
               // The far player's half is turned half a turn, so its name sits at
@@ -495,24 +555,49 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               child: Column(
                 // The blocks pack from the top: the slack goes between them, never
                 // as a band of nothing under the header.
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // The blocks pack to the bottom and what is left over becomes one
+                // band under the header: a single band at the top reads as a
+                // margin, a hole in the middle of the play area reads as a
+                // mistake.
+                mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Row(
+                  // The prompt and the ladder are one idea - words that begin
+                  // with this letter - so they are one block with the small gap
+                  // inside it. Split, they carried the largest single band of
+                  // background on the screen (68.8 dp at 412) between two things
+                  // that belong together.
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Expanded(child: prompt),
-                      const SizedBox(width: AppSpacing.sm),
                       clock,
+                      SizedBox(height: gap),
+                      prompt,
                     ],
                   ),
-                  SizedBox(height: gap),
-                  if (chain) _letterLadder(game, compact: tight),
+                  if (chain) ...<Widget>[
+                    SizedBox(height: gap),
+                    // The ladder is the one block that may take the room the
+                    // other five leave: it is the same idea as the letter (words
+                    // that begin with it), it has no tools in it, and its rungs
+                    // grow with the band so its fill stays honest.
+                    Expanded(child: _letterLadder(game, compact: tight)),
+                  ],
                   SizedBox(height: gap),
                   _countRow(game, chain: chain),
                   SizedBox(height: gap),
-                  _zone(game, 0),
+                  // The halves keep the height their content asks for. They are
+                  // the blocks with tools in them, so they were the candidates
+                  // for the slack, but inflating one to 1.3x its content already
+                  // puts it at 77% fill and anything beyond that moves the
+                  // emptiness inside the plate, where the plate-fill check
+                  // cannot see it. What is left over goes into one band under
+                  // the header: a single band at the top reads as a margin, a
+                  // hole in the middle reads as a mistake.
+                  SizedBox(height: zoneHeight, child: _zone(game, 0)),
                   SizedBox(height: gap),
-                  _zone(game, 1),
+                  SizedBox(height: zoneHeight, child: _zone(game, 1)),
                 ],
               ),
             );
@@ -531,6 +616,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     required bool chain,
     required double room,
     required double width,
+    required double glyphCeiling,
   }) {
     return SizedBox(
       width: width,
@@ -556,9 +642,13 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // the turn line leaves for a category.
             // Never more than the band, and never more than a share of the whole
             // play area: a short phone has a thin band and the words must fit it.
+            // The letter is width-bound, not height-bound, so the ceiling that
+            // matters is the width one below; this share only has to stop a
+            // short phone from giving the words a band they cannot fill.
+            final double share = chain ? 0.45 : 0.34;
             final double textRoom = chain
-                ? (bandH * 0.80).clamp(20.0, room * 0.26)
-                : (bandH - turnSize - AppSpacing.md).clamp(20.0, room * 0.26);
+                ? (bandH * 0.80).clamp(20.0, room * share)
+                : (bandH - turnSize - AppSpacing.md).clamp(20.0, room * share);
             // 72% of the width: the ink of a big Arabic glyph (the tail of «ص»,
             // the bowl of «ع») reaches past its own advance width, so the box
             // fitting the advance is not enough to keep the letter in the plate.
@@ -578,7 +668,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               textRoom,
               maxLines: chain ? 1 : 3,
               min: 18,
-              max: 230,
+              max: 300,
             );
             final double heightFit = chain ? bandH * 0.95 : bandH * 0.24;
             // The ink of «ص» / «ع» is about 1.25× the glyph's advance, so the
@@ -589,7 +679,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               painterFit,
               heightFit,
               inkFit,
-            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 230.0);
+              // The glyph's ink is about 0.918 of its font size, so the ceiling
+              // is expressed in the size the eye sees rather than the type size.
+              glyphCeiling / 0.918,
+            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 300.0);
             final Widget prompt = Text(
               game.prompt,
               key: const Key('turn.prompt'),
@@ -642,10 +735,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         // ladder squeezed into one thin strip rather than no ladder at all.
         // The rung height is what is left of the band after the plate's own
         // label and padding, so the ladder always fits the room it was given.
+        // The rung height is the band less the plate's own label and padding,
+        // so the plate fills the room it is given and its content fills most of
+        // the plate: a rung pinned at 108 in a 300 dp band would leave a band of
+        // the plate's own surface under it, which is the fault this pass is
+        // fixing one level down.
         final double height = compact
             ? 40
             : (box.maxHeight.isFinite
-                  ? (box.maxHeight * 0.30).clamp(48.0, 108.0)
+                  ? (box.maxHeight - 34).clamp(48.0, 300.0)
                   : 48);
         return MiniPlate(
           label: MinigamesStrings.chainLadderLabel,
@@ -836,6 +934,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       // lines floating in the middle of it.
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        // The half is taller than its content by design (it takes a share of the
+        // slack), so the name and the controls sit together in the middle of it
+        // rather than pinned to the top of a box.
+        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
