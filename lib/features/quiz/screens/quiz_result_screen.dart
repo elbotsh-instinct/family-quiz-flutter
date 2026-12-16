@@ -4,6 +4,7 @@ import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
+import 'package:family_quiz/features/characters/referee/referee_pose.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
@@ -86,6 +87,10 @@ class QuizResultScreen extends StatelessWidget {
               children: <Widget>[
                 HostFigure(
                   beat: winner < 0 ? CharacterBeat.alternate : CharacterBeat.win,
+                  // The night ending is not a beat: a tie gets the thinking
+                  // pose, and a win gets the celebration rather than the same
+                  // "that answer was right" the question screens use.
+                  reaction: winner < 0 ? RefereeReaction.thinking : RefereeReaction.celebrate,
                   height: hostHeight,
                 ),
                 const SizedBox(width: AppSpacing.sm),

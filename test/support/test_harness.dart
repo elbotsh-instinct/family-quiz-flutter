@@ -12,6 +12,7 @@ import 'package:family_quiz/core/bank/file_bank_source.dart';
 import 'package:family_quiz/core/modes/mode_registrations.dart';
 import 'package:family_quiz/core/modes/mode_registry.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/characters/referee/referee_figure.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,11 @@ Future<AppState> loadRealAppState() {
 /// and goldens render real glyphs and real icons instead of placeholder boxes.
 Future<void> loadTestFonts() async {
   stubAudioPlugin();
+  // The host breathes, and a widget that schedules a frame for ever makes
+  // `pumpAndSettle` hang until it times out. Every screen he stands on is
+  // pumped and settled by these tests, so the suite gets a still host; the
+  // referee's own frame test turns motion back on for itself.
+  RefereeFigure.motionEnabled = false;
   final String manifest = await rootBundle.loadString('FontManifest.json');
   final List<dynamic> families = jsonDecode(manifest) as List<dynamic>;
   for (final dynamic family in families) {
