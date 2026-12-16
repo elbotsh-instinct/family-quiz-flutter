@@ -114,7 +114,7 @@ void main() {
     final double bareShare = longestBare / (cardBottom - cardTop);
     // ignore: avoid_print
     print('CARD buzz ready: longest bare band ${(bareShare * 100).toStringAsFixed(1)}% '
-        'of ${(cardBottom - cardTop)} rows');
+        'of ${cardBottom - cardTop} rows');
     expect(bareShare, lessThan(0.25),
         reason: 'the card keeps a band ${(bareShare * 100).toStringAsFixed(0)}% of its own height '
             'bare between its words and its action');
