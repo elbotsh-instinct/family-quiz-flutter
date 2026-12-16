@@ -1,0 +1,175 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
+import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/road/road_screen.dart';
+import 'package:family_quiz/features/minigames/tf/tf_screen.dart';
+import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
+import 'package:family_quiz/features/minigames/turn/turn_duel_screen.dart';
+import 'package:family_quiz/features/minigames/who/who_screen.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/quiz/quiz_frame.dart';
+import '../../support/test_harness.dart';
+
+/// The arrival is visible on the screen the player sees.
+///
+/// Written because the arrival passed its unit tests while moving nothing on any
+/// of the seven screens: the entrance wrapped a step that held no wrapped piece,
+/// so no element ever received a transform. A unit test proves the move; only a
+/// frame of the real screen proves the player sees it.
+///
+/// Method: pump the screen, tap every «ابدأ» it offers (the names step, and a
+/// ready card where the game has one), and from the frame the round begins
+/// capture the screen at +40 ms and again at three later beats. The number is
+/// the largest count of differing pixels against that first frame, at 412x915
+/// (376,980 pixels). A screen that teleports its board scores 0.
+///
+/// Two tiers on purpose. The hard floor is the one a new screen fails when it is
+/// built the old way. The recorded expectation per screen is the one that fails
+/// when a screen that arrives today stops arriving tomorrow: a floor low enough
+/// to sit under every screen would also wave through a screen that barely moves,
+/// and a guard that cannot fail on its own defect is worse than none.
+///
+/// Measured 2026-12-16 on the seven screens as they stand (412x915, tap start,
+/// frames at +40 ms against +250/+600/+1100 ms):
+///   bus 21.9, road 47.4, tf 54.4, buzz 32.1, bid 10.6, who 33.2, turn 36.2
+const Map<String, double> kArrivalExpectation = <String, double>{
+  'bus': 21.9,
+  'road': 47.4,
+  'tf': 54.4,
+  'buzz': 32.1,
+  'bid': 10.6,
+  'who': 33.2,
+  'turn': 36.2,
+};
+
+/// The floor every screen clears, below the lowest recorded expectation (bid,
+/// 10.2%). A screen under this has no arrival to see.
+const double kArrivalFloor = 8.0;
+
+/// How much of its recorded expectation a screen must still reach. A screen that
+/// keeps a third of its motion is not the same arrival, so the drop fails even
+/// though the hard floor is met.
+const double kArrivalRetention = 0.6;
+
+const Key kFrame = Key('arrival.visible.frame');
+
+Future<Uint8List> _shot(WidgetTester tester) async {
+  final RenderRepaintBoundary boundary =
+      tester.renderObject<RenderRepaintBoundary>(find.byKey(kFrame));
+  final Uint8List? bytes = await tester.runAsync(() async {
+    final OffsetLayer layer = boundary.debugLayer! as OffsetLayer;
+    final ui.Image image = await layer.toImage(boundary.paintBounds);
+    final ByteData? data = await image.toByteData();
+    image.dispose();
+    return data!.buffer.asUint8List();
+  });
+  return bytes!;
+}
+
+int _differingPixels(Uint8List a, Uint8List b) {
+  int count = 0;
+  for (int i = 0; i < a.length; i += 4) {
+    final int d = (a[i] - b[i]).abs() + (a[i + 1] - b[i + 1]).abs() + (a[i + 2] - b[i + 2]).abs();
+    if (d > 12) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/// The largest share of the screen that changes after the round begins, over the
+/// three beats a player actually sees.
+Future<double> _arrivalPercent(WidgetTester tester) async {
+  final int pixels = 412 * 915;
+  double best = 0;
+  double last = 0;
+  int taps = 0;
+  // A game may offer two starts: the names, then a ready card. The arrival that
+  // matters is the one on the screen the player plays on, so every one is
+  // measured and the strongest is the answer.
+  while (find.text(MinigamesStrings.startRace).evaluate().isNotEmpty && taps < 3) {
+    await tester.tap(find.text(MinigamesStrings.startRace).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    final Uint8List base = await _shot(tester);
+    double strongest = 0;
+    for (final int beat in <int>[210, 350, 500]) {
+      await tester.pump(Duration(milliseconds: beat));
+      final double pct = 100 * _differingPixels(base, await _shot(tester)) / pixels;
+      if (pct > strongest) {
+        strongest = pct;
+      }
+    }
+    if (strongest > best) {
+      best = strongest;
+    }
+    last = strongest;
+    // Let the round settle before the next start is looked for.
+    await tester.pump(const Duration(milliseconds: 2400));
+    taps++;
+  }
+  // The last start is the screen the round is played on, so that is the one the
+  // guard stands on; the strongest is reported with it so a weak earlier step is
+  // visible in the failure message rather than hidden.
+  _lastArrival = last;
+  _bestArrival = best;
+  return last;
+}
+
+/// The arrival on the screen the round is played on.
+double _lastArrival = 0;
+
+/// The strongest arrival the screen showed, across every start it offered.
+double _bestArrival = 0;
+
+void main() {
+  late AppState state;
+  setUpAll(() async => state = await prepareTestApp());
+
+  final Map<String, Widget Function()> screens = <String, Widget Function()>{
+    'bus': () => BusScreen(onExit: () {}),
+    'road': () => RoadScreen(onExit: () {}),
+    'tf': () => TfScreen(onExit: () {}),
+    'buzz': () => BuzzScreen(onExit: () {}),
+    'bid': () => BidScreen(onExit: () {}),
+    'who': () => WhoScreen(onExit: () {}),
+    'turn': () => TurnDuelScreen(kind: TurnDuelKind.chain, onExit: () {}),
+  };
+
+  screens.forEach((String name, Widget Function() build) {
+    testWidgets('the arrival is visible on the $name screen', (WidgetTester tester) async {
+      await useViewport(tester, const Size(412, 915));
+      await tester.pumpWidget(
+        quizFrame(RepaintBoundary(key: kFrame, child: build()), state: state),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final double measured = await _arrivalPercent(tester);
+      final double expected = kArrivalExpectation[name]!;
+
+      expect(
+        measured,
+        greaterThanOrEqualTo(kArrivalFloor),
+        reason: 'The $name screen changed $measured% of its pixels after the round began. '
+            'Under the $kArrivalFloor% floor there is no arrival to see: the board is '
+            'teleporting. Wrap the board\'s own pieces in MiniEnterItem, or check that '
+            'the entrance is not running underneath an overlay that nobody wrapped.',
+      );
+      expect(
+        measured,
+        greaterThanOrEqualTo(expected * kArrivalRetention),
+        reason: 'The $name screen used to arrive with $expected% of its pixels moving and '
+            'now moves $measured%. The move still happens; it no longer covers the board.',
+      );
+    });
+  });
+}

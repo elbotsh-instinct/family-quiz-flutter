@@ -240,11 +240,14 @@ class _TfScreenState extends State<TfScreen> {
                 children: <Widget>[
                   // The Arabic body font needs more than 1.5 em of line box, and
                   // the top padding is the room «شوف الشرح» needs at this edge.
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xl),
-                    child: Text(
-                      MinigamesStrings.tfRules(game.total),
-                      style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
+                  MiniEnterItem(
+                    index: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.xl),
+                      child: Text(
+                        MinigamesStrings.tfRules(game.total),
+                        style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -255,7 +258,7 @@ class _TfScreenState extends State<TfScreen> {
                   const SizedBox(height: AppSpacing.md),
                   for (int i = 0; i < game.players.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(height: AppSpacing.sm),
-                    Expanded(child: _playerRow(game, i)),
+                    Expanded(child: MiniEnterItem(index: 2 + i, child: _playerRow(game, i))),
                   ],
                 ],
               ),

@@ -151,6 +151,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     setState(() {
       _intro = false;
     });
+    if (_startAfterIntro) {
+      _startAfterIntro = false;
+      _runClock();
+    }
   }
 
   void _restart() {
@@ -218,14 +222,25 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     );
   }
 
+  /// Whether the turn clock waits for the arrival to finish. The clock belongs
+  /// to the round, so it starts on the board the round is played on, not on the
+  /// frames the board is still taking its places in - the same hand-over tf and
+  /// bid make between their ready step and their board.
+  bool _startAfterIntro = false;
+
   void _begin() {
     final TurnDuelGame? game = _game;
     if (game == null) {
       return;
     }
     game.start();
+    // The table arrives too: the ready card is the round's first screen, and the
+    // play board takes its own places rather than appearing whole.
+    setState(() {
+      _intro = true;
+      _startAfterIntro = true;
+    });
     unawaited(SoundService.instance.play(SoundCue.tap));
-    _runClock();
   }
 
   void _runClock() {
@@ -443,7 +458,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                 children: <Widget>[
                   for (int i = 0; i < game.players.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: _namePlate(game.players[i], i)),
+                    Expanded(
+                      child: MiniEnterItem(index: 1 + i, child: _namePlate(game.players[i], i)),
+                    ),
                   ],
                 ],
               ),
@@ -597,7 +614,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                     // other five leave: it is the same idea as the letter (words
                     // that begin with it), it has no tools in it, and its rungs
                     // grow with the band so its fill stays honest.
-                    Expanded(child: _letterLadder(game, compact: tight)),
+                    Expanded(
+                      child: MiniEnterItem(index: 1, child: _letterLadder(game, compact: tight)),
+                    ),
                   ],
                   SizedBox(height: gap),
                   MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),

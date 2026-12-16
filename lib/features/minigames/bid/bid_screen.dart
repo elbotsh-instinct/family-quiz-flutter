@@ -258,7 +258,9 @@ class _BidScreenState extends State<BidScreen> {
               AppSpacing.xl,
             ),
             child: Center(
-              child: MiniPlate(
+              child: MiniEnterItem(
+                index: 0,
+                child: MiniPlate(
                 label: MinigamesStrings.bidReadyLabel,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -273,9 +275,10 @@ class _BidScreenState extends State<BidScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    _beginButton(),
+                    MiniEnterItem(index: 1, child: _beginButton()),
                   ],
                 ),
+              ),
               ),
             ),
           );
@@ -292,7 +295,7 @@ class _BidScreenState extends State<BidScreen> {
             children: <Widget>[
               // The bidding case draws its own rows, so the space below the plate
               // is theirs; the naming case hands the room to the clock.
-              Expanded(child: MiniEnterItem(index: 1, child: _middle(game))),
+              Expanded(child: _middle(game)),
             ],
           ),
         );
@@ -537,9 +540,9 @@ class _BidScreenState extends State<BidScreen> {
               // On a phone with the room, the topic fills the band above the
               // number and the raise list is exactly as tall as its rows, so the
               // slack is inside the topic plate and not left bare at the bottom.
-              Expanded(child: _topicPlate(game)),
+              Expanded(child: MiniEnterItem(index: 0, child: _topicPlate(game))),
               const SizedBox(height: AppSpacing.sm),
-              _numberPlate(game),
+              MiniEnterItem(index: 1, child: _numberPlate(game)),
               const SizedBox(height: AppSpacing.sm),
               LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints room) {
@@ -554,22 +557,22 @@ class _BidScreenState extends State<BidScreen> {
                     constraints: BoxConstraints(
                       maxHeight: wanted.clamp(98.0, room.maxHeight),
                     ),
-                    child: _raisePlate(game),
+                    child: MiniEnterItem(index: 2, child: _raisePlate(game)),
                   );
                 },
               ),
             ] else ...<Widget>[
-              _numberPlate(game),
+              MiniEnterItem(index: 0, child: _numberPlate(game)),
               const SizedBox(height: AppSpacing.sm),
               // Flexible on a short phone: the plate gets a bounded height to
               // measure and drops the oldest rows instead of pushing the screen
               // past its bottom.
-              Flexible(child: _raisePlate(game)),
+              Flexible(child: MiniEnterItem(index: 1, child: _raisePlate(game))),
             ],
             const SizedBox(height: AppSpacing.sm),
             for (int i = 0; i < game.players.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(height: AppSpacing.sm),
-              _side(game, i),
+              MiniEnterItem(index: 3 + i, child: _side(game, i)),
             ],
           ],
         );
@@ -848,7 +851,13 @@ class _BidScreenState extends State<BidScreen> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          setState(() => _ready = false);
+          // The board arrives too: the ready card is the round's first screen,
+          // and the table it hands over to takes its own places rather than
+          // appearing whole.
+          setState(() {
+            _ready = false;
+            _intro = true;
+          });
           unawaited(SoundService.instance.play(SoundCue.tap));
         },
         child: Container(
