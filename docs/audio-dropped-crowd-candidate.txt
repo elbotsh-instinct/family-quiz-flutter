@@ -1,0 +1,13 @@
+A third candidate was downloaded and dropped.
+
+File: File:442697-SBssa-Crowd_Talking_003.wav on Wikimedia Commons
+      (118 s of crowd talking, tagged CC0)
+Why dropped: the Commons file credits the author as "SoundSnap", which is the
+name of a commercial sound-effects library, and the file name carries the
+Freesound user "SBssa". A CC0 tag on a file whose stated author is a commercial
+library is exactly the case where the tag can be wrong: if the uploader did not
+own the recording, the CC0 dedication is worth nothing and shipping it would put
+a copyright claim on the app.
+
+It was not used. If you want that texture, the honest route is a Soundsnap or
+Envato licence, both of which do allow app use under their own terms.
