@@ -465,7 +465,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
         }
         setState(() {
           _friendText = text;
-          _friendHighlight = (call as FriendAnswered).index;
+          _friendHighlight = call.index;
         });
         _friendType.duration =
             Duration(milliseconds: text.length * MillionaireTiming.friendType);
