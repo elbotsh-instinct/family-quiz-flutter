@@ -14,16 +14,33 @@ import 'package:material_ui/material_ui.dart';
 /// finished and usable while it talks, and the talking has to be stoppable
 /// without stopping the board.
 
-/// A player that answers with a length and remembers what it was asked to do.
-class FakeNarrator implements Narrator {
+/// A player that remembers what it was asked to do.
+///
+/// [playNow] is the fast path the arrival uses; [start] is the paced path that
+/// waits for the length. [startedWithoutWaiting] is the number of times the
+/// arrival took the first one, and [startWaits] records any call to the second:
+/// an arrival that went through the length report would be a voice that starts
+/// after the board.
+class FakeNarrator implements ImmediateNarrator {
   FakeNarrator(this.length);
 
   final Duration? length;
   final List<String> started = <String>[];
   int stops = 0;
+  int startedWithoutWaiting = 0;
+  int startWaits = 0;
+
+  @override
+  Future<bool> playNow(String asset) async {
+    started.add(asset);
+    allStarts.add(asset);
+    startedWithoutWaiting++;
+    return length != null;
+  }
 
   @override
   Future<Duration?> start(String asset) async {
+    startWaits++;
     started.add(asset);
     allStarts.add(asset);
     return length;
@@ -113,6 +130,22 @@ void main() {
     expect(lastNarrator, isNotNull, reason: 'ما اتعملش مشغل صوت خالص');
     expect(lastNarrator!.started, <String>['assets/audio/explain_road.wav']);
     expect(MiniNarration.speaking.value, isTrue);
+  });
+
+  testWidgets('الصوت بيبدأ في نفس فريم اللوحة، مش بعد ما الملف يقول طوله', (WidgetTester tester) async {
+    await tester.pumpWidget(stage(child: entrance(gameId: 'road')));
+    // One frame: the arrival has just started, and the voice is already going.
+    await tester.pump();
+
+    final MiniEntranceState state = tester.state<MiniEntranceState>(find.byType(MiniEntrance));
+    expect(state.progress, 0.0, reason: 'الفريم الأول لسه ما اتحركش');
+    expect(lastNarrator!.startedWithoutWaiting, 1);
+    expect(
+      lastNarrator!.startWaits,
+      0,
+      reason: 'الوصول استنى طول الملف قبل ما يشغل الصوت',
+    );
+    expect(allStarts, <String>['assets/audio/explain_road.wav']);
   });
 
   testWidgets('الوصول ما بقاش بوابة: اللوحة بتخلص في ٢.٥ ثانية والصوت لسه شغال', (WidgetTester tester) async {

@@ -186,11 +186,16 @@ abstract final class MiniNarration {
     final int generation = ++_generation;
     final Narrator narrator = Narration.newNarrator();
     _stopCurrent = narrator.stop;
-    final Duration? length = await narrator.start(asset);
+    // Started without waiting to be told how long the clip is: the board is
+    // arriving now, and the voice is what belongs with it. The length is only
+    // needed by an explainer that paces captions by it.
+    final bool started = narrator is ImmediateNarrator
+        ? await narrator.playNow(asset)
+        : await narrator.start(asset) != null;
     if (!identical(generation, _generation)) {
       return;
     }
-    if (length == null) {
+    if (!started) {
       // Nothing was recorded for this game, or it would not play: silence for
       // this one game, and the rest of the app is untouched.
       await stop();
