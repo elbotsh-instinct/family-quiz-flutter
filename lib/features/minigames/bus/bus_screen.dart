@@ -281,7 +281,10 @@ class _BusScreenState extends State<BusScreen> {
         Expanded(
           child: Text(
             label,
-            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brassSoft),
+            // Blue on the wood behind this row is 4.42:1, under the 4.5 a word
+            // this size needs, so the header keeps the app's ink rather than
+            // taking the game's colour at a cost to reading it.
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
           ),
         ),
         if (game.phase == BusPhase.play && game.timed)
@@ -515,7 +518,7 @@ class _BusScreenState extends State<BusScreen> {
               width: 76,
               child: Text(
                 MinigamesStrings.busTotal,
-                style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+                style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
               ),
             ),
             Expanded(child: _total(game, 0)),
@@ -575,7 +578,9 @@ class _BusScreenState extends State<BusScreen> {
     return Text(
       arNum(game.total(team)),
       textAlign: TextAlign.center,
-      style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brassSoft),
+      // The numbers are the table's marks, and a headline is large enough to
+      // carry the accent: 3.51:1 on the plate, over the 3:1 a large figure needs.
+      style: AppTypography.textTheme.headlineMedium?.copyWith(color: _accent),
     );
   }
 
@@ -599,14 +604,14 @@ class _BusScreenState extends State<BusScreen> {
                       game.teams[i],
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.textTheme.titleLarge?.copyWith(
-                        color: winner == i ? AppColors.brassSoft : AppColors.creamDim,
+                        color: winner == i ? AppColors.cream : AppColors.creamDim,
                       ),
                     ),
                   ),
                   Text(
                     arNum(game.total(i)),
                     style: AppTypography.textTheme.headlineMedium?.copyWith(
-                      color: winner == i ? AppColors.brass : AppColors.creamMuted,
+                      color: winner == i ? _accent : AppColors.creamMuted,
                     ),
                   ),
                 ],
@@ -618,7 +623,7 @@ class _BusScreenState extends State<BusScreen> {
                 ? MinigamesStrings.tfDraw
                 : MinigamesStrings.tfWinner(game.teams[winner]),
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
           ),
         ],
       ),
