@@ -41,43 +41,58 @@ class QuizTimerRing extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        GestureDetector(
-          onTap: showControls ? null : onToggle,
-          behavior: HitTestBehavior.opaque,
-          child: Semantics(
-            button: !showControls,
-            label: showControls
-                ? null
-                : (running ? QuizStrings.pauseTimer : QuizStrings.resumeTimer),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  CustomPaint(
-                    size: Size.square(size),
-                    painter: _RingPainter(fraction: fraction, color: color),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            GestureDetector(
+              onTap: showControls ? null : onToggle,
+              behavior: HitTestBehavior.opaque,
+              child: Semantics(
+                button: !showControls,
+                label: showControls
+                    ? null
+                    : (running ? QuizStrings.pauseTimer : QuizStrings.resumeTimer),
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      CustomPaint(
+                        size: Size.square(size),
+                        painter: _RingPainter(fraction: fraction, color: color),
+                      ),
+                      Text(
+                        arabicDigits('$seconds'),
+                        style: AppTypography.textTheme.titleLarge?.copyWith(
+                          fontSize: size * 0.34,
+                          height: 1,
+                          color: urgent ? AppColors.danger : AppColors.cream,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (!showControls && !running)
+                        Icon(
+                          Icons.pause_rounded,
+                          size: size * 0.26,
+                          color: AppColors.brass.withValues(alpha: 0.9),
+                        ),
+                    ],
                   ),
-                  Text(
-                    arabicDigits('$seconds'),
-                    style: AppTypography.textTheme.titleLarge?.copyWith(
-                      fontSize: size * 0.34,
-                      height: 1,
-                      color: urgent ? AppColors.danger : AppColors.cream,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (!showControls && !running)
-                    Icon(
-                      Icons.pause_rounded,
-                      size: size * 0.26,
-                      color: AppColors.brass.withValues(alpha: 0.9),
-                    ),
-                ],
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              QuizStrings.questionClock,
+              maxLines: 1,
+              style: AppTypography.textTheme.labelSmall?.copyWith(
+                fontSize: AppTypeSize.tiny,
+                color: AppColors.creamMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
         if (showControls) ...<Widget>[
           const SizedBox(width: AppSpacing.xs),

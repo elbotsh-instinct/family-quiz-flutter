@@ -113,6 +113,10 @@ abstract final class QuizStrings {
   // stopped, which is the opposite of what the button does. «إيقاف الوقت» has no
   // diacritic that can change its meaning.
   static const String restartTimer = 'إرجاع الوقت';
+
+  /// Under the ring, because a clock a player cannot name is a clock they argue
+  /// about: «مين اللي عليه الوقت؟» is the same question as «فيه كام ساعة هنا؟».
+  static const String questionClock = 'وقت السؤال';
   static const String pauseTimer = 'إيقاف الوقت';
   static const String resumeTimer = 'إكمال الوقت';
   static const String pictureAlt = 'صورة السؤال';
@@ -154,6 +158,13 @@ abstract final class QuizStrings {
   // it afterwards is the same as saying it to a wall.
   static const String zeroPointsNote = 'السؤال ده محسوب ٠ نقطة — الوسائل اتصرّفت';
   static const String confirmUse = 'تمام، استخدمها';
+  // Leaving a round is not something a back gesture should do silently: the
+  // board, the scores and the questions already asked are state inside this
+  // mode, and a pop takes all of it.
+  static const String leaveTitle = 'تسيب الكويز؟';
+  static const String leaveMsg = 'هترجع للرئيسية، والجولة اللي بدأت مش هتتحسب.';
+  static const String leaveConfirm = 'أيوه، اخرج';
+  static const String leaveStay = 'لأ، كمّل';
   static const String cancel = 'إلغاء';
   static const String ok = 'تمام';
   static const String noHint = 'مفيش تلميح على السؤال ده';
