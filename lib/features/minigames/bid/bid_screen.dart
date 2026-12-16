@@ -9,8 +9,8 @@ import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
@@ -60,9 +60,6 @@ class _BidScreenState extends State<BidScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
-  /// Whether the explanation on screen is the one the family asked for. The pass
-  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -125,7 +122,6 @@ class _BidScreenState extends State<BidScreen> {
       _started = true;
       _ready = true;
       _intro = true;
-      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -133,7 +129,6 @@ class _BidScreenState extends State<BidScreen> {
   void _introDone() {
     setState(() {
       _intro = false;
-      _narrate = false;
     });
   }
 
@@ -214,14 +209,6 @@ class _BidScreenState extends State<BidScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities['bid']!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor('bid'),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     // The room runs inside its own theme: the auction's brass-framed corners
     // build every plate, its type weight sets the topic, and the number lands
     // at the auction's beat, a stamp that overshoots and settles.
@@ -232,9 +219,15 @@ class _BidScreenState extends State<BidScreen> {
         visible: _game == null || _game!.phase != BidPhase.bidding,
         onReplay: () => setState(() {
           _intro = true;
-          _narrate = true;
         }),
+        // The board arrives: no scene in front of the play screen, its own pieces
+      // taking their places.
+      child: MiniEntrance(
+        gameId: 'bid',
+        enabled: _intro,
+        onDone: _introDone,
         child: _buildInner(context),
+      ),
       ),
     );
   }
@@ -299,7 +292,7 @@ class _BidScreenState extends State<BidScreen> {
             children: <Widget>[
               // The bidding case draws its own rows, so the space below the plate
               // is theirs; the naming case hands the room to the clock.
-              Expanded(child: _middle(game)),
+              Expanded(child: MiniEnterItem(index: 1, child: _middle(game))),
             ],
           ),
         );

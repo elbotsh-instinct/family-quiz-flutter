@@ -10,8 +10,8 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
@@ -70,9 +70,6 @@ class _BuzzScreenState extends State<BuzzScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
-  /// Whether the explanation on screen is the one the family asked for. The pass
-  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -129,14 +126,12 @@ class _BuzzScreenState extends State<BuzzScreen> {
       _game = _newGame();
       _started = true;
       _intro = true;
-      _narrate = false;
     });
   }
 
   void _introDone() {
     setState(() {
       _intro = false;
-      _narrate = false;
     });
     _game?.start();
     _runCountdown();
@@ -268,22 +263,20 @@ class _BuzzScreenState extends State<BuzzScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities['buzz']!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor('buzz'),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     return MiniIntroReplay(
       identity: identity,
       visible: _game == null || _game!.phase == BuzzPhase.ready || _game!.phase == BuzzPhase.finished,
       onReplay: () => setState(() {
         _intro = true;
-        _narrate = true;
       }),
-      child: _buildInner(context),
+      // The board arrives: no scene in front of the play screen, its own pieces
+      // taking their places.
+      child: MiniEntrance(
+        gameId: 'buzz',
+        enabled: _intro,
+        onDone: _introDone,
+        child: _buildInner(context),
+      ),
     );
   }
 
@@ -381,7 +374,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                             i++
                           ) ...<Widget>[
                             if (i > 0) const SizedBox(height: AppSpacing.sm),
-                            Expanded(child: _buzzer(game, i, grow: true)),
+                            Expanded(child: MiniEnterItem(index: 2, lift: 0.6, child: _buzzer(game, i, grow: true))),
                           ],
                         ],
                       ),

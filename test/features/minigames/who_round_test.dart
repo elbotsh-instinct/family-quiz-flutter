@@ -40,8 +40,10 @@ void main() {
     await tester.pump();
 
     // مين أنا بيفتح بشرحه زي باقي الألعاب، فالتخطي بقى جزء من الطريق للجولة.
-    expect(find.byType(MiniIntro), findsOneWidget);
-    await tester.tap(find.byType(MiniIntro));
+    // اللوحة بتوصل بنفسها بدل ما يتلعب مشهد شرح قبلها، والوصول بياخد وقته
+    // (٢.١ ثانية في مين أنا) وبعده الجولة بتبدأ.
+    expect(find.byType(MiniIntro), findsNothing);
+    await tester.pump(const Duration(milliseconds: 2300));
     await tester.pumpAndSettle();
 
     // First team: the device is passed before the clock starts.
@@ -105,8 +107,10 @@ void main() {
     await tester.pump();
 
     // مين أنا بيفتح بشرحه زي باقي الألعاب، فالتخطي بقى جزء من الطريق للجولة.
-    expect(find.byType(MiniIntro), findsOneWidget);
-    await tester.tap(find.byType(MiniIntro));
+    // اللوحة بتوصل بنفسها بدل ما يتلعب مشهد شرح قبلها، والوصول بياخد وقته
+    // (٢.١ ثانية في مين أنا) وبعده الجولة بتبدأ.
+    expect(find.byType(MiniIntro), findsNothing);
+    await tester.pump(const Duration(milliseconds: 2300));
     await tester.pumpAndSettle();
     await tester.tap(find.text(MinigamesStrings.whoHandOver));
     await tester.pumpAndSettle();

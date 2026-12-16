@@ -8,8 +8,8 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
@@ -90,7 +90,6 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
 
   /// Whether the explanation on screen is the one the family asked for. The pass
   /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -142,7 +141,6 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       _game = _newGame();
       _started = true;
       _intro = true;
-      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -152,7 +150,6 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   void _introDone() {
     setState(() {
       _intro = false;
-      _narrate = false;
     });
   }
 
@@ -306,22 +303,18 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities[_themeId]!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor(_themeId),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     return MiniIntroReplay(
       identity: identity,
       visible: _game == null || _game!.phase != TurnDuelPhase.play,
-      onReplay: () => setState(() {
-        _intro = true;
-        _narrate = true;
-      }),
-      child: _buildInner(context),
+      onReplay: () => setState(() => _intro = true),
+      // The board arrives: no scene in front of the play screen, its own pieces
+      // taking their places. The motion is the game's own - the chain links in.
+      child: MiniEntrance(
+        gameId: _themeId,
+        enabled: _intro,
+        onDone: _introDone,
+        child: _buildInner(context),
+      ),
     );
   }
 

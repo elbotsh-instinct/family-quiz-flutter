@@ -9,8 +9,8 @@ import 'package:family_quiz/core/widgets/bank_picture.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
@@ -63,9 +63,6 @@ class _RoadScreenState extends State<RoadScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
-  /// Whether the explanation on screen is the one the family asked for. The pass
-  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
 
   /// Set when a tier had no question left to deal, so the dial can say so.
   String? _tierNote;
@@ -147,7 +144,6 @@ class _RoadScreenState extends State<RoadScreen> {
       _game = _newGame(bank);
       _started = true;
       _intro = true;
-      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -157,7 +153,6 @@ class _RoadScreenState extends State<RoadScreen> {
   void _introDone() {
     setState(() {
       _intro = false;
-      _narrate = false;
     });
   }
 
@@ -250,14 +245,6 @@ class _RoadScreenState extends State<RoadScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities['road']!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor('road'),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     // The screen runs inside its own theme: the road's shape language builds
     // its plates, its type sets the question, and its beat is how the pieces
     // move down the lane.
@@ -268,9 +255,15 @@ class _RoadScreenState extends State<RoadScreen> {
         visible: _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
         onReplay: () => setState(() {
           _intro = true;
-          _narrate = true;
         }),
-        child: _buildInner(context),
+        // The board arrives: no scene in front of the play screen, its own
+        // pieces taking their places.
+        child: MiniEntrance(
+          gameId: 'road',
+          enabled: _intro,
+          onDone: _introDone,
+          child: _buildInner(context),
+        ),
       ),
     );
   }
@@ -334,7 +327,7 @@ class _RoadScreenState extends State<RoadScreen> {
                       children: <Widget>[
                         for (int i = 0; i < game.racers.length; i++) ...<Widget>[
                           if (i > 0) const SizedBox(height: AppSpacing.sm),
-                          Expanded(child: _lane(game, i)),
+                          Expanded(child: MiniEnterItem(index: 2, lift: 0.6, child: _lane(game, i))),
                         ],
                       ],
                     ),

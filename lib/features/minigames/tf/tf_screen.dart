@@ -7,8 +7,8 @@ import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/tf/tf_game.dart';
@@ -59,9 +59,6 @@ class _TfScreenState extends State<TfScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
-  /// Whether the explanation on screen is the one the family asked for. The pass
-  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
@@ -108,7 +105,6 @@ class _TfScreenState extends State<TfScreen> {
       _game = _newGame();
       _started = true;
       _intro = true;
-      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -116,7 +112,6 @@ class _TfScreenState extends State<TfScreen> {
   void _introDone() {
     setState(() {
       _intro = false;
-      _narrate = false;
       _game?.start();
     });
   }
@@ -161,14 +156,6 @@ class _TfScreenState extends State<TfScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities['tf']!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor('tf'),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     // The screen runs inside its own theme, so every plate, chip and line on
     // it is built by this game's shape language, and the statement is set in
     // this game's type rather than the app's default hierarchy.
@@ -179,9 +166,15 @@ class _TfScreenState extends State<TfScreen> {
         visible: _game == null || _game!.phase != TfPhase.play,
         onReplay: () => setState(() {
           _intro = true;
-          _narrate = true;
         }),
-        child: _buildInner(context),
+        // The board arrives: no scene in front of the play screen, its own
+        // pieces taking their places.
+        child: MiniEntrance(
+          gameId: 'tf',
+          enabled: _intro,
+          onDone: _introDone,
+          child: _buildInner(context),
+        ),
       ),
     );
   }
@@ -248,7 +241,7 @@ class _TfScreenState extends State<TfScreen> {
                   const SizedBox(height: AppSpacing.md),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: boardMax),
-                    child: _statementCard(game, boardMax: boardMax),
+                    child: MiniEnterItem(index: 1, child: _statementCard(game, boardMax: boardMax)),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   for (int i = 0; i < game.players.length; i++) ...<Widget>[

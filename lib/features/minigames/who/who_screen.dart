@@ -4,8 +4,8 @@ import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
@@ -53,9 +53,6 @@ class _WhoScreenState extends State<WhoScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
-  /// Whether the explanation on screen is the one the family asked for. The pass
-  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
   List<String> _names = <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
 
   @override
@@ -98,14 +95,12 @@ class _WhoScreenState extends State<WhoScreen> {
       // family meeting a game for the first time should not have to find it, and
       // this screen used to open straight into the names with no intro at all.
       _intro = true;
-      _narrate = false;
     });
   }
 
   void _introDone() {
     setState(() {
       _intro = false;
-      _narrate = false;
     });
   }
 
@@ -187,22 +182,20 @@ class _WhoScreenState extends State<WhoScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities['who']!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor('who'),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     return MiniIntroReplay(
       identity: identity,
       visible: _game == null || _game!.phase != WhoPhase.play,
       onReplay: () => setState(() {
         _intro = true;
-        _narrate = true;
       }),
-      child: _buildInner(context),
+      // The board arrives: no scene in front of the play screen, its own pieces
+      // taking their places.
+      child: MiniEntrance(
+        gameId: 'who',
+        enabled: _intro,
+        onDone: _introDone,
+        child: _buildInner(context),
+      ),
     );
   }
 
@@ -260,11 +253,11 @@ class _WhoScreenState extends State<WhoScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              Expanded(child: _middle(game)),
+              Expanded(child: MiniEnterItem(index: 1, child: _middle(game))),
               // A clear gap: the clock ring used to sit on the top edge of the
               // «جابها» button, so the two read as one crowded block.
               const SizedBox(height: AppSpacing.xl),
-              _footer(game),
+              MiniEnterItem(index: 2, lift: 0.7, child: _footer(game)),
             ],
           ),
         );
