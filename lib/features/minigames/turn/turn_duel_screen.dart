@@ -324,11 +324,23 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       onReplay: () => setState(() => _intro = true),
       // The board arrives: no scene in front of the play screen, its own pieces
       // taking their places. The motion is the game's own - the chain links in.
-      child: MiniEntrance(
-        gameId: _themeId,
-        enabled: _intro,
-        onDone: _introDone,
-        child: _buildInner(context),
+      // This board has a fixed budget of blocks and a lot of text, and above 1.25
+      // scale it cannot hold both: measured at 412x915 with the longest category in
+      // the bank, 1.25 fits with no exception and 1.3 overflows the play column.
+      // So the board caps the reader's text scale at 1.25 - the highest value
+      // measured clean - and nothing else on this screen or any other screen is
+      // capped. It costs the reader who needs 1.5 the extra size they asked for,
+      // and it is here because the alternative is a board that draws past its own
+      // bottom edge. Revisit when the column shares its flex between the header and
+      // the two halves.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.25,
+        child: MiniEntrance(
+          gameId: _themeId,
+          enabled: _intro,
+          onDone: _introDone,
+          child: _buildInner(context),
+        ),
       ),
     );
   }
@@ -692,9 +704,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       width: width,
       child: MiniPlate(
         fill: false,
-        label: chain
-            ? MinigamesStrings.chainPromptLabel
-            : MinigamesStrings.maraPromptLabel,
+        // The caption is chrome. Above 1.2 scale it goes, so the room it took
+        // goes to the words it was describing: removing redundant text to make
+        // room for larger text is the one kind of "less" that helps the reader it
+        // is meant to help.
+        label: MediaQuery.textScalerOf(context).scale(1) > 1.2
+            ? null
+            : (chain
+                ? MinigamesStrings.chainPromptLabel
+                : MinigamesStrings.maraPromptLabel),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
           vertical: AppSpacing.sm,
@@ -783,19 +801,24 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             }
             // The category plate carries the turn as well: the plate is what the
             // two players look at, and the turn belongs on it.
+            // Whose turn it is also lives on the lit half, named and coloured, so
+            // above 1.2 scale the plate keeps only the category.
+            final bool showTurn = MediaQuery.textScalerOf(context).scale(1) <= 1.2;
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
                 Center(child: prompt),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  MinigamesStrings.maraTurnLabel(game.count + 1),
-                  textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.displaySmall?.copyWith(
-                    fontSize: turnSize,
-                    color: AppColors.cream,
+                if (showTurn) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    MinigamesStrings.maraTurnLabel(game.count + 1),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.textTheme.displaySmall?.copyWith(
+                      fontSize: turnSize,
+                      color: AppColors.cream,
+                    ),
                   ),
-                ),
+                ],
               ],
             );
           },
