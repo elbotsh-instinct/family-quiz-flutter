@@ -131,7 +131,6 @@ void main() {
         MillionaireStrings.friendRefuse,
         MillionaireStrings.friendWithCrowd,
         MillionaireStrings.friendAgainstCrowd,
-        MillionaireStrings.friendReconsider,
         MillionaireStrings.friendReconsiderConfident,
         MillionaireStrings.friendReconsiderHedging,
         MillionaireStrings.friendReconsiderGuessing,

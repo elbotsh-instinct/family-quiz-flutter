@@ -66,7 +66,6 @@ abstract final class MillionaireTiming {
   static const Duration audienceHost = Duration(milliseconds: 2000);
 
   /// How long the friend's note stays once it has been written.
-  static const Duration friendHold = Duration(milliseconds: 2200);
 
   /// One pulse of the suggested plate's outline. Two of these.
   static const Duration friendPulse = Duration(milliseconds: 220);
@@ -76,8 +75,13 @@ abstract final class MillionaireTiming {
   /// place.
   static const int friendType = 28;
 
+  /// The pause before a correction takes the first answer back.
+  static const Duration friendReconsider = Duration(milliseconds: 500);
+
+  /// How long a finished note stays on the plate before it clears.
+  static const Duration friendHold = Duration(milliseconds: 2200);
+
   /// The pause between the friend's first answer and the one he settles on.
   /// Long enough to read the first line, short enough that the note is one
   /// moment rather than two.
-  static const Duration friendReconsider = Duration(milliseconds: 500);
 }

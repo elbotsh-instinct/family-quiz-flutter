@@ -152,14 +152,6 @@ abstract final class MillionaireStrings {
     'معلش، دي معرفهاش.',
   ];
 
-  /// The first half of a correction: he starts on one answer. Short on
-  /// purpose, so it finishes writing before [friendReconsider] elapses and the
-  /// correction reads as an interruption rather than a cut word.
-  static const List<String> friendReconsider = <String>[
-    'استنى…',
-    'استنى، فكرت.',
-  ];
-
   static const List<String> friendBackground = <String>['(في صوت عيال في البيت)'];
 
   static const List<String> friendWithCrowd = <String>['شفت الجمهور؟ أنا معاهم.'];
@@ -179,7 +171,6 @@ abstract final class MillionaireStrings {
     friendCorrectConfident,
     friendCorrectHedging,
     friendCorrectGuessing,
-    friendReconsider,
     friendBackground,
     friendWithCrowd,
     friendAgainstCrowd,
