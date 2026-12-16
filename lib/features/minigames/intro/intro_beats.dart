@@ -649,11 +649,20 @@ class MiniIntroReplay extends StatelessWidget {
         ),
         child,
         if (visible)
+          // The replay badge sits at the reading edge's far corner, where the
+          // headers do not reach: on أتوبيس and مين أنا the header's ink is on the
+          // left, and at the left the badge was drawn through it.
           Positioned(
-            top: AppSpacing.xs,
-            left: AppSpacing.xs,
+            top: 0,
+            right: AppSpacing.xs,
             child: TextButton.icon(
               onPressed: onReplay,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                minimumSize: const Size(0, 24),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               icon: Icon(Icons.play_circle_outline_rounded, size: 18, color: identity.accent),
               label: Text(
                 MinigamesStrings.introReplay,

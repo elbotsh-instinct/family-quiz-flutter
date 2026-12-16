@@ -436,7 +436,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _rulesPlate(game),
+            MiniEnterItem(index: 0, child: _rulesPlate(game)),
             const SizedBox(height: AppSpacing.md),
             Expanded(
               child: Row(
@@ -579,7 +579,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // inside it. Split, they carried the largest single band of
                   // background on the screen (68.8 dp at 412) between two things
                   // that belong together.
-                  Column(
+                  MiniEnterItem(
+                    index: 0,
+                    child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -587,6 +589,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                       SizedBox(height: gap),
                       prompt,
                     ],
+                  ),
                   ),
                   if (chain) ...<Widget>[
                     SizedBox(height: gap),
@@ -597,7 +600,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                     Expanded(child: _letterLadder(game, compact: tight)),
                   ],
                   SizedBox(height: gap),
-                  _countRow(game, chain: chain),
+                  MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),
                   SizedBox(height: gap),
                   // The halves keep the height their content asks for. They are
                   // the blocks with tools in them, so they were the candidates
@@ -612,14 +615,20 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // halves at 1.3x were 4.4 dp taller than the phone allowed and
                   // the stripes landed on the far player's half.
                   if (tight)
-                    _zone(game, 0)
+                    MiniEnterItem(index: 3, lift: 0.6, child: _zone(game, 0))
                   else
-                    SizedBox(height: zoneHeight, child: _zone(game, 0)),
+                    SizedBox(
+                      height: zoneHeight,
+                      child: MiniEnterItem(index: 3, lift: 0.6, child: _zone(game, 0)),
+                    ),
                   SizedBox(height: gap),
                   if (tight)
-                    _zone(game, 1)
+                    MiniEnterItem(index: 4, lift: 0.6, child: _zone(game, 1))
                   else
-                    SizedBox(height: zoneHeight, child: _zone(game, 1)),
+                    SizedBox(
+                      height: zoneHeight,
+                      child: MiniEnterItem(index: 4, lift: 0.6, child: _zone(game, 1)),
+                    ),
                 ],
               ),
             );

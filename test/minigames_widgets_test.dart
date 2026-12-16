@@ -10,6 +10,7 @@ import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/mini_game.dart';
 import 'package:family_quiz/features/minigames/minigames_root.dart';
@@ -859,7 +860,7 @@ void main() {
   });
 
   group('الانترو', () {
-    testWidgets('بيطلع قبل اللعب، ودوسة واحدة بتعديه', (WidgetTester tester) async {
+    testWidgets('اللوحة نفسها هي اللي بتوصل، من غير مشهد قبلها', (WidgetTester tester) async {
       await pump(
         tester,
         TurnDuelScreen(kind: TurnDuelKind.chain, onExit: () {}),
@@ -868,15 +869,16 @@ void main() {
       // شاشة الأسماء الأول
       await tester.tap(find.text(MinigamesStrings.bidStart));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(MiniIntro), findsOneWidget, reason: 'الانترو لازم ييجي قبل الجولة');
-      expect(find.text(MinigamesStrings.introLabel), findsOneWidget);
-      expect(find.text(MinigamesStrings.bidStart), findsNothing, reason: 'اللعبة ما تبدأش قبل الانترو');
-      // دوسة واحدة في أي حتة
-      await tester.tap(find.byType(MiniIntro));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(MiniIntro), findsNothing);
-      expect(find.text(MinigamesStrings.chainReadyLabel), findsOneWidget);
+      // مفيش مشهد شرح بيتلعب قبل اللوحة: اللوحة موجودة من أول فريم، وهي اللي
+      // بتوصل. اللي كان بيتقاس قبل كده (إنترو بيظهر ويتخطى) مش موجود بقى.
+      expect(find.byType(MiniIntro), findsNothing,
+          reason: 'لسه في مشهد شرح بيتلعب قبل اللوحة');
+      expect(find.text(MinigamesStrings.chainReadyLabel), findsOneWidget,
+          reason: 'اللوحة لازم تكون على الشاشة من أول فريم');
+      // والوصول بيكمل لوحده من غير دوسة.
+      await tester.pump(const Duration(milliseconds: 2600));
       expect(find.text(MinigamesStrings.bidStart), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('بيقدّم لوحده من غير دوس', (WidgetTester tester) async {
@@ -901,20 +903,26 @@ void main() {
       expect(find.text(MinigamesStrings.chainIntroOne), findsNothing);
     });
 
-    testWidgets('«شوف الشرح» بيرجّع الانترو من شاشة اللعبة', (WidgetTester tester) async {
+    testWidgets('«شوف الشرح» بيعيد الوصول مش مشهد شرح', (WidgetTester tester) async {
       await pump(
         tester,
         TurnDuelScreen(kind: TurnDuelKind.chain, onExit: () {}),
         const Size(412, 915),
       );
       await tester.tap(find.text(MinigamesStrings.bidStart));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.byType(MiniIntro));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 2600));
       expect(find.text(MinigamesStrings.introReplay), findsOneWidget);
+      // الدوسة بتعيد اللوحة وهي بتوصل: العناصر بتتحرك تاني، ومفيش مشهد.
       await tester.tap(find.text(MinigamesStrings.introReplay));
+      await tester.pump();
+      expect(find.byType(MiniIntro), findsNothing);
+      final MiniEntranceState arrival =
+          tester.state<MiniEntranceState>(find.byType(MiniEntrance));
+      expect(arrival.progress, lessThan(1), reason: '«شوف الشرح» مإعادش الوصول');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(MiniIntro), findsOneWidget);
+      expect(arrival.progress, greaterThan(0));
+      await tester.pump(const Duration(milliseconds: 2400));
+      expect(find.byType(MiniIntro), findsNothing);
     });
 
     testWidgets('كل لعبة ليها كابشنات قصيرة (٢٨ حرف كحد أقصى)', (WidgetTester tester) async {

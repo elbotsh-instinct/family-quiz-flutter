@@ -319,7 +319,19 @@ class _RoadScreenState extends State<RoadScreen> {
                   // table. On a 320dp phone that paragraph was three lines of the
                   // height the four options needed.
                   if (game.phase == RoadPhase.tier) ...<Widget>[
-                    Text(MinigamesStrings.roadRule, style: AppTypography.textTheme.bodySmall),
+                    // The Arabic body font's own line box is taller than 1.5 em,
+                    // so at the shared 1.5 the two lines of this paragraph were
+                    // drawn through each other. 1.9 is the factor that holds this
+                    // font's ascenders and descenders apart, and the top padding
+                    // is the room «شوف الشرح» needs so it does not sit on the
+                    // second line.
+                    Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: Text(
+                        MinigamesStrings.roadRule,
+                        style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.md),
                   ],
                   Expanded(

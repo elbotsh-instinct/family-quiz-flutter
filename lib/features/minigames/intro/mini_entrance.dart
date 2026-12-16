@@ -205,6 +205,10 @@ class MiniEntranceState extends State<MiniEntrance> with SingleTickerProviderSta
     super.dispose();
   }
 
+  /// How far the arrival has got, for the tests that have to see it move.
+  @visibleForTesting
+  double get progress => _controller.value;
+
   /// The first touch finishes the arrival. The board is already laid out, so
   /// what the finger hits is what it would have hit without the entrance.
   void finish() {
