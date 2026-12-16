@@ -1,8 +1,10 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_question_screen.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_timer_ring.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,8 +34,11 @@ void main() {
     return game;
   }
 
-  Future<QuizGame> pumpQuestion(WidgetTester tester) async {
-    await useViewport(tester, const Size(412, 1200));
+  Future<QuizGame> pumpQuestion(
+    WidgetTester tester, {
+    Size size = const Size(412, 1200),
+  }) async {
+    await useViewport(tester, size);
     final QuizGame game = gameWithOpenQuestion();
     await tester.pumpWidget(
       AppScope(
@@ -89,5 +94,29 @@ void main() {
     expect(QuizStrings.pauseTimer, 'إيقاف الوقت');
     expect(QuizStrings.resumeTimer, 'إكمال الوقت');
     expect(QuizStrings.restartTimer, 'إرجاع الوقت');
+  });
+
+  // One clock, and it is the question's. Two rings on one screen was reported
+  // once, from a reading of this file: the compact and the roomy layouts each
+  // build a ring, and they are exclusive. This holds the screen at one ring in
+  // both densities, and names the widget rather than a line number, so the next
+  // reading of the file cannot reopen it.
+  testWidgets('ساعة واحدة على الشاشة، في العرضين', (WidgetTester tester) async {
+    for (final Size size in <Size>[const Size(412, 1200), const Size(320, 568)]) {
+      final QuizGame game = await pumpQuestion(tester, size: size);
+      expect(
+        find.byType(QuizTimerRing),
+        findsOneWidget,
+        reason: '$size: الشاشة فيها ساعة واحدة بس',
+      );
+      expect(
+        find.descendant(
+          of: find.byType(QuizTimerRing),
+          matching: find.text(arabicDigits('${game.current!.secondsLeft}')),
+        ),
+        findsOneWidget,
+        reason: '$size: الرقم اللي جوّه الساعة هو وقت السؤال',
+      );
+    }
   });
 }
