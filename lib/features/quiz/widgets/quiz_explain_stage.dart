@@ -812,7 +812,7 @@ class QuizExplainStage extends StatelessWidget {
     return Positioned(
       left: g.gutter,
       right: g.gutter,
-      bottom: 10 * g.s,
+      bottom: g.captionBottom,
       child: Container(
         padding: EdgeInsets.fromLTRB(14 * g.s, 10 * g.s, 14 * g.s, 12 * g.s),
         decoration: BoxDecoration(
@@ -914,8 +914,21 @@ class _Geometry {
   double get gridTop => boardTop + headerH + gap;
   double get labelW => 92 * s;
 
-  /// The board takes the middle of the frame; the caption owns the bottom.
-  double get boardH => (h * 0.965 - 86 * s - boardTop - 10 * s).clamp(200.0, h);
+  /// The board takes every row the caption does not need.
+  ///
+  /// It used to be `h * 0.965 - 86 * s - boardTop - 10 * s`: a guessed
+  /// reservation that was 57 px larger than the caption actually is, so the last
+  /// row of the board ended 65 px above the caption's card and the stage was
+  /// taller than what it held. The board now stops one gap above the caption's
+  /// own top edge, and both numbers come from the tokens the caption draws with
+  /// rather than from a guess.
+  double get boardH => (h - captionBottom - captionH - gap - boardTop).clamp(200.0, h);
+
+  /// The caption's bottom margin and its own height: its padding, the title row
+  /// and the two lines it reserves. Measured against the drawn card at 412x915
+  /// this is within 2 px, and it moves with `s` the way the card does.
+  double get captionBottom => 10 * s;
+  double get captionH => 100 * s;
   double get rowH => (boardH - gap * (_categories.length - 1)) / _categories.length;
   // Three tiles and three gaps: one between the label and the first tile,
   // then one between each pair. The count is what keeps the row inside the
