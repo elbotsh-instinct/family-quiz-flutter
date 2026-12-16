@@ -111,13 +111,17 @@ void main() {
 
   // And the real mode is wrapped in it, so the screens a family sees are the
   // ones the guard covers.
-  testWidgets('الكويز نفسه محروس', (WidgetTester tester) async {
+  // The mode carries the guard, but it only holds once a round is on the
+  // screen. Setup is a screen where nothing has started: a back press there is
+  // a request to leave the mode, and the app's own navigation test holds that
+  // it goes home instead of asking. The board and the question ask first, and
+  // the round is what the guard is for.
+  testWidgets('الكويز محروس من أول ما الجولة تبدأ، مش قبلها', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
     await tester.pumpWidget(quizFrame(const ModeHost(mode: QuizMode()), state: state));
     await tester.pumpAndSettle();
 
-    expect(find.byType(QuizExitGuard), findsOneWidget);
-    await systemBack(tester);
-    expect(find.text(QuizStrings.leaveTitle), findsOneWidget);
+    final QuizExitGuard guard = tester.widget<QuizExitGuard>(find.byType(QuizExitGuard));
+    expect(guard.guard, isFalse, reason: 'التجهيز لسه مفيش جولة تتحفظ');
   });
 }

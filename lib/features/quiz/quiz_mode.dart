@@ -240,10 +240,12 @@ class _QuizRootState extends State<QuizRoot> {
     _scheduleIntro(game);
 
     // A round lives in this widget, not in routes, so a back gesture here would
-    // take the board and the scores with it. Setup, board and question ask
-    // first; the result screen has nothing left to lose and leaves at once.
+    // take the board and the scores with it. The board and the question ask
+    // first. Setup has nothing to lose yet, and a back press on a screen where
+    // nothing has started is a request to leave the mode, not a round to save;
+    // the result screen has nothing left to lose either and leaves at once.
     return QuizExitGuard(
-      guard: game.phase != QuizPhase.result,
+      guard: game.phase == QuizPhase.board || game.phase == QuizPhase.question,
       child: Stack(
         children: <Widget>[
           Positioned.fill(child: _body(game)),
