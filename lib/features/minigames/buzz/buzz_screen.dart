@@ -304,12 +304,15 @@ class _BuzzScreenState extends State<BuzzScreen> {
                 children: <Widget>[
                   if (game.phase == BuzzPhase.ready)
                     Expanded(
-                      // One column, spaced evenly: the players, the card, the
-                      // buzzers. Bounded rather than evenly split - an even split
-                      // left a band as tall as the card empty between them, and the
-                      // buzzers grew to more than the card that carries the words.
+                      // One column, and every gap in it is spacing rather than a
+                      // hole: the card is its own content plus padding, the buzzers
+                      // take what the card gives back up to the height the armed
+                      // board gives them, and whatever is left over is shared evenly
+                      // by the column. An even split left a band as tall as the card
+                      // empty between them; a fixed share left a band of bare surface
+                      // inside the card, which reads as a card that ran out of words.
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
                           // The explanation badge is 24dp tall in the same corner:
@@ -317,25 +320,9 @@ class _BuzzScreenState extends State<BuzzScreen> {
                           // sat on the chip's border.
                           const SizedBox(height: 28),
                           _readyPlayers(game),
-                          const SizedBox(height: AppSpacing.md),
-                          // The card and the buzzers share what is left, three
-                          // parts to four: bounded instead of hugging, because a
-                          // card that hugs its words on a 915dp phone leaves the
-                          // frame nine tenths background with the objects floating
-                          // in it. The card's own content breathes inside its share
-                          // rather than the screen breathing around the card.
-                          Expanded(flex: 3, child: _readyCard(game)),
-                          const SizedBox(height: AppSpacing.md),
-                          Expanded(
-                            flex: 4,
-                            child: SizedBox(
-                            // Under the card's own height: the controls are the
-                            // second thing you read, not the picture.
-                            // The same height the armed board gives them, because
-                            // they are the same two objects: a player is looking at
-                            // where they will press. Bounding them below that left a
-                            // hole above them; bounding them above it makes the
-                            // controls the picture.
+                          _readyCard(game),
+                          SizedBox(
+                            height: (constraints.maxHeight * 0.50).clamp(200.0, 470.0),
                             child: Column(
                               children: <Widget>[
                                 for (int i = 0; i < game.players.length; i++) ...<Widget>[
@@ -347,9 +334,8 @@ class _BuzzScreenState extends State<BuzzScreen> {
                                       child: _buzzer(game, i, grow: true),
                                     ),
                                   ),
-                                  ],
                                 ],
-                              ),
+                              ],
                             ),
                           ),
                         ],
@@ -474,6 +460,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
   /// its own bottom band: one container, one edge.
   Widget _readyCard(BuzzGame game) {
     return ClipRRect(
+      key: const Key('buzz.ready.card'),
       borderRadius: BorderRadius.circular(AppRadius.xl),
       child: Material(
         color: AppColors.surfaceRaised.withValues(alpha: 0.9),

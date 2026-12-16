@@ -92,6 +92,33 @@ void main() {
       return ink / (w * (y1 - y0));
     }
 
+    // Inside the card, past its border: the card's own surface is excluded by
+    // definition, so only real content counts. A card given a fixed share of the
+    // screen kept a band of bare surface the height of its words inside a border,
+    // and the ink-per-third test could not see it because the card's fill is
+    // lighter than the wall behind it.
+    final Rect card = tester.getRect(find.byKey(const Key('buzz.ready.card')));
+    final int cardTop = (card.top + 8).round(), cardBottom = (card.bottom - 8).round();
+    final int cardLeft = (card.left + 8).round(), cardRight = (card.right - 8).round();
+    int longestBare = 0, run = 0;
+    for (int y = cardTop; y < cardBottom; y++) {
+      final List<double> row = <double>[
+        for (int x = cardLeft; x < cardRight; x++) lum(x, y),
+      ];
+      final List<double> sorted = <double>[...row]..sort();
+      final double fill = sorted[sorted.length ~/ 2];
+      final bool hasContent = row.any((double v) => v > fill + 24);
+      run = hasContent ? 0 : run + 1;
+      longestBare = max(longestBare, run);
+    }
+    final double bareShare = longestBare / (cardBottom - cardTop);
+    // ignore: avoid_print
+    print('CARD buzz ready: longest bare band ${(bareShare * 100).toStringAsFixed(1)}% '
+        'of ${(cardBottom - cardTop)} rows');
+    expect(bareShare, lessThan(0.25),
+        reason: 'the card keeps a band ${(bareShare * 100).toStringAsFixed(0)}% of its own height '
+            'bare between its words and its action');
+
     final int third = h ~/ 3;
     final double top = inkShare(0, third);
     final double mid = inkShare(third, third * 2);
