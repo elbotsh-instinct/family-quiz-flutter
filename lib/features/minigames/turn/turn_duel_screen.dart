@@ -739,7 +739,12 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // A short phone has no band to grow into - the plate there is as tall
             // as its words - so it keeps the older, smaller share.
             final bool shortPhone = MediaQuery.sizeOf(context).height < 620;
-            final double share = chain ? 0.45 : (shortPhone ? 0.34 : 0.62);
+            // With the caption and the turn line gone above 1.2 scale, the words
+            // may take the room the chrome left behind. Sized for a plate that
+            // still carried them, the category left a slack band under itself -
+            // the same defect as the top of the screen, one level down.
+            final bool chromeHidden = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+            final double share = chain ? 0.45 : (shortPhone ? 0.34 : (chromeHidden ? 0.80 : 0.62));
             final double textRoom = chain
                 ? (bandH * 0.80).clamp(20.0, room * share)
                 : (bandH - turnSize - AppSpacing.md).clamp(20.0, room * share);
@@ -760,12 +765,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               base,
               innerW * 0.86,
               textRoom,
-              maxLines: chain ? 1 : 3,
+              // With the chrome gone the category may use a fourth line: it is the
+              // only thing on the plate, and the room it was given is real.
+              maxLines: chain ? 1 : (MediaQuery.textScalerOf(context).scale(1) > 1.2 ? 4 : 3),
               min: 18,
               max: 300,
             );
-            final double heightFit =
-                chain ? bandH * 0.95 : bandH * (shortPhone ? 0.24 : 0.52);
+            final double heightFit = chain
+                ? bandH * 0.95
+                : bandH * (shortPhone ? 0.24 : (chromeHidden ? 0.78 : 0.52));
             // The ink of «ص» / «ع» is about 1.25× the glyph's advance, so the
             // width rule uses 78% of the box: that is the number that keeps the
             // letter inside the card on both phone sizes.
