@@ -75,4 +75,9 @@ abstract final class MillionaireTiming {
   /// not a whole [Duration], and it lives here so the motion table is in one
   /// place.
   static const int friendType = 28;
+
+  /// The pause between the friend's first answer and the one he settles on.
+  /// Long enough to read the first line, short enough that the note is one
+  /// moment rather than two.
+  static const Duration friendReconsider = Duration(milliseconds: 500);
 }

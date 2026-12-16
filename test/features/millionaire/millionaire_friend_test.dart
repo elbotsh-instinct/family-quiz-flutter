@@ -131,6 +131,8 @@ void main() {
         MillionaireStrings.friendRefuse,
         MillionaireStrings.friendWithCrowd,
         MillionaireStrings.friendAgainstCrowd,
+        MillionaireStrings.friendReconsider,
+        MillionaireStrings.friendSelfCorrect,
       ].any(
         (List<String> lines) =>
             lines.any((String line) => find.text(line).evaluate().isNotEmpty),

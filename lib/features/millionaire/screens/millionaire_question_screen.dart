@@ -76,7 +76,16 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
 
   FriendCall? _friendShown;
   String? _friendText;
+
+  /// The plate the note is pointing at. It moves on a correction: the friend
+  /// names one answer, then takes it back, and the outline follows the words.
+  /// Null when the note names no answer.
+  int? _friendHighlight;
+
   Timer? _friendTimer;
+
+  /// The pause between the friend's first answer and his correction.
+  Timer? _friendFixTimer;
 
   late final AnimationController _bubble = AnimationController(
     vsync: this,
@@ -137,6 +146,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _revealTimer?.cancel();
     _hostTimer?.cancel();
     _friendTimer?.cancel();
+    _friendFixTimer?.cancel();
     _dim.dispose();
     _bars.dispose();
     _settle.dispose();
@@ -252,8 +262,10 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _bars.value = 0;
     _settle.value = 0;
     _friendTimer?.cancel();
+    _friendFixTimer?.cancel();
     _friendShown = null;
     _friendText = null;
+    _friendHighlight = null;
     _friendType.value = 0;
     _friendPulse.value = 0;
   }
@@ -377,6 +389,26 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
         : line;
   }
 
+  /// One of [lines], picked by a string rather than by the rung, so the same
+  /// question writes the same note every time.
+  String _pickFor(String id, List<String> lines) =>
+      lines[(millionaireKnowability(id) * lines.length).floor().clamp(0, lines.length - 1)];
+
+  /// An answer he did not pick, for the note that comes before the correction.
+  /// Visible, never the one he settles on, and the same one every time for the
+  /// same question.
+  int _decoyIndex(int answer) {
+    final List<int> others = <int>[
+      for (int i = 0; i < 4; i += 1)
+        if (i != answer && !_game.removed.contains(i)) i,
+    ];
+    if (others.isEmpty) {
+      return answer;
+    }
+    final String id = '${_game.question?.id ?? ''}-decoy';
+    return others[(millionaireKnowability(id) * others.length).floor().clamp(0, others.length - 1)];
+  }
+
   String _spokenLine(FriendCall call, String Function(List<String>) pick) {
     switch (call) {
       case FriendAnswered(:final FriendRegister register):
@@ -407,13 +439,40 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       return;
     }
     final String text = _writtenLine(call);
-    _friendType.duration = Duration(milliseconds: text.length * MillionaireTiming.friendType);
+    final String id = _game.question?.id ?? '';
+    // A correction is two notes, not one: he writes an answer, then takes it
+    // back. Written as a single line it said «لأ خلاص، خد التانية» with no first
+    // answer on the screen and nothing to be "التانية" about.
+    final bool corrects =
+        call is FriendAnswered && friendBeatFor(id, call.index).selfCorrect;
+    final String first =
+        corrects ? _pickFor(id, MillionaireStrings.friendReconsider) : text;
+    _friendFixTimer?.cancel();
+    _friendType.duration =
+        Duration(milliseconds: first.length * MillionaireTiming.friendType);
     setState(() {
       _friendShown = call;
-      _friendText = text;
+      _friendText = first;
+      _friendHighlight = call is FriendAnswered
+          ? (corrects ? _decoyIndex(call.index) : call.index)
+          : null;
     });
     _friendType.forward(from: 0);
-    if (call is FriendAnswered) {
+    if (corrects) {
+      _friendFixTimer = Timer(MillionaireTiming.friendReconsider, () {
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _friendText = text;
+          _friendHighlight = (call as FriendAnswered).index;
+        });
+        _friendType.duration =
+            Duration(milliseconds: text.length * MillionaireTiming.friendType);
+        _friendType.forward(from: 0);
+        _friendPulse.forward(from: 0);
+      });
+    } else if (call is FriendAnswered) {
       _friendPulse.forward(from: 0);
     }
     final Duration hold = call is FriendRefused
@@ -425,6 +484,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
         setState(() {
           _friendShown = null;
           _friendText = null;
+          _friendHighlight = null;
         });
       }
     });
@@ -824,7 +884,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       duration: _revealing ? MillionaireTiming.wrongFade : MillionaireTiming.tap,
       onTap: _game.canPick && !_game.removed.contains(index) ? () => _pick(index) : null,
     );
-    if (index != _game.phone || _friendShown is! FriendAnswered) {
+    if (index != _friendHighlight || _friendShown is! FriendAnswered) {
       return plate;
     }
     // The suggested plate's outline pulses twice: a line of text that names an
