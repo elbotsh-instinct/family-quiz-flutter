@@ -325,6 +325,20 @@ class _BidScreenState extends State<BidScreen> {
               duration: kMiniThemes['bid']!.motion.step,
               switchInCurve: kMiniThemes['bid']!.motion.arrive,
               switchOutCurve: kMiniThemes['bid']!.motion.leave,
+              // A stamp, not a cross-fade. AnimatedSwitcher's default is a
+              // fade, and the auction's arrive curve is easeOutBack: on a fade
+              // the overshoot has nothing to overshoot, so the number would
+              // arrive as a dissolve and the beat would be invisible. The scale
+              // is what gives the curve something to land on.
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.86, end: 1).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
               // scaleDown, never up: a long number shrinks to fit the width, and
               // a short one is still drawn at the cap.
               child: FittedBox(
