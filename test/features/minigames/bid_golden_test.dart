@@ -9,6 +9,7 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
 import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,6 +92,31 @@ void main() {
     final BidGame game = newGame();
     game.raise(0, 5);
     await shoot(tester, game, 'bid_bidding_android', plateBandShare: bidPlateBand);
+  });
+
+  // The short phone had no pixel guard at all, and every fault found on it
+  // tonight was found by eye. This is the capture that would have shown them:
+  // the number, the three chips and the two panels on a 320x568 screen.
+  testWidgets('bid bidding on a 320dp phone', (WidgetTester tester) async {
+    await useViewport(tester, const Size(320, 568));
+    final BidGame game = newGame();
+    game.raise(0, 5);
+    await shoot(tester, game, 'bid_bidding_320_android', plateBandShare: bidPlateBand);
+    // Nothing may be cut: every chip and both panels have to be inside the
+    // screen, because the two players and the judge are all reading it at once.
+    for (final Finder f in <Finder>[
+      find.byType(MiniChip),
+      find.byType(MiniPlate),
+    ]) {
+      for (int i = 0; i < f.evaluate().length; i++) {
+        final Rect r = tester.getRect(f.at(i));
+        expect(
+          r.bottom,
+          lessThanOrEqualTo(568),
+          reason: 'element $i ends at ${r.bottom} on a 568dp phone',
+        );
+      }
+    }
   });
 
   testWidgets('bid naming', (WidgetTester tester) async {

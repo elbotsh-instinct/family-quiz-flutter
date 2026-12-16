@@ -299,14 +299,21 @@ class _BidScreenState extends State<BidScreen> {
     // 190 of font size draws a digit about 140 tall, which is the ceiling; the
     // cap follows the phone's width, so a 320 phone gets a digit about 110 tall.
     final Size screen = MediaQuery.sizeOf(context);
-    final double cap = (screen.width / 412 * 190).clamp(120.0, 190.0);
+    // On a short phone the number gives 17 of its height back to the turn
+    // instruction, which is the line a player cannot do without. The slot still
+    // reserves one digit height, so the plate does not resize as the bid climbs.
+    final double cap = (screen.width / 412 * 190).clamp(120.0, 190.0) -
+        (screen.height >= 700 ? 0 : 17);
     // On a short phone the plate keeps the number and the two facts a bidder
     // needs; whose turn it is is already lit on his own half.
     final bool roomForAll = screen.height >= 700;
     return MiniPlate(
       padding: EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
-        vertical: roomForAll ? AppSpacing.md : AppSpacing.sm,
+        // Four, not eight, on a short phone: the eight the turn instruction
+        // costs have to come from somewhere, and the plate's own air is cheaper
+        // than the number or the panels.
+        vertical: roomForAll ? AppSpacing.md : AppSpacing.xs,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -364,10 +371,12 @@ class _BidScreenState extends State<BidScreen> {
             runSpacing: AppSpacing.xs,
             children: <Widget>[
               MiniChip(label: miniDisplay(game.topic), accent: true),
-              if (roomForAll)
-                MiniChip(
-                  label: MinigamesStrings.bidTurn(game.players[game.turn].name),
-                ),
+              // Never dropped, at any width. The lit panel tells the two players
+              // whose turn it is and tells the judge nothing, and the judge is
+              // the one holding the phone.
+              MiniChip(
+                label: MinigamesStrings.bidTurn(game.players[game.turn].name),
+              ),
               // The ceiling sits with the number it caps, so it is on the table
               // before anyone raises past it.
               MiniChip(label: MinigamesStrings.bidCeiling(game.maxBid)),
