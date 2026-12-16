@@ -459,6 +459,11 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     });
     _friendType.forward(from: 0);
     if (corrects) {
+      // The outline has to be on the decoy while the first note names it, so the
+      // pulse starts here rather than only on the correction. Without this the
+      // decoy highlight is state that renders nothing: the outline's opacity is
+      // gated on the pulse, and the pulse used to start only in the timer below.
+      _friendPulse.forward(from: 0);
       _friendFixTimer = Timer(MillionaireTiming.friendReconsider, () {
         if (!mounted) {
           return;
