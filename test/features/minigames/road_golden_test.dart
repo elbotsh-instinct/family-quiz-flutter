@@ -10,6 +10,7 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/road/road_screen.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -158,6 +159,15 @@ void main() {
     game.racers[1].at = 2;
     expect(game.chooseTier(Tier.medium), isTrue);
     await shoot(tester, game, 'road_question_320_android');
+    // The card's own bottom edge has to be on the screen, not just the options:
+    // a card that runs off the glass with the last option sitting on the edge is
+    // a card nobody can see the end of, and the options passing did not catch it.
+    final Rect card = tester.getRect(find.byType(MiniPlate).last);
+    expect(
+      card.bottom,
+      lessThanOrEqualTo(568),
+      reason: 'the question card ends at ${card.bottom} on a 568dp phone',
+    );
     // The ordinary four-option question fits on a 320dp phone without a scroll:
     // the rules paragraph belongs to the tier screen, and its room went to the
     // card.

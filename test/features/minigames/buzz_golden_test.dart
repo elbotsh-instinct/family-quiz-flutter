@@ -11,6 +11,7 @@ import 'package:family_quiz/features/minigames/buzz/buzz_question.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -109,6 +110,14 @@ void main() {
     game.buzz(1);
     game.arm();
     await shoot(tester, game, 'buzz_armed_android');
+    // The far player's buzzer is the last thing on the screen, so it is the one
+    // a phone clips first: its edge and its shadow have to sit inside the frame.
+    final Rect last = tester.getRect(find.byType(MiniPlate).last);
+    expect(
+      last.bottom,
+      lessThanOrEqualTo(915 - 16),
+      reason: 'the second buzzer ends at ${last.bottom} on a 915dp phone',
+    );
   });
 
   testWidgets('buzz countdown', (WidgetTester tester) async {

@@ -576,9 +576,20 @@ class _RoadScreenState extends State<RoadScreen> {
             MiniClock(left: _left, total: RoadGame.questionSeconds, size: 32),
           ],
         ),
+        // The tag reads «عام · ١ خطوة · سؤال», and at the label size the
+        // Arabic-Indic ١ is a bare stroke the height of a short alef: the line
+        // read as «اخطوة». The label is right, so the line gets room instead:
+        // a size the numerals survive at, a line height that keeps the dot of a
+        // ي off the numerals, and letter spacing so two numerals never touch.
         Text(
           MinigamesStrings.roadTag(tier.label, rule.steps, question.category),
-          style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass),
+          style: AppTypography.textTheme.labelSmall?.copyWith(
+            color: AppColors.brass,
+            fontSize: 14,
+            height: 1.7,
+            letterSpacing: 0.4,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
         ),
         if (question.prompt != null && question.prompt!.trim().isNotEmpty)
           Padding(
@@ -628,6 +639,12 @@ class _RoadScreenState extends State<RoadScreen> {
   }
 
   Widget _choice(RoadGame game, String choice, {required bool revealed, bool last = false}) {
+    // A short phone cannot hold four 56dp options, the clock, the tag and the
+    // question at the padding the tall ones get: the card's bottom edge went
+    // past the screen while the options still fitted, which is the one thing
+    // that must not happen. The gaps and the padding are what it gives back,
+    // and 48 is still a thumb's target.
+    final bool tight = MediaQuery.sizeOf(context).height < 640;
     final bool isAnswer = choice == game.question!.answer;
     final bool isChosen = choice == game.chosen;
     Color border = AppColors.hairlineStrong;
@@ -645,7 +662,7 @@ class _RoadScreenState extends State<RoadScreen> {
     return Padding(
       // The last option carries no trailing gap: on a 320dp phone the four
       // options are the tightest thing on the screen.
-      padding: EdgeInsets.only(bottom: last ? 0 : AppSpacing.sm),
+      padding: EdgeInsets.only(bottom: last ? 0 : (tight ? AppSpacing.xs : AppSpacing.sm)),
       child: Material(
         // Keyed by the choice itself, so a test can reach the fourth option of a
         // four-option question however the text is split for drawing.
@@ -659,9 +676,12 @@ class _RoadScreenState extends State<RoadScreen> {
         child: InkWell(
           onTap: revealed ? null : () => _answer(choice),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 56),
+            constraints: BoxConstraints(minHeight: tight ? 48 : 56),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: tight ? AppSpacing.xs : AppSpacing.sm,
+            ),
             child: _choiceText(choice, text),
           ),
         ),

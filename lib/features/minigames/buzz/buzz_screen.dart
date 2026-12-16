@@ -288,16 +288,20 @@ class _BuzzScreenState extends State<BuzzScreen> {
       builder: (BuildContext context, Widget? child) {
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double plateMax = (constraints.maxHeight * 0.55).clamp(
+            final double plateMax = (constraints.maxHeight * 0.52).clamp(
               80.0,
               constraints.maxHeight,
             );
             return Padding(
+              // The bottom gap is the second buzzer's own edge and shadow: at
+              // lg the far player's oval ended 16dp from the bottom of the
+              // phone and its shadow was cut by the screen, which reads as a
+              // card running off the glass rather than as the last thing on it.
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.gutter,
                 AppSpacing.sm,
                 AppSpacing.gutter,
-                AppSpacing.lg,
+                AppSpacing.xl,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
