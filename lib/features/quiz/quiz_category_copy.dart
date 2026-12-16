@@ -128,6 +128,21 @@ abstract final class QuizCategoryTable {
         QuizCategoryCopy(bankName: bankName, full: bankName, short: bankName, group: 'more');
   }
 
+  /// Every label back to the category it names: the tile labels first, then the
+  /// card labels over them, because a full label is what the board and the
+  /// question chip draw and it is the one that has to win a clash.
+  static final Map<String, String> _byLabel = <String, String>{
+    for (final QuizCategoryCopy category in categories) category.short: category.bankName,
+    for (final QuizCategoryCopy category in categories) category.full: category.bankName,
+  };
+
+  /// The bank name behind a label, or null when the label is not in the table.
+  ///
+  /// Anything that keys off the bank's name - the board's icon table, most of
+  /// all - is handed a label on screen, and the two are not the same string for
+  /// eleven of the twenty-one categories.
+  static String? bankNameForLabel(String label) => _byLabel[label];
+
   /// The label for a card, a board row or a question chip.
   ///
   /// The board and the question chip printed the bank's own key («كورة»،

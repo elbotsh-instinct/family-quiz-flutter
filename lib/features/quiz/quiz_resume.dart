@@ -77,6 +77,7 @@ class QuizSnapshot {
     required this.used,
     required this.log,
     required this.savedAt,
+    this.challengeEnabled = true,
   });
 
   final String bankVersion;
@@ -90,6 +91,12 @@ class QuizSnapshot {
 
   final List<QuizLogEntry> log;
   final DateTime savedAt;
+
+  /// Whether a wrong answer offers the question to the other team. It is set on
+  /// setup and it changes how the night plays, so a resumed night carries it.
+  /// Defaults to true because every file written before this field existed was
+  /// written by a build where the challenge was on.
+  final bool challengeEnabled;
 
   /// Cells on the board, counted the way the screen counts them.
   int get totalCells => categories.length * rows;
@@ -114,6 +121,7 @@ class QuizSnapshot {
   Map<String, Object?> toJson() => <String, Object?>{
     'v': 1,
     'bank': bankVersion,
+    'challengeEnabled': challengeEnabled,
     'savedAt': savedAt.toIso8601String(),
     'rows': rows,
     'turn': turn,
@@ -194,6 +202,9 @@ class QuizSnapshot {
       used: flags,
       log: entries,
       savedAt: DateTime.tryParse('${raw['savedAt']}') ?? DateTime.now(),
+      // Only an explicit false turns it off: a file written before the field
+      // existed was written by a build where the challenge was on.
+      challengeEnabled: raw['challengeEnabled'] != false,
     );
   }
 }

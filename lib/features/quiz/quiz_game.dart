@@ -902,6 +902,7 @@ class QuizGame extends ChangeNotifier {
       ],
       log: List<QuizLogEntry>.of(_log),
       savedAt: DateTime.now(),
+      challengeEnabled: challengeEnabled,
     );
   }
 
@@ -945,10 +946,21 @@ class QuizGame extends ChangeNotifier {
       _teams.add(QuizTeam(name: 'الفريق الثاني', players: <String>['']));
     }
     _used = _emptyUsed();
+    // The used grid is positional and the saved category list may be longer than
+    // the kept one, so the saved column for each kept category is looked up by
+    // name instead of assumed to be at the same index.
+    final List<int> keptFrom = <int>[
+      for (int i = 0; i < saved.categories.length; i++)
+        if (available.contains(saved.categories[i])) i,
+    ];
     for (int t = 0; t < _used.length && t < saved.used.length; t++) {
-      for (int c = 0; c < _used[t].length && c < saved.used[t].length; c++) {
-        for (int r = 0; r < maxRows && r < saved.used[t][c].length; r++) {
-          _used[t][c][r] = saved.used[t][c][r];
+      for (int c = 0; c < _used[t].length && c < keptFrom.length; c++) {
+        final int from = keptFrom[c];
+        if (from >= saved.used[t].length) {
+          continue;
+        }
+        for (int r = 0; r < maxRows && r < saved.used[t][from].length; r++) {
+          _used[t][c][r] = saved.used[t][from][r];
         }
       }
     }
@@ -962,6 +974,7 @@ class QuizGame extends ChangeNotifier {
     _current = null;
     _changing = false;
     _turn = saved.turn % _teams.length;
+    challengeEnabled = saved.challengeEnabled;
     phase = QuizPhase.board;
     notifyListeners();
     return true;

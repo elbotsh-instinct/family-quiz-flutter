@@ -1,4 +1,5 @@
 import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/features/quiz/quiz_category_copy.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How one bank category looks on the board: its icon and its accent.
@@ -59,7 +60,15 @@ class QuizCategoryStyle {
   /// saying what state a cell is in. The icon still tells the categories apart,
   /// and the name tells them apart better.
   static QuizCategoryStyle of(String category) {
-    final IconData icon = _icons[category] ?? Icons.category_rounded;
+    // The board draws a label, not the bank's key: «فلك» is drawn as
+    // «نجوم وكواكب» and «صح أم خطأ» as «صح ولا غلط». Resolving the label back to
+    // its category first is what stops a renamed category from quietly losing
+    // its drawing to the fallback, which is what happened to eleven of the
+    // twenty-one.
+    final IconData icon =
+        _icons[category] ??
+        _icons[QuizCategoryTable.bankNameForLabel(category)] ??
+        Icons.category_rounded;
     return QuizCategoryStyle(icon: icon, accent: AppColors.brass);
   }
 

@@ -29,6 +29,10 @@ dependencies:
   # whole. Both are pure Dart and used only by the content pack path.
   archive: ^3.6.1
   crypto: ^3.0.7
+  # The studio's rendered launch intro is a video file, so the quiz opens with a
+  # real player rather than a pretend one: `quiz/widgets/quiz_launch_player.dart`
+  # plays `assets/intro/` and falls back to the drawn animation whenever the file
+  # is missing, slow or broken. Added for that intro and nothing else.
   video_player: ^2.14.1
 
 dev_dependencies:
