@@ -22,6 +22,7 @@ class MiniPlate extends StatelessWidget {
     this.fill = false,
     this.surface,
     this.border,
+    this.radius,
   });
 
   final Widget child;
@@ -41,6 +42,12 @@ class MiniPlate extends StatelessWidget {
 
   /// The plate's outline, for the same reason.
   final Color? border;
+
+  /// Overrides the theme's corner for this one plate. A pill plate holding a
+  /// wrapped paragraph clips its own text at the top and bottom of the oval:
+  /// the studio keeps its round language in the clock and the buzzers, and the
+  /// question sits on a rounded card.
+  final double? radius;
 
   /// Where the plate's content sits, so a test can measure how much of the plate
   /// the content actually uses. A plate that fills the screen with a single line
@@ -75,13 +82,13 @@ class MiniPlate extends StatelessWidget {
     // The plate is the shape language's loudest statement: soft leather, a
     // printed card, a stamped sheet or a metal plaque, all from one theme.
     final MiniTheme? theme = MiniThemeScope.maybeOf(context);
-    final double radius = theme?.shapes.radius ?? AppRadius.lg;
+    final double corner = radius ?? theme?.shapes.radius ?? AppRadius.lg;
     final double edge = theme?.shapes.border ?? 1;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: surface ?? AppColors.surfaceRaised.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(corner),
         border: Border.all(
           color: border ?? AppColors.brassDeep.withValues(alpha: 0.55),
           width: edge,

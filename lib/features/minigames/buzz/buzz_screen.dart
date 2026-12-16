@@ -423,6 +423,10 @@ class _BuzzScreenState extends State<BuzzScreen> {
         // with nothing in it. The room the plate gives back goes to the buzzers
         // below it, which are the thing a hand is aiming at in this state.
         return MiniPlate(
+          // The same card as the answering state: the longest question in the
+          // bank is read here, at 320dp, and the pill's curve cut its first and
+          // last line at the corners.
+          radius: AppRadius.xl,
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
@@ -498,6 +502,11 @@ class _BuzzScreenState extends State<BuzzScreen> {
         Expanded(
           child: MiniPlate(
             fill: true,
+            // A card, not the theme's pill. A pill is the studio's shape for a
+            // buzzer, and the question is the one thing on this screen that is a
+            // paragraph: the oval cut the first and last line of the longest
+            // question in the bank where its own curve came in.
+            radius: AppRadius.xl,
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
@@ -528,42 +537,53 @@ class _BuzzScreenState extends State<BuzzScreen> {
         // room the band gave back.
         SizedBox(
           height: kMiniThemes['buzz']!.type.hero,
-          child: Center(
-            child: game.revealed
-                // The answer is what the two players are judging, so it is the
-                // second biggest thing on the screen after the question, and it
-                // takes the room it is given instead of sitting in the middle of
-                // it at the size of ordinary text.
-                ? LayoutBuilder(
-                    builder:
-                        (BuildContext context, BoxConstraints constraints) {
-                          final TextStyle style =
-                              AppTypography.textTheme.displayLarge!;
-                          final double size = fitSizeForWidestWord(
-                            miniDisplay(game.question.answer),
-                            style,
-                            constraints.maxWidth,
-                            min: AppTypeSize.statement,
-                            max: (constraints.maxHeight * 0.8).clamp(
-                              AppTypeSize.statement,
-                              AppTypeSize.countdown * 1.4,
-                            ),
-                          );
-                          return Text(
-                            miniDisplay(game.question.answer),
-                            textAlign: TextAlign.center,
-                            style: style.copyWith(
-                              fontSize: size,
-                              height: 1.1,
-                              color: AppColors.brassSoft,
-                            ),
-                          );
-                        },
-                  )
-                : _plainButton(MinigamesStrings.buzzReveal, () {
-                    game.reveal();
-                    unawaited(SoundService.instance.play(SoundCue.tap));
-                  }),
+          // The answer sits on its own surface. The room's floor line runs
+          // across the screen just below the middle, and an answer laid
+          // straight on the room had that line drawn through its letters.
+          child: MiniPlate(
+            fill: true,
+            radius: AppRadius.lg,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            child: Center(
+              child: game.revealed
+                  // The answer is what the two players are judging, so it is the
+                  // second biggest thing on the screen after the question, and it
+                  // takes the room it is given instead of sitting in the middle of
+                  // it at the size of ordinary text.
+                  ? LayoutBuilder(
+                      builder:
+                          (BuildContext context, BoxConstraints constraints) {
+                            final TextStyle style =
+                                AppTypography.textTheme.displayLarge!;
+                            final double size = fitSizeForWidestWord(
+                              miniDisplay(game.question.answer),
+                              style,
+                              constraints.maxWidth,
+                              min: AppTypeSize.statement,
+                              max: (constraints.maxHeight * 0.60).clamp(
+                                AppTypeSize.statement,
+                                AppTypeSize.countdown * 1.4,
+                              ),
+                            );
+                            return Text(
+                              miniDisplay(game.question.answer),
+                              textAlign: TextAlign.center,
+                              style: style.copyWith(
+                                fontSize: size,
+                                height: 1.1,
+                                color: AppColors.brassSoft,
+                              ),
+                            );
+                          },
+                    )
+                  : _plainButton(MinigamesStrings.buzzReveal, () {
+                      game.reveal();
+                      unawaited(SoundService.instance.play(SoundCue.tap));
+                    }),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
