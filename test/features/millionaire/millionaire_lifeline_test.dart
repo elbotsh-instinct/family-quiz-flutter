@@ -234,6 +234,50 @@ void main() {
     expect(find.text(millionaireMoneyWithPound(kMillionaireAmounts[game.rung - 1])), findsWidgets);
   });
 
+  testWidgets('the hint lifeline puts the question hint on the glass', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    // The shipped set has no hint medal; the engine and the medal row both
+    // carry one, so this is the run a build with it in the row would play.
+    final MillionaireGame game = MillionaireGame(
+      bank: bank,
+      round: bank.deal(random: Random(7)),
+      // Seeded like the round: this file asserts on what the screen draws, and
+      // an unseeded run draws different shares every time.
+      random: Random(7),
+      lifelines: <MillionaireLifeline>[...shippedLifelines, MillionaireLifeline.hint],
+    );
+    final MillionaireQuestion question = game.question!;
+    expect(question.hasHint, isTrue, reason: 'this question carries no hint to draw');
+    final String hint = question.hint!;
+
+    await tester.pumpWidget(frame(MillionaireQuestionScreen(game: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(hint), findsNothing, reason: 'the hint is not on the glass before it is spent');
+
+    await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.hint)).first);
+    await tester.pump();
+    // A lifeline asks before it spends: answer the confirm the medal puts up.
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(game.isUsed(MillionaireLifeline.hint), isTrue, reason: 'the lifeline was spent');
+    // The whole point: a spent hint is the hint, drawn. This fails if the note
+    // stops being built, which is how the lifeline shipped spending itself on
+    // nothing.
+    expect(
+      find.text(hint),
+      findsOneWidget,
+      reason: 'the hint was paid for and never drawn: «$hint» is not on the glass',
+    );
+  });
+
   testWidgets('no lifeline label is cut short on the glass', (WidgetTester tester) async {
     await pumpScreen(tester);
 

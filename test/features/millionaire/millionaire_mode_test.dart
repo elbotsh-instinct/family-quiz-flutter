@@ -105,6 +105,13 @@ void main() {
   // widget test cannot wait for without hanging its fake clock — so it is not
   // pretended here.
 
+  test('the studio is full-bleed: no app top bar over it', () {
+    // The bar covered the top of the studio on every screen because the mode
+    // never said it was its own set. It says so here, once, and every route
+    // that hosts it reads it.
+    expect(const MillionaireMode().showsModeBar, isFalse);
+  });
+
   test('the store writes, reads back and treats a corrupt file as nothing', () async {
     final MillionaireStore store = MillionaireStore(directory: () async => temp);
     final File file = File('${temp.path}/${MillionaireStore.fileName}');

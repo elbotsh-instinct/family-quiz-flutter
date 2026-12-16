@@ -8,6 +8,8 @@ import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_ladder_card.dart';
+import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_ladder_rail.dart';
+import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_lozenge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -103,6 +105,32 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(size.width));
     }
   });
+  testWidgets('the content starts at the rail, on both widths', (WidgetTester tester) async {
+    // The rail is a column the player reads, not a drawer that hides, so the
+    // question starts beside it - a shadow past its box and no further. The
+    // left edge was a ternary that read 106 twice, so a 320 px phone paid the
+    // wide column's 106 for a rail that is 88 wide and paints to 96.
+    for (final Size size in <Size>[const Size(320, 568), const Size(412, 915)]) {
+      await show(tester, size, gameAt(13));
+
+      final Rect rail = tester.getRect(find.byType(MillionaireLadderRail));
+      final Rect question = tester.getRect(find.byType(LozengePlate).first);
+      expect(rail.width, size.width < 360 ? 88 : 106, reason: 'the closed rail at $size');
+      expect(
+        question.left,
+        greaterThanOrEqualTo(rail.right),
+        reason: 'the question starts under the rail at $size',
+      );
+      expect(
+        question.left - rail.right,
+        lessThanOrEqualTo(12),
+        reason:
+            'at $size the content gives up ${question.left - rail.right} px '
+            'to a rail that is already drawn',
+      );
+    }
+  });
+
   testWidgets('the ladder card drops the pound on a short phone', (WidgetTester tester) async {
     for (final (Size size, bool pound) in <(Size, bool)>[
       (const Size(320, 568), false),

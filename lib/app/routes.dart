@@ -16,7 +16,7 @@ abstract final class AppRoutes {
   static Route<void> modeRoute(GameMode mode) {
     return MaterialPageRoute<void>(
       settings: RouteSettings(name: '/mode/${mode.id}'),
-      builder: (BuildContext context) => ModeHost(mode: mode),
+      builder: (BuildContext context) => ModeHost(mode: mode, showBar: mode.showsModeBar),
     );
   }
 

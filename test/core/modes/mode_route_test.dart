@@ -35,7 +35,53 @@ class _OwnRouteMode extends _PlainMode {
   );
 }
 
+/// A mode that is its own set: no app bar over it.
+class _FullBleedMode extends _PlainMode {
+  @override
+  String get id => 'full';
+  @override
+  Widget build(BuildContext context) => const Text('studio');
+  @override
+  bool get showsModeBar => false;
+}
+
 void main() {
+  testWidgets('a mode keeps the app top bar, and its way back', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (BuildContext context) => TextButton(
+            onPressed: () => AppRoutes.openMode(context, _PlainMode()),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // The subtitle is drawn by the bar and by nothing else, so it is the bar.
+    expect(find.text('بلا باب'), findsOneWidget);
+  });
+
+  testWidgets('a mode that is its own set opens without it', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (BuildContext context) => TextButton(
+            onPressed: () => AppRoutes.openMode(context, _FullBleedMode()),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('studio'), findsOneWidget);
+    expect(find.text('بلا باب'), findsNothing, reason: 'the app bar is over the set');
+  });
+
   testWidgets('a mode with no route opens on the default push', (WidgetTester tester) async {
     final _PlainMode mode = _PlainMode();
     await tester.pumpWidget(

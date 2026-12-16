@@ -131,5 +131,41 @@ void main() {
       await file.writeAsString('not json');
       expect(store().read(0), throwsA(isA<FormatException>()));
     });
+
+    test('fifty seats saved at once all land', () async {
+      final FileSeatStore seats = store();
+      // The name field saves on every keystroke, so writes overlap, and every
+      // one of them is a read-modify-write of the whole map. Without a queue
+      // each write puts back a file that has lost the seats written beside it.
+      await Future.wait<void>(<Future<void>>[
+        for (int seat = 0; seat < 50; seat++)
+          seats.write(seat, SeatCharacter(id: CharacterId.playerRust, name: 'لاعب $seat')),
+      ]);
+
+      final Map<String, Object?> raw =
+          jsonDecode(await File('${temp.path}/${FileSeatStore.fileName}').readAsString())
+              as Map<String, Object?>;
+      expect(raw.keys.length, 50, reason: 'a concurrent save took its neighbours with it');
+      for (int seat = 0; seat < 50; seat++) {
+        expect(raw['$seat'], isNotNull, reason: 'seat $seat was lost');
+        expect((await seats.read(seat))?.name, 'لاعب $seat');
+      }
+    });
+
+    test('a storm of keystrokes on one seat leaves one whole value', () async {
+      final FileSeatStore seats = store();
+      await seats.write(0, const SeatCharacter(id: CharacterId.playerIvory, name: 'س'));
+      await Future.wait<void>(<Future<void>>[
+        for (int i = 0; i < 40; i++)
+          seats.write(0, SeatCharacter(id: CharacterId.playerIvory, name: 'سارة$i')),
+      ]);
+
+      final SeatCharacter? kept = await seats.read(0);
+      expect(kept?.name, startsWith('سارة'));
+      final Object? raw = jsonDecode(
+        await File('${temp.path}/${FileSeatStore.fileName}').readAsString(),
+      );
+      expect(raw, isA<Map<String, Object?>>(), reason: 'the file arrived in pieces');
+    });
   });
 }

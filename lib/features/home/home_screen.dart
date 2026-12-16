@@ -339,6 +339,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (widget.updates == null) {
       _updates.dispose();
     }
+    // The content updater is the screen's own unless a test passed one in: it
+    // holds a checker and a store, and it reports to a row that is going with
+    // the screen.
+    if (widget.content == null) {
+      _content?.dispose();
+    }
     super.dispose();
   }
 

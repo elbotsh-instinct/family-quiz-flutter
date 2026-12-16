@@ -551,8 +551,9 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     // The rail's painted edge, not its box: its shadow reaches past the column
     // and covered the first medallion and the word «السؤال». Measured on the
     // rendered pixels: 96 logical px at 320, 95 at 412, so content starts at 96
-    // there and keeps its old 106 here.
-    final double contentLeft = narrow ? 106 : 106;
+    // there and keeps its old 106 here. The narrow branch read 106 too, so a
+    // 320 px phone paid the wide column's 106 for a rail that paints to 96.
+    final double contentLeft = narrow ? 96 : 106;
     final bool short = size.height < 720;
     final double hostHeight = size.height * 0.49;
     final Size hostBox = HostFigure.boxOf(hostHeight);
@@ -665,6 +666,16 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
                       ? CharacterId.girl
                       : CharacterId.youngMan,
                 ),
+              ),
+            // The hint takes the friend's slot rather than a slot of its own:
+            // one note at a time keeps the column at the height it already
+            // budgeted for, and a hint is the same kind of thing - a line of
+            // help that arrives when a lifeline is spent.
+            if (_friendShown == null && _game.hintShown && _game.hintText.isNotEmpty)
+              _HintNote(
+                text: _game.hintText,
+                height: narrow || size.height < 720 ? 33 : 60,
+                fontSize: narrow || size.height < 720 ? 13 : 15,
               ),
             for (int i = 0; i < 4; i++)
               // The poll is the only thing that needs a second clock, so a board
@@ -1216,6 +1227,60 @@ class _FriendNote extends StatelessWidget {
                       _WritingDots(progress: written),
                     ],
                   ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The hint, drawn.
+///
+/// Spending «تلميح» used to cross the medal out and leave the screen exactly as
+/// it was: the hint lived on the question, [MillionaireGame.hintText] read it,
+/// and no widget ever asked. The note carries the lightbulb the medal carries,
+/// so the line on the glass and the medal that was spent are the same thing.
+class _HintNote extends StatelessWidget {
+  const _HintNote({required this.text, required this.height, required this.fontSize});
+
+  final String text;
+  final double height;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '${MillionaireStrings.lfHint}: $text',
+      child: SizedBox(
+        height: height,
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.lightbulb_rounded, size: fontSize + 6, color: MillionairePalette.amber),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: height < 50 ? 2 : 6),
+                decoration: BoxDecoration(
+                  color: MillionairePalette.cream.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: MillionairePalette.amber.withValues(alpha: 0.5)),
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: MillionairePalette.cream,
+                      fontSize: fontSize,
+                      height: height < 50 ? 1.15 : 1.25,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ),

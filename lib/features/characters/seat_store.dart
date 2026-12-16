@@ -100,6 +100,14 @@ class FileSeatStore implements SeatStore {
 
   final Future<Directory> Function() _directory;
 
+  /// The tail of the write queue: every write waits for the one before it.
+  ///
+  /// The file holds every seat, so a write is a read-modify-write of the whole
+  /// map. The name field saves on every keystroke, so two of them overlap: both
+  /// read the same map, and the second write puts back a file that has lost the
+  /// first one's seat. One queue, one writer, and the file is whole.
+  Future<void> _queue = Future<void>.value();
+
   Future<File> _file() async => File('${(await _directory()).path}/$fileName');
 
   @override
@@ -117,7 +125,16 @@ class FileSeatStore implements SeatStore {
   }
 
   @override
-  Future<void> write(int seat, SeatCharacter? character) async {
+  Future<void> write(int seat, SeatCharacter? character) {
+    final Future<void> write = _queue.then((_) => _writeNow(seat, character));
+    // The queue moves on whatever this write did: one failed write must not
+    // stop every later keystroke from being saved, and the caller still hears
+    // about the failure through the future it gets back.
+    _queue = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> _writeNow(int seat, SeatCharacter? character) async {
     final File file = await _file();
     final Map<String, Object?> all = file.existsSync()
         ? _decodeFile(await file.readAsString())
@@ -128,7 +145,11 @@ class FileSeatStore implements SeatStore {
       all['$seat'] = character.toJson();
     }
     await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode(all));
+    // Written beside the file and moved onto it: the rename is the moment the
+    // new map becomes the file, so a reader never sees half of one.
+    final File next = File('${file.path}.next');
+    await next.writeAsString(jsonEncode(all), flush: true);
+    await next.rename(file.path);
   }
 
   Map<String, Object?> _decodeFile(String text) {

@@ -113,7 +113,14 @@ void main() {
         reason: '${mode.title} still lands on the shared placeholder',
       );
 
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      // A mode that is its own set draws no app bar, so it has no arrow to
+      // press: the way out of it is the platform's own back, which is what the
+      // phone sends. Every other mode keeps the bar's arrow.
+      if (mode.showsModeBar) {
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsOneWidget);
     }
@@ -184,7 +191,9 @@ void main() {
     expect(find.text('قيد البناء'), findsNothing);
     expect(find.byType(MillionaireRoot), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    // The studio is full-bleed and draws no app bar, so the way back to the home
+    // screen is the platform's own back rather than the bar's arrow.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
   });

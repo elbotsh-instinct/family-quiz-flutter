@@ -37,6 +37,11 @@ class MillionaireMode extends GameMode {
   @override
   ModeAccent get accent => ModeAccent.sapphire;
 
+  /// The studio is the set: its stage starts at the top of the screen, and the
+  /// app's bar above it covered the top of the studio on every screen.
+  @override
+  bool get showsModeBar => false;
+
   @override
   Widget build(BuildContext context) {
     return const MillionaireRoot();
@@ -54,7 +59,7 @@ class MillionaireMode extends GameMode {
       // own, and a transition longer than half a second reads as a slow game.
       transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (BuildContext context, Animation<double> a, Animation<double> b) =>
-          ModeHost(mode: this),
+          ModeHost(mode: this, showBar: showsModeBar),
       transitionsBuilder: (
         BuildContext context,
         Animation<double> animation,

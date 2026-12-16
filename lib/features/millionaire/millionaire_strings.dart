@@ -95,9 +95,6 @@ abstract final class MillionaireStrings {
   /// change my answer, and change the question.
   static const String changeAnswer = 'رجوع';
 
-  /// What a screen reader hears where the bubble is.
-  static const String hostCaption = 'المذيع — ترجمة الكلام';
-
   /// What the host says the moment a lifeline is spent. New copy for this
   static const List<String> hostSpent = <String>[
     'الوسيلة دي خلصت يا {name}. من هنا ورايح إنت لوحدك.',

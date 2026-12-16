@@ -53,8 +53,16 @@ abstract class GameMode {
   /// False shows the card dimmed with a "قريبًا" chip and blocks navigation.
   bool get isReady => true;
 
+  /// False when the host does not draw the app's top bar over this mode.
+  ///
+  /// The bar is the app's frame: the mode's name, and the way back. A mode that
+  /// is its own set - the millionaire studio, where the stage runs from the top
+  /// of the screen - says so here once, and every route that hosts it follows.
+  /// The bar was drawn over the studio because nothing ever said otherwise.
+  bool get showsModeBar => true;
+
   /// The mode's root content. The host supplies the surrounding scaffold,
-  /// background and back button.
+  /// background, and the top bar unless [showsModeBar] is false.
   Widget build(BuildContext context);
 
   /// The route this mode opens on, if it wants its own entrance.

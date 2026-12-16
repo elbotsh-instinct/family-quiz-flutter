@@ -9,9 +9,9 @@ import 'package:material_ui/material_ui.dart';
 /// mode name and a back button, then the mode's own content.
 ///
 /// Modes get a consistent frame for free and cannot accidentally lose the way
-/// back home. If a mode needs the full screen (a mini-game board), it can set
-/// [ModeHost.showBar] false through its own route later — coordinate before
-/// changing that.
+/// back home. A mode that is its own set and needs the whole screen says so on
+/// itself ([GameMode.showsModeBar] false), and every route that hosts it passes
+/// that through as [ModeHost.showBar].
 class ModeHost extends StatelessWidget {
   const ModeHost({super.key, required this.mode, this.showBar = true});
 
