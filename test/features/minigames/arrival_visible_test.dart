@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
 import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
@@ -48,7 +49,8 @@ const Map<String, double> kArrivalExpectation = <String, double>{
   'buzz': 32.1,
   'bid': 45.3,
   'who': 33.2,
-  'turn': 36.1,
+  'chain': 36.1,
+  'mara': 56.1,
 };
 
 /// The floor every screen clears, below the lowest recorded expectation (bus,
@@ -74,7 +76,8 @@ const Map<String, double> kStructureExpectation = <String, double>{
   'buzz': 17.7,
   'bid': 23.1,
   'who': 11.7,
-  'turn': 8.1,
+  'chain': 7.8,
+  'mara': 14.1,
 };
 
 /// Below this share of structured pixels the first frame is effectively empty.
@@ -160,6 +163,8 @@ int _differingPixels(Uint8List a, Uint8List b) {
 Future<double> _arrivalPercent(WidgetTester tester) async {
   double last = 0;
   double lastStructure = 0;
+  double weakest = 1000;
+  double weakestStructure = 1000;
   int taps = 0;
   // A game may offer two starts: the names, then a ready card. The arrival that
   // matters is the one on the screen the player plays on, so every one is
@@ -185,16 +190,31 @@ Future<double> _arrivalPercent(WidgetTester tester) async {
     }
     last = strongest;
     lastStructure = structure;
+    if (strongest < weakest) {
+      weakest = strongest;
+    }
+    if (structure < weakestStructure) {
+      weakestStructure = structure;
+    }
     // Let the round settle before the next start is looked for.
     await tester.pump(const Duration(milliseconds: 2400));
     taps++;
   }
   _lastStructure = lastStructure;
+  _weakestArrival = weakest;
+  _weakestStructure = weakestStructure;
   return last;
 }
 
 /// How much structure the first frame of the round carries.
 double _lastStructure = 0;
+
+/// The weakest of the starts a screen offers, and its structure. A game with a
+/// ready card offers two arrivals and the guard used to stand only on the last,
+/// so the ready card's own arrival was unguarded: removing it left the guard
+/// green, which is the test proving nothing.
+double _weakestArrival = 0;
+double _weakestStructure = 0;
 
 void main() {
   late AppState state;
@@ -207,7 +227,27 @@ void main() {
     'buzz': () => BuzzScreen(onExit: () {}),
     'bid': () => BidScreen(onExit: () {}),
     'who': () => WhoScreen(onExit: () {}),
-    'turn': () => TurnDuelScreen(kind: TurnDuelKind.chain, onExit: () {}),
+    // The turn screen carries two games, and they are two entries here: the
+    // arrival was measured on «السلسلة» only until 2026-12-16, which left
+    // «الذكر بالدور» as the one game of the eight nobody had measured.
+    'chain': () => TurnDuelScreen(kind: TurnDuelKind.chain, onExit: () {}),
+    // mara's prompt is drawn at random from the bank, so this entry fixes it:
+    // the guard is about the arrival, and a random long category would make it
+    // measure the ready card's text fit instead. The ready card overflowing on a
+    // long category is its own defect, recorded in
+    // mara_ready_long_prompt_known_gap_test.dart.
+    'mara': () => TurnDuelScreen(
+          kind: TurnDuelKind.mara,
+          game: TurnDuelGame(
+            kind: TurnDuelKind.mara,
+            prompts: const <String>['حاجات في المطبخ'],
+            players: <TurnDuelPlayer>[
+              TurnDuelPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+              TurnDuelPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+            ],
+          ),
+          onExit: () {},
+        ),
   };
 
   screens.forEach((String name, Widget Function() build) {
@@ -220,6 +260,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final double measured = await _arrivalPercent(tester);
+      // The round's own timers outlive the measurement; tear the tree down here so
+      // a pending timer from this screen cannot surface as a failure in the next
+      // test's log.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
       // measured in the failure messages below
       final double expected = kArrivalExpectation[name]!;
 
@@ -232,6 +277,19 @@ void main() {
             'the entrance is not running underneath an overlay that nobody wrapped.',
       );
       final double structure = _lastStructure;
+      expect(
+        _weakestArrival,
+        greaterThanOrEqualTo(kArrivalFloor),
+        reason: 'Every start the $name screen offers has to arrive, not only the '
+            'last one: its weakest start changed $_weakestArrival% of the frame. '
+            'A ready card that teleports into the board is still a teleport.',
+      );
+      expect(
+        _weakestStructure,
+        greaterThanOrEqualTo(kStructureFloor),
+        reason: 'The weakest start on the $name screen opened with '
+            '$_weakestStructure% of its frame carrying structure.',
+      );
       expect(
         structure,
         greaterThanOrEqualTo(kStructureFloor),
