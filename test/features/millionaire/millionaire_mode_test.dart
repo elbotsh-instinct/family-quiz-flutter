@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_mode.dart';
+import 'package:family_quiz/features/millionaire/millionaire_sfx.dart';
 import 'package:family_quiz/features/millionaire/millionaire_store.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
@@ -96,6 +97,16 @@ void main() {
       find.byType(MillionaireQuestionScreen),
     );
     expect(screen.game.playerName, 'يوسف');
+
+    // The defect this holds: the mode built the question screen without a
+    // player, so every cue the show names was swallowed by SilentSfx for a whole
+    // build and nothing went red. The screen the mode builds has to carry the
+    // real one.
+    expect(
+      screen.sfx,
+      isA<MillionaireSoundSfx>(),
+      reason: 'the mode handed the screen a silent player, so no cue can play',
+    );
   });
 
   // The restart path is covered where it can be tested honestly: the store test

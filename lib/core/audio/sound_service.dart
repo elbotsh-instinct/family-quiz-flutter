@@ -82,6 +82,25 @@ enum SoundCue {
 
   /// A hand coming down on the desk: «أوقف».
   fxWoodenStop,
+
+  // ---- The Millionaire's own four.
+  //
+  // The mode named its beats for a whole build while core had no audio, and
+  // three of them - the room, the phone, the sting under a wrong answer - are
+  // sounds no mini-game had a use for. They live here because the app has one
+  // audio service, not one per mode.
+
+  /// The room erupting: a run banked, or won.
+  applause,
+
+  /// The room before it reacts: the audience lifeline is open.
+  crowdMurmur,
+
+  /// A phone ringing: the phone-a-friend lifeline.
+  phoneRing,
+
+  /// A wrong answer: two falling notes under the verdict.
+  stingWrong,
 }
 
 /// What the service needs from one cue's player, and nothing else.
@@ -166,6 +185,10 @@ class SoundService {
     SoundCue.fxBuzzWrong: 'assets/audio/ml_fx_buzzer_wrong.wav',
     SoundCue.fxHornWrong: 'assets/audio/ml_fx_horn_wrong.wav',
     SoundCue.fxWoodenStop: 'assets/audio/ml_fx_wooden_stop.wav',
+    SoundCue.applause: 'assets/audio/applause.wav',
+    SoundCue.crowdMurmur: 'assets/audio/crowd_murmur.wav',
+    SoundCue.phoneRing: 'assets/audio/phone_ring.wav',
+    SoundCue.stingWrong: 'assets/audio/sting_wrong.wav',
   };
 
   final AssetBundle _bundle;
@@ -308,11 +331,14 @@ class SoundService {
         case SoundCue.fxFlip:
         case SoundCue.fxPen:
         case SoundCue.fxClick:
+        case SoundCue.crowdMurmur:
           await HapticFeedback.selectionClick();
         case SoundCue.correct:
         case SoundCue.win:
         case SoundCue.fxRing:
         case SoundCue.fxWoodenStop:
+        case SoundCue.applause:
+        case SoundCue.phoneRing:
           await HapticFeedback.mediumImpact();
         case SoundCue.wrong:
         case SoundCue.stamp:
@@ -322,6 +348,7 @@ class SoundService {
         case SoundCue.fxThud:
         case SoundCue.fxBuzzWrong:
         case SoundCue.fxHornWrong:
+        case SoundCue.stingWrong:
           await HapticFeedback.heavyImpact();
       }
     } catch (error) {
