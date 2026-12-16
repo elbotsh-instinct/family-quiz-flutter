@@ -21,12 +21,7 @@ import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BuzzScreen extends StatefulWidget {
-  const BuzzScreen({
-    super.key,
-    required this.onExit,
-    this.game,
-    this.seatStore,
-  });
+  const BuzzScreen({super.key, required this.onExit, this.game, this.seatStore});
 
   final VoidCallback onExit;
 
@@ -47,9 +42,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
   /// The two seats the family picked, so the tokens wear the characters they
   /// chose rather than a fixed pair.
   Future<void> _loadCast() async {
-    final List<CharacterId> cast = await readSeatCast(
-      widget.seatStore ?? FileSeatStore(),
-    );
+    final List<CharacterId> cast = await readSeatCast(widget.seatStore ?? FileSeatStore());
     if (!mounted) {
       return;
     }
@@ -67,14 +60,12 @@ class _BuzzScreenState extends State<BuzzScreen> {
   /// disposed notifier.
   bool _ownsGame = false;
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
   bool _prepared = false;
-  List<String> _names = <String>[
-    MinigamesStrings.playerOne,
-    MinigamesStrings.playerTwo,
-  ];
+  List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
   Timer? _countdownTick;
   Timer? _questionPause;
@@ -166,9 +157,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
     _stopClocks();
     setState(() => _count = 3);
     MiniSound.fire(MiniCue.buzzTick);
-    _countdownTick = Timer.periodic(const Duration(milliseconds: 700), (
-      Timer timer,
-    ) {
+    _countdownTick = Timer.periodic(const Duration(milliseconds: 700), (Timer timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -180,16 +169,13 @@ class _BuzzScreenState extends State<BuzzScreen> {
       }
       timer.cancel();
       _countdownTick = null;
-      _questionPause = Timer(
-        Duration(milliseconds: 300 + _random.nextInt(700)),
-        () {
-          if (!mounted) {
-            return;
-          }
-          _game?.arm();
-          MiniSound.fire(MiniCue.buzzLight);
-        },
-      );
+      _questionPause = Timer(Duration(milliseconds: 300 + _random.nextInt(700)), () {
+        if (!mounted) {
+          return;
+        }
+        _game?.arm();
+        MiniSound.fire(MiniCue.buzzLight);
+      });
     });
   }
 
@@ -240,9 +226,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
     _answerClock?.cancel();
     _answerClock = null;
     game.judge(correct);
-    unawaited(
-      SoundService.instance.play(correct ? SoundCue.correct : SoundCue.wrong),
-    );
+    unawaited(SoundService.instance.play(correct ? SoundCue.correct : SoundCue.wrong));
     _afterChange(game);
   }
 
@@ -265,7 +249,8 @@ class _BuzzScreenState extends State<BuzzScreen> {
     final MiniIdentity identity = kMiniIdentities['buzz']!;
     return MiniIntroReplay(
       identity: identity,
-      visible: _game == null || _game!.phase == BuzzPhase.ready || _game!.phase == BuzzPhase.finished,
+      visible:
+          _game == null || _game!.phase == BuzzPhase.ready || _game!.phase == BuzzPhase.finished,
       onReplay: () => setState(() {
         _intro = true;
       }),
@@ -317,19 +302,6 @@ class _BuzzScreenState extends State<BuzzScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  if (game.phase == BuzzPhase.ready) ...<Widget>[
-                    Text(
-                      MinigamesStrings.buzzRules(game.target),
-                      style: AppTypography.textTheme.titleLarge?.copyWith(
-                        color: AppColors.brassSoft,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      MinigamesStrings.buzzRulesHint,
-                      style: AppTypography.textTheme.bodySmall,
-                    ),
-                  ],
                   // The countdown is the one screen that asks for a centred numeral
                   // on a full-bleed field by name, and the frame records that as a
                   // decision rather than an accident: FrameAlign.center is why the
@@ -340,9 +312,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                     // both are bounded, so a long question on a 320dp phone shrinks its
                     // type instead of pushing the buzzers off the bottom of the phone.
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.md,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                       child: ConstrainedBox(
                         // The plate sizes to the question, up to a ceiling taken from
                         // the phone: a long question shrinks its type instead of
@@ -368,13 +338,15 @@ class _BuzzScreenState extends State<BuzzScreen> {
                     Expanded(
                       child: Column(
                         children: <Widget>[
-                          for (
-                            int i = 0;
-                            i < game.players.length;
-                            i++
-                          ) ...<Widget>[
+                          for (int i = 0; i < game.players.length; i++) ...<Widget>[
                             if (i > 0) const SizedBox(height: AppSpacing.sm),
-                            Expanded(child: MiniEnterItem(index: 2, lift: 0.6, child: _buzzer(game, i, grow: true))),
+                            Expanded(
+                              child: MiniEnterItem(
+                                index: 2,
+                                lift: 0.6,
+                                child: _buzzer(game, i, grow: true),
+                              ),
+                            ),
                           ],
                         ],
                       ),
@@ -406,7 +378,40 @@ class _BuzzScreenState extends State<BuzzScreen> {
   Widget _middle(BuzzGame game, {double? maxHeight}) {
     switch (game.phase) {
       case BuzzPhase.ready:
-        return Center(child: _startButton());
+        // Ready is the game's own object, waiting: the plate that will hold the
+        // question holds the rules instead of being an empty box with a button
+        // in the middle of it, and the two buzzers sit below it dimmed and
+        // unarmed. A player should see what they are about to do before they
+        // press anything - the old ready screen was a rules paragraph above an
+        // empty plate above two bare rows, which read as three unrelated blocks.
+        // Centred, so the plate hugs its own words and the room it does not use
+        // goes to the buzzers below: a plate stretched to the whole band is the
+        // same empty box with the rules pushed into its top third.
+        return Center(
+          child: MiniPlate(
+            radius: AppRadius.xl,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  MinigamesStrings.buzzRules(game.target),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.brassSoft),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  MinigamesStrings.buzzRulesHint,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _startButton(),
+              ],
+            ),
+          ),
+        );
       case BuzzPhase.countdown:
         // The numeral is the whole state, so it is sized from the field it is
         // given rather than from the type scale: at a fixed 120 it sat in the
@@ -491,9 +496,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
         Text(
           MinigamesStrings.buzzAnswering(miniDisplay(player.name), game.steal),
           textAlign: TextAlign.center,
-          style: AppTypography.textTheme.titleLarge?.copyWith(
-            color: AppColors.brass,
-          ),
+          style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.brass),
         ),
         const SizedBox(height: AppSpacing.xs),
         // The clock shrinks with the room it has: at a fixed 116 it took the
@@ -502,11 +505,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
           builder: (BuildContext context, BoxConstraints constraints) {
             final double size = constraints.maxWidth < 360 ? 96 : 116;
             return Center(
-              child: MiniClock(
-                left: _answerLeft,
-                total: _answerSeconds,
-                size: size,
-              ),
+              child: MiniClock(left: _answerLeft, total: _answerSeconds, size: size),
             );
           },
         ),
@@ -558,10 +557,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
           child: MiniPlate(
             fill: true,
             radius: AppRadius.lg,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
             child: Center(
               child: game.revealed
                   // The answer is what the two players are judging, so it is the
@@ -569,30 +565,28 @@ class _BuzzScreenState extends State<BuzzScreen> {
                   // takes the room it is given instead of sitting in the middle of
                   // it at the size of ordinary text.
                   ? LayoutBuilder(
-                      builder:
-                          (BuildContext context, BoxConstraints constraints) {
-                            final TextStyle style =
-                                AppTypography.textTheme.displayLarge!;
-                            final double size = fitSizeForWidestWord(
-                              miniDisplay(game.question.answer),
-                              style,
-                              constraints.maxWidth,
-                              min: AppTypeSize.statement,
-                              max: (constraints.maxHeight * 0.60).clamp(
-                                AppTypeSize.statement,
-                                AppTypeSize.countdown * 1.4,
-                              ),
-                            );
-                            return Text(
-                              miniDisplay(game.question.answer),
-                              textAlign: TextAlign.center,
-                              style: style.copyWith(
-                                fontSize: size,
-                                height: 1.1,
-                                color: AppColors.brassSoft,
-                              ),
-                            );
-                          },
+                      builder: (BuildContext context, BoxConstraints constraints) {
+                        final TextStyle style = AppTypography.textTheme.displayLarge!;
+                        final double size = fitSizeForWidestWord(
+                          miniDisplay(game.question.answer),
+                          style,
+                          constraints.maxWidth,
+                          min: AppTypeSize.statement,
+                          max: (constraints.maxHeight * 0.60).clamp(
+                            AppTypeSize.statement,
+                            AppTypeSize.countdown * 1.4,
+                          ),
+                        );
+                        return Text(
+                          miniDisplay(game.question.answer),
+                          textAlign: TextAlign.center,
+                          style: style.copyWith(
+                            fontSize: size,
+                            height: 1.1,
+                            color: AppColors.brassSoft,
+                          ),
+                        );
+                      },
                     )
                   : _plainButton(MinigamesStrings.buzzReveal, () {
                       game.reveal();
@@ -641,10 +635,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
   /// so they have no business taking two hundred pixels of it.
   Widget _answerScoreBar(BuzzGame game) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -662,9 +653,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                       miniDisplay(game.players[i].name),
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.textTheme.titleMedium?.copyWith(
-                        color: game.buzzer == i
-                            ? AppColors.brassSoft
-                            : AppColors.creamMuted,
+                        color: game.buzzer == i ? AppColors.brassSoft : AppColors.creamMuted,
                       ),
                     ),
                   ),
@@ -672,17 +661,13 @@ class _BuzzScreenState extends State<BuzzScreen> {
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       MinigamesStrings.buzzLocked,
-                      style: AppTypography.textTheme.labelSmall?.copyWith(
-                        color: AppColors.danger,
-                      ),
+                      style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.danger),
                     ),
                   ],
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     arNum(game.players[i].score),
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
-                      color: AppColors.brass,
-                    ),
+                    style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
                   ),
                 ],
               ),
@@ -696,10 +681,8 @@ class _BuzzScreenState extends State<BuzzScreen> {
   Widget _buzzerBody(BuzzGame game, int index, {required bool grow}) {
     final BuzzPlayer player = game.players[index];
     final bool locked = game.locked[index];
-    final bool live =
-        game.phase == BuzzPhase.countdown || game.phase == BuzzPhase.armed;
-    final bool hasIt =
-        game.phase == BuzzPhase.answering && game.buzzer == index;
+    final bool live = game.phase == BuzzPhase.countdown || game.phase == BuzzPhase.armed;
+    final bool hasIt = game.phase == BuzzPhase.answering && game.buzzer == index;
     final Color border = locked
         ? AppColors.danger.withValues(alpha: 0.55)
         : live || hasIt
@@ -747,27 +730,19 @@ class _BuzzScreenState extends State<BuzzScreen> {
                               player.name,
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontSize: name,
-                                    color: locked
-                                        ? AppColors.creamMuted
-                                        : AppColors.cream,
-                                  ),
+                              style: AppTypography.textTheme.titleMedium?.copyWith(
+                                fontSize: name,
+                                color: locked ? AppColors.creamMuted : AppColors.cream,
+                              ),
                             ),
                             Text(
-                              locked
-                                  ? MinigamesStrings.buzzLocked
-                                  : MinigamesStrings.buzzTap,
+                              locked ? MinigamesStrings.buzzLocked : MinigamesStrings.buzzTap,
                               textAlign: TextAlign.center,
-                              style: AppTypography.textTheme.displayLarge
-                                  ?.copyWith(
-                                    fontSize: tap,
-                                    height: 1.0,
-                                    color: locked
-                                        ? AppColors.danger
-                                        : AppColors.brassSoft,
-                                  ),
+                              style: AppTypography.textTheme.displayLarge?.copyWith(
+                                fontSize: tap,
+                                height: 1.0,
+                                color: locked ? AppColors.danger : AppColors.brassSoft,
+                              ),
                             ),
                             // A locked-out player keeps the reason: the label
                             // alone says what happened, not why.
@@ -775,17 +750,17 @@ class _BuzzScreenState extends State<BuzzScreen> {
                               Text(
                                 MinigamesStrings.buzzLockedWhy,
                                 textAlign: TextAlign.center,
-                                style: AppTypography.textTheme.labelSmall
-                                    ?.copyWith(color: AppColors.danger),
+                                style: AppTypography.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.danger,
+                                ),
                               ),
                             Text(
                               arNum(player.score),
                               textAlign: TextAlign.center,
-                              style: AppTypography.textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontSize: score,
-                                    color: AppColors.brass,
-                                  ),
+                              style: AppTypography.textTheme.titleMedium?.copyWith(
+                                fontSize: score,
+                                color: AppColors.brass,
+                              ),
                             ),
                           ],
                         ),
@@ -801,11 +776,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
 
   /// The buzzer in the states where it is a row of information rather than a
   /// target: a name, what it means, and the score.
-  Widget _compactBuzzer(
-    BuzzPlayer player, {
-    required bool locked,
-    required bool live,
-  }) {
+  Widget _compactBuzzer(BuzzPlayer player, {required bool locked, required bool live}) {
     return Row(
       children: <Widget>[
         Expanded(
@@ -823,9 +794,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                   children: <Widget>[
                     Text(
                       MinigamesStrings.buzzLocked,
-                      style: AppTypography.textTheme.labelMedium?.copyWith(
-                        color: AppColors.danger,
-                      ),
+                      style: AppTypography.textTheme.labelMedium?.copyWith(color: AppColors.danger),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
@@ -842,21 +811,15 @@ class _BuzzScreenState extends State<BuzzScreen> {
                 Text(
                   live ? MinigamesStrings.buzzTap : '',
                   style: live
-                      ? AppTypography.textTheme.titleMedium?.copyWith(
-                          color: AppColors.brassSoft,
-                        )
-                      : AppTypography.textTheme.labelSmall?.copyWith(
-                          color: AppColors.creamMuted,
-                        ),
+                      ? AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brassSoft)
+                      : AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.creamMuted),
                 ),
             ],
           ),
         ),
         Text(
           arNum(player.score),
-          style: AppTypography.textTheme.headlineMedium?.copyWith(
-            color: AppColors.brass,
-          ),
+          style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brass),
         ),
       ],
     );
@@ -873,20 +836,12 @@ class _BuzzScreenState extends State<BuzzScreen> {
     }, primary: true);
   }
 
-  Widget _plainButton(
-    String label,
-    VoidCallback onTap, {
-    bool primary = false,
-  }) {
+  Widget _plainButton(String label, VoidCallback onTap, {bool primary = false}) {
     return Material(
-      color: primary
-          ? AppColors.brass.withValues(alpha: 0.18)
-          : AppColors.surfaceHigh,
+      color: primary ? AppColors.brass.withValues(alpha: 0.18) : AppColors.surfaceHigh,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(
-          color: primary ? AppColors.brass : AppColors.hairlineStrong,
-        ),
+        side: BorderSide(color: primary ? AppColors.brass : AppColors.hairlineStrong),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -906,12 +861,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
     );
   }
 
-  Widget _judgeButton(
-    String label,
-    IconData icon,
-    Color colour,
-    VoidCallback onTap,
-  ) {
+  Widget _judgeButton(String label, IconData icon, Color colour, VoidCallback onTap) {
     return Material(
       color: colour.withValues(alpha: 0.16),
       shape: RoundedRectangleBorder(
@@ -948,13 +898,9 @@ class _BuzzScreenState extends State<BuzzScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            winner == null
-                ? MinigamesStrings.tfDraw
-                : MinigamesStrings.buzzWinner(winner.name),
+            winner == null ? MinigamesStrings.tfDraw : MinigamesStrings.buzzWinner(winner.name),
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.displayLarge?.copyWith(
-              color: AppColors.brassSoft,
-            ),
+            style: AppTypography.textTheme.displayLarge?.copyWith(color: AppColors.brassSoft),
           ),
           const SizedBox(height: AppSpacing.md),
           for (final BuzzPlayer player in game.players)
@@ -971,9 +917,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                   ),
                   Text(
                     arNum(player.score),
-                    style: AppTypography.textTheme.headlineMedium?.copyWith(
-                      color: AppColors.brass,
-                    ),
+                    style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brass),
                   ),
                 ],
               ),
@@ -981,17 +925,9 @@ class _BuzzScreenState extends State<BuzzScreen> {
           const SizedBox(height: AppSpacing.md),
           Row(
             children: <Widget>[
-              Expanded(
-                child: _plainButton(
-                  MinigamesStrings.roadAgain,
-                  _restart,
-                  primary: true,
-                ),
-              ),
+              Expanded(child: _plainButton(MinigamesStrings.roadAgain, _restart, primary: true)),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _plainButton(MinigamesStrings.backToMenu, widget.onExit),
-              ),
+              Expanded(child: _plainButton(MinigamesStrings.backToMenu, widget.onExit)),
             ],
           ),
         ],
