@@ -9,7 +9,6 @@ import 'package:family_quiz/features/minigames/who/who_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/frame_assertions.dart';
 import '../../support/test_harness.dart';
 import '../quiz/quiz_frame.dart';
 
@@ -109,6 +108,13 @@ void main() {
           final Text widget = tester.widget<Text>(f);
           final String body = (widget.data ?? '').trim();
           if (body.isEmpty) {
+            continue;
+          }
+          // The explanation badge is an overlay in the corner, not a line of
+          // this band: it is not laid out against anything here. Its own
+          // clearance from the header is measured in `badge_clearance_test.dart`,
+          // which reads the pixels behind it instead of the boxes around it.
+          if (body == MinigamesStrings.introReplay) {
             continue;
           }
           final Rect r = tester.getRect(f);

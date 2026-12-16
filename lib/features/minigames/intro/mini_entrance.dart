@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import 'package:family_quiz/core/audio/narration.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
-
 
 /// How a game's board arrives.
 ///
@@ -140,6 +141,86 @@ const Map<String, MiniMotionSpec> kMiniMotion = <String, MiniMotionSpec>{
 /// arrives rather than appearing.
 MiniMotionSpec motionFor(String id) => kMiniMotion[id] ?? kMiniMotion['chain']!;
 
+/// Whether a game's explanation is being spoken right now, and how to stop it.
+///
+/// The voice is not the arrival's clock: the board arrives on its own 2.5 s and
+/// is interactive from the first frame, and the voice keeps talking over the
+/// settled board. That is the difference between an explanation and a gate. The
+/// badge on the screen reads this so there is always a way to stop the talking
+/// without hunting, and stopping it does not stop the board.
+abstract final class MiniNarration {
+  static final ValueNotifier<bool> speaking = ValueNotifier<bool>(false);
+
+  static Future<void> Function()? _stopCurrent;
+  static Object? _owner;
+
+  /// Counts plays, so a start that finishes after a stop cannot announce a
+  /// voice that is no longer running.
+  static int _generation = 0;
+
+  /// Says whether a voice is playing, without ever notifying a listener in the
+  /// middle of a build.
+  ///
+  /// The replay path restarts the arrival from inside `setState`, so the voice
+  /// can start while the tree is building, and marking the badge dirty there is
+  /// an assertion. One frame later is the same frame the user sees.
+  static void _announce(bool value) {
+    if (WidgetsBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => speaking.value = value);
+      return;
+    }
+    speaking.value = value;
+  }
+
+  /// Plays [id]'s explanation from the top, replacing anything already speaking.
+  ///
+  /// A game with no clip is silence and nothing else: the arrival is unchanged
+  /// and no player is created.
+  static Future<void> play(String id, {Object? owner}) async {
+    await stop();
+    _owner = owner;
+    final String? asset = Narration.clipFor(id);
+    if (asset == null || Narration.isMuted()) {
+      return;
+    }
+    final int generation = ++_generation;
+    final Narrator narrator = Narration.newNarrator();
+    _stopCurrent = narrator.stop;
+    final Duration? length = await narrator.start(asset);
+    if (!identical(generation, _generation)) {
+      return;
+    }
+    if (length == null) {
+      // Nothing was recorded for this game, or it would not play: silence for
+      // this one game, and the rest of the app is untouched.
+      await stop();
+      return;
+    }
+    // Announced only once there is something to hear, so a badge never offers
+    // to stop a silence.
+    _announce(true);
+  }
+
+  static Future<void> stop() async {
+    _generation++;
+    final Future<void> Function()? stopCurrent = _stopCurrent;
+    _stopCurrent = null;
+    _owner = null;
+    _announce(false);
+    await stopCurrent?.call();
+  }
+
+  /// Stops only if [owner] is the one speaking.
+  ///
+  /// A screen being disposed must not silence a voice that a newer screen has
+  /// already started, which is what an unconditional stop does during a push.
+  static Future<void> stopIfOwner(Object owner) async {
+    if (identical(_owner, owner)) {
+      await stop();
+    }
+  }
+}
+
 /// Runs one game's arrival and hands its progress to the board's own pieces.
 ///
 /// Two things it must never do. It must not swallow a tap: the entrance is
@@ -179,6 +260,9 @@ class MiniEntranceState extends State<MiniEntrance> with SingleTickerProviderSta
     _controller = AnimationController(vsync: this, duration: _spec.total);
     if (widget.enabled) {
       unawaited(_controller.forward().whenComplete(() => widget.onDone?.call()));
+      // The explanation is spoken from the first frame of the arrival, so the
+      // board arrives under the voice rather than after it.
+      unawaited(MiniNarration.play(widget.gameId, owner: this));
     } else {
       _controller.value = 1;
     }
@@ -193,6 +277,7 @@ class MiniEntranceState extends State<MiniEntrance> with SingleTickerProviderSta
       _controller.duration = _spec.total;
       if (widget.enabled) {
         unawaited(_controller.forward(from: 0).whenComplete(() => widget.onDone?.call()));
+        unawaited(MiniNarration.play(widget.gameId, owner: this));
       } else {
         _controller.value = 1;
       }
@@ -202,6 +287,9 @@ class MiniEntranceState extends State<MiniEntrance> with SingleTickerProviderSta
   @override
   void dispose() {
     _controller.dispose();
+    // Leaving the screen stops the voice: a clip that outlived its board would
+    // talk over the next game.
+    unawaited(MiniNarration.stopIfOwner(this));
     super.dispose();
   }
 
@@ -226,21 +314,13 @@ class MiniEntranceState extends State<MiniEntrance> with SingleTickerProviderSta
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => finish(),
-      child: _EntranceScope(
-        progress: _controller,
-        spec: _spec,
-        child: widget.child,
-      ),
+      child: _EntranceScope(progress: _controller, spec: _spec, child: widget.child),
     );
   }
 }
 
 class _EntranceScope extends InheritedWidget {
-  const _EntranceScope({
-    required this.progress,
-    required this.spec,
-    required super.child,
-  });
+  const _EntranceScope({required this.progress, required this.spec, required super.child});
 
   final Animation<double> progress;
   final MiniMotionSpec spec;
@@ -258,12 +338,7 @@ class _EntranceScope extends InheritedWidget {
 /// [lift] how much of the move this piece takes: a background surface barely
 /// moves, the thing the round is about moves the whole way.
 class MiniEnterItem extends StatelessWidget {
-  const MiniEnterItem({
-    super.key,
-    required this.index,
-    required this.child,
-    this.lift = 1,
-  });
+  const MiniEnterItem({super.key, required this.index, required this.child, this.lift = 1});
 
   final int index;
   final Widget child;
@@ -287,10 +362,7 @@ class MiniEnterItem extends StatelessWidget {
         if (t >= 1) {
           return inner!;
         }
-        final Offset offset = Offset(
-          spec.from.dx * (1 - t) * lift,
-          spec.from.dy * (1 - t) * lift,
-        );
+        final Offset offset = Offset(spec.from.dx * (1 - t) * lift, spec.from.dy * (1 - t) * lift);
         final double scale = 1 + (spec.fromScale - 1) * (1 - t) * lift;
         final double opacity = spec.fromOpacity + (1 - spec.fromOpacity) * t;
         Widget out = inner!;
