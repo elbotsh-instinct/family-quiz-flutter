@@ -306,21 +306,28 @@ class UpdateDownloader {
     }
     final String keepName = 'family-quiz-${keep.sha256.substring(0, 12)}.apk';
     int freed = 0;
-    await for (final FileSystemEntity entity in folder.list(followLinks: false)) {
-      if (entity is! File) {
-        continue;
+    // Best effort, and never a reason to fail a download: the folder can be
+    // gone by the time this runs, or a file can be held open by the installer.
+    try {
+      await for (final FileSystemEntity entity in folder.list(followLinks: false)) {
+        if (entity is! File) {
+          continue;
+        }
+        final String name = entity.uri.pathSegments.last;
+        if (!name.startsWith('family-quiz-') || !name.endsWith('.apk') || name == keepName) {
+          continue;
+        }
+        try {
+          final int size = await entity.length();
+          await entity.delete();
+          freed += size;
+        } on Object catch (error) {
+          debugPrint('update: could not remove $name ($error)');
+        }
       }
-      final String name = entity.uri.pathSegments.last;
-      if (!name.startsWith('family-quiz-') || !name.endsWith('.apk') || name == keepName) {
-        continue;
-      }
-      final int size = await entity.length();
-      try {
-        await entity.delete();
-        freed += size;
-      } on Object catch (error) {
-        debugPrint('update: could not remove $name ($error)');
-      }
+    } on Object catch (error) {
+      debugPrint('update: could not look through ${folder.path} ($error)');
+      return freed;
     }
     if (freed > 0) {
       debugPrint('update: freed ${_mb(freed)} MB of partial downloads');
