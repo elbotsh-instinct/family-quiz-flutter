@@ -51,3 +51,17 @@ If a single test needs a decode that starts inside the test body, wrap it in
 - When the atlas genuinely cannot be read, the figure now shows `MissingAtlasTile`
   naming the character (`test/features/characters/host_figure_test.dart`). A
   blank box is never the correct answer to a missing atlas.
+
+## Where a render test may write
+
+Inside the package, never at an absolute path outside it. `reaction_frames_test`
+wrote its PNGs to `/downloads/reaction-frames` and passed for a week on the box
+where that directory exists; the first CI run it reached failed, because the
+runner has no `/downloads` and an unprivileged user cannot create one at `/`.
+The guard had an invisible dependency on the machine it was written on.
+
+The rule: a test that produces a file writes it under `build/` (gitignored,
+writable everywhere, and it is what `flutter build` uses anyway), or into
+`Directory.systemTemp`. If you need the artefact afterwards, copy it out from
+there. A path that starts with `/` in a test is a path that only one machine
+can honour.
