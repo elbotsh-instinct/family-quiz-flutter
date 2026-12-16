@@ -39,8 +39,8 @@ import '../../support/test_harness.dart';
 /// and a guard that cannot fail on its own defect is worse than none.
 ///
 /// Measured 2026-12-16 on the seven screens as they stand (412x915, tap start,
-/// frames at +40 ms against +250/+600/+1100 ms):
-///   bus 21.9, road 47.4, tf 54.4, buzz 32.1, bid 10.6, who 33.2, turn 36.2
+/// frames at +40 ms against +250/+600/+1100 ms), lowest value across runs:
+///   bus 21.9, road 47.4, tf 54.4, buzz 32.1, bid 45.3, who 33.2, turn 36.1
 const Map<String, double> kArrivalExpectation = <String, double>{
   'bus': 21.9,
   'road': 47.4,
@@ -48,7 +48,7 @@ const Map<String, double> kArrivalExpectation = <String, double>{
   'buzz': 32.1,
   'bid': 45.3,
   'who': 33.2,
-  'turn': 38.2,
+  'turn': 36.1,
 };
 
 /// The floor every screen clears, below the lowest recorded expectation (bus,
@@ -61,14 +61,20 @@ const double kArrivalFloor = 10.0;
 /// cannot tell a fade-up from an arrival - bid scored 10.6% while its first frame
 /// was an empty wall - so the first frame has to be checked for content as well
 /// as for change.
+///
+/// Every expectation here is the LOWEST value observed across runs, not the last
+/// one. A screen that lands at 36.2 in one run and 38.2 in the next has a floor
+/// of 36.2, and the retention below is the room above it: a threshold recorded
+/// from the last observation is a number that happens to sit above today's, not a
+/// threshold.
 const Map<String, double> kStructureExpectation = <String, double>{
-  'bus': 19.8,
+  'bus': 19.7,
   'road': 20.0,
-  'tf': 7.9,
-  'buzz': 17.8,
-  'bid': 23.2,
+  'tf': 7.8,
+  'buzz': 17.7,
+  'bid': 23.1,
   'who': 11.7,
-  'turn': 8.7,
+  'turn': 8.1,
 };
 
 /// Below this share of structured pixels the first frame is effectively empty.
