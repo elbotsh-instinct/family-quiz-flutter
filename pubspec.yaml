@@ -46,8 +46,10 @@ flutter:
   assets:
     # Question bank. Shape is identical to the HTML game's bank.json.
     - assets/bank/
-    # Generated intro sound. Nothing licensed: every cue is synthesised by
-    # script, so the app ships no third-party audio.
+    # Cues. Most are CC0 recordings and a few are synthesised; every file has
+    # its provenance beside it in assets/audio (LICENCE-*.txt, manifest.json,
+    # README.md), and the two Millionaire cues that are synthetic can be rebuilt
+    # with tools/audio/make_millionaire_cues.sh.
     - assets/audio/
     # The studio's rendered launch intro. Empty until they deliver it; the
     # animation runs whenever the file is missing, slow, or broken.

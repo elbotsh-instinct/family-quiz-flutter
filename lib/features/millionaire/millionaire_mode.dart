@@ -7,6 +7,7 @@ import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/core/widgets/mode_host.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
+import 'package:family_quiz/features/millionaire/millionaire_sfx.dart';
 import 'package:family_quiz/features/millionaire/millionaire_store.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_end_screen.dart';
@@ -284,8 +285,13 @@ class _MillionaireRootState extends State<MillionaireRoot> {
       );
     }
     if (game.isOver) {
-      return MillionaireEndScreen(game: game, onPlayAgain: _playAgain, onExit: _exit);
+      return MillionaireEndScreen(
+        game: game,
+        onPlayAgain: _playAgain,
+        onExit: _exit,
+        sfx: const MillionaireSoundSfx(),
+      );
     }
-    return MillionaireQuestionScreen(game: game);
+    return MillionaireQuestionScreen(game: game, sfx: const MillionaireSoundSfx());
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:flutter/services.dart';
@@ -85,6 +87,43 @@ void main() {
         return player;
       },
     );
+  });
+
+  test('every cue the service names has a file on disk and in the bundle', () async {
+    // Two checks, because they catch different mistakes and neither is enough
+    // alone. The tests around this one hand in a bundle that says yes to
+    // everything, so a cue whose file was never declared in pubspec would look
+    // fine and be silent on the phone.
+    //
+    // The disk half is exact: a cue whose file is not in assets/audio fails
+    // here every run. The bundle half is a fresh-build check - flutter test
+    // serves a bundle built earlier in the same session, so a file deleted from
+    // the tree is still in the cache until the next clean build, and a green
+    // run here does not prove the file is still there. That is what the disk
+    // half is for.
+    final List<String> absent = <String>[];
+    for (final MapEntry<SoundCue, String> cue in SoundService.cueAssets.entries) {
+      if (!File(cue.value).existsSync()) {
+        absent.add('${cue.key.name} -> ${cue.value}');
+      }
+    }
+    expect(absent, isEmpty, reason: 'these cues name a file that is not in the tree: $absent');
+
+    final SoundService real = SoundService(
+      bundle: rootBundle,
+      newPlayer: () => _FakeCuePlayer(SoundCue.tap, log),
+    );
+    await real.prepare();
+    final List<String> missing = SoundCue.values
+        .where((SoundCue cue) => !real.withAudio.contains(cue))
+        .map((SoundCue cue) => '${cue.name} -> ${SoundService.cueAssets[cue]}')
+        .toList();
+    expect(
+      missing,
+      isEmpty,
+      reason: 'these cues are named by the app and their file is not in the bundle: $missing',
+    );
+    await real.dispose();
   });
 
   test('one player per cue, and none of them releases itself on the end', () async {

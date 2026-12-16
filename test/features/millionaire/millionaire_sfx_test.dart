@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
@@ -87,6 +88,20 @@ void main() {
     );
   });
 
+  test('every cue the show names has a sound, and the file is on disk', () {
+    for (final MillionaireCue cue in MillionaireCue.values) {
+      final SoundCue? sound = MillionaireSoundSfx.cues[cue];
+      expect(sound, isNotNull, reason: '${cue.name} is named by the show and maps to no sound');
+      final String? asset = SoundService.cueAssets[sound];
+      expect(asset, isNotNull, reason: '${cue.name} maps to ${sound!.name}, which has no file');
+      expect(
+        File(asset!).existsSync(),
+        isTrue,
+        reason: '${cue.name} maps to $asset, which is not in assets/audio',
+      );
+    }
+  });
+
   testWidgets('a spent lifeline is a cue, not only a line of text', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(412, 915) * 2;
     tester.view.devicePixelRatio = 2;
@@ -133,5 +148,39 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
 
     expect(sfx.cues.last, MillionaireCue.crowdSettle, reason: 'the bars have filled');
+  });
+
+  testWidgets('the phone lifeline rings before the friend answers', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 915) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final _Recorder sfx = _Recorder();
+    final MillionaireGame game = MillionaireGame(
+      bank: bank,
+      round: bank.deal(random: Random(11)),
+      random: Random(11),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: MillionaireQuestionScreen(game: game, sfx: sfx),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.phone)).first);
+    await tester.pump();
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+    await tester.pump();
+
+    expect(
+      sfx.cues,
+      contains(MillionaireCue.phoneRing),
+      reason: 'the friend\'s phone is the moment; without the ring the lifeline is silent',
+    );
   });
 }

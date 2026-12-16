@@ -1,7 +1,9 @@
-# Mini-game effects
+# Cues
 
-18 short non-speech sounds: no voice, no narration, no music. Total 314 KB.
-Mono, 24 kHz, 16-bit PCM. Flat in assets/audio/ with the ml_fx_ prefix, so pubspec.yaml needs no new line.
+23 short non-speech sounds: no voice, no narration, no music. Eighteen are the
+mini-games' effects, flat in assets/audio/ with the ml_fx_ prefix; four are the
+Millionaire's own, listed at the end.
+Mono, 24 kHz, 16-bit PCM, peaks between -7 and -12 dBFS.
 
 | cue | game | fires when | length | made from |
 |---|---|---|---|---|
@@ -45,3 +47,18 @@ and exactly what was changed, or a plain statement that it is synthesised.
 Three cues (step_cell, card_turn, pen_paper) come from quieter sources and carry
 less body at the same peak. If one of them disappears under the game, raise that
 one cue in code, not the whole set.
+
+## مسابقات المليونير
+
+| cue | fires when | length | made from |
+|---|---|---|---|
+| applause | the money is banked: the room erupts | 3.00 s | recorded CC0, first 3 s of it, faded out |
+| crowd_murmur | the audience lifeline opens, and while its bars fill | 9.80 s | recorded CC0, looped |
+| crowd_settle | the poll's bars have filled and the room settles | 1.60 s | synthesised clip set |
+| phone_ring | the phone-a-friend lifeline: the friend's phone rings | 2.60 s | synthesised |
+| sting_wrong | a wrong answer: two falling notes under the verdict | 1.20 s | synthesised |
+
+The two recorded ones are real audiences, CC0, verified from the Wikimedia Commons
+metadata rather than from a search result; their licence files are beside them.
+The two synthesised ones are made by `tools/audio/make_millionaire_cues.sh`, which
+is the only thing here that needs a script to rebuild.

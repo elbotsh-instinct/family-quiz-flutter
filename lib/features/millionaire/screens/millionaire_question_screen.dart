@@ -320,6 +320,9 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       _sfx.play(MillionaireCue.crowdMurmur);
     }
     if (lifeline == MillionaireLifeline.phone) {
+      // The friend's phone rings before the note lands. It is the one lifeline
+      // whose sound is the event rather than the decoration.
+      _sfx.play(MillionaireCue.phoneRing);
       // The note is the moment: he is either writing an answer or apologising.
       // An apology costs nothing, and the medal greys for this question only.
       _startFriendNote();
