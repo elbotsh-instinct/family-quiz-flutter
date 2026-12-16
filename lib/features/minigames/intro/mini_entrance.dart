@@ -1,0 +1,307 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+
+
+/// How a game's board arrives.
+///
+/// The entrance is the play screen's own pieces taking their places, not a scene
+/// that plays first: every element that moves is an element of the board, so the
+/// last frame of the entrance and the board are the same frame. That is the
+/// whole point of building it this way - a separate scene in front of a play
+/// screen is a loading screen with better production.
+///
+/// Seven games in a row blur into one template if the entrance is the same move
+/// in seven colours, so the move is part of each game's identity: the paper game
+/// deals, the lane runs, the studio wipes, the buzzer snaps, the auction rises,
+/// the guessing game drops, the turn game chains.
+enum MiniMotion { deal, run, wipe, snap, rise, drop, chain }
+
+/// The timing and the shape of one game's arrival.
+///
+/// [identity] is when the game is recognisable (a third of the way in at most),
+/// [total] is when the board is exactly the board. Nothing here may be longer
+/// than 2.5 s: seven games in one evening pay for it.
+@immutable
+class MiniMotionSpec {
+  const MiniMotionSpec({
+    required this.motion,
+    required this.total,
+    required this.identity,
+    required this.stagger,
+    required this.curve,
+    required this.from,
+    this.fromScale = 1,
+    this.fromOpacity = 0,
+    this.spin = 0,
+  });
+
+  final MiniMotion motion;
+  final Duration total;
+  final Duration identity;
+  final Duration stagger;
+  final Curve curve;
+
+  /// Where an element starts, in logical pixels from its own place.
+  final Offset from;
+  final double fromScale;
+  final double fromOpacity;
+
+  /// Radians of turn at the start, for the games whose pieces are dealt.
+  final double spin;
+
+  double get totalMs => total.inMilliseconds.toDouble();
+  double get staggerMs => stagger.inMilliseconds.toDouble();
+}
+
+/// One spec per game id, and the ids are the seven the family plays.
+const Map<String, MiniMotionSpec> kMiniMotion = <String, MiniMotionSpec>{
+  // «أتوبيس»: the sheet deals its cards in from the reading edge, one after the
+  // other, each with a small turn as if it were laid down by hand.
+  'bus': MiniMotionSpec(
+    motion: MiniMotion.deal,
+    total: Duration(milliseconds: 2400),
+    identity: Duration(milliseconds: 560),
+    stagger: Duration(milliseconds: 90),
+    curve: Curves.easeOutCubic,
+    from: Offset(140, -18),
+    fromScale: 0.94,
+    spin: 0.06,
+  ),
+  // «الطريق»: the lane runs in from below, the way the pieces move on it.
+  'road': MiniMotionSpec(
+    motion: MiniMotion.run,
+    total: Duration(milliseconds: 1900),
+    identity: Duration(milliseconds: 480),
+    stagger: Duration(milliseconds: 60),
+    curve: Curves.easeOutBack,
+    from: Offset(0, 120),
+    fromScale: 0.9,
+  ),
+  // «صح/غلط»: the studio wipes in from the left, flat and fast.
+  'tf': MiniMotionSpec(
+    motion: MiniMotion.wipe,
+    total: Duration(milliseconds: 1500),
+    identity: Duration(milliseconds: 400),
+    stagger: Duration(milliseconds: 40),
+    // A wipe moves at one speed and stops: no ease, no bounce, nothing to watch
+    // twice. That flat speed is what makes it the studio's move rather than a
+    // slide with a curve on it.
+    curve: Curves.linear,
+    from: Offset(-160, 0),
+    fromScale: 0.96,
+  ),
+  // «بيز»: the buzzers snap. Everything lands at once, no stagger, overshoot.
+  'buzz': MiniMotionSpec(
+    motion: MiniMotion.snap,
+    total: Duration(milliseconds: 1200),
+    identity: Duration(milliseconds: 320),
+    stagger: Duration(milliseconds: 0),
+    curve: Curves.easeOutExpo,
+    from: Offset(0, 0),
+    fromScale: 0.72,
+    fromOpacity: 0,
+  ),
+  // «مزاد»: the lot rises into place, slowest of the seven.
+  'bid': MiniMotionSpec(
+    motion: MiniMotion.rise,
+    total: Duration(milliseconds: 2500),
+    identity: Duration(milliseconds: 600),
+    stagger: Duration(milliseconds: 80),
+    curve: Curves.easeInOutCubic,
+    from: Offset(0, 160),
+    fromScale: 0.97,
+  ),
+  // «مين أنا»: the cards drop from above and settle.
+  'who': MiniMotionSpec(
+    motion: MiniMotion.drop,
+    total: Duration(milliseconds: 2100),
+    identity: Duration(milliseconds: 520),
+    stagger: Duration(milliseconds: 70),
+    curve: Curves.bounceOut,
+    from: Offset(0, -150),
+    fromScale: 0.98,
+  ),
+  // «السلسلة» and the mara prompt: the chain links in from the right, one rung
+  // at a time, which is the shape of the game.
+  'chain': MiniMotionSpec(
+    motion: MiniMotion.chain,
+    total: Duration(milliseconds: 2200),
+    identity: Duration(milliseconds: 520),
+    stagger: Duration(milliseconds: 150),
+    curve: Curves.easeOutQuint,
+    from: Offset(120, 0),
+    fromScale: 0.86,
+  ),
+};
+
+/// The spec for a game id, falling back to the chain's so a new game still
+/// arrives rather than appearing.
+MiniMotionSpec motionFor(String id) => kMiniMotion[id] ?? kMiniMotion['chain']!;
+
+/// Runs one game's arrival and hands its progress to the board's own pieces.
+///
+/// Two things it must never do. It must not swallow a tap: the entrance is
+/// painted over the board but never absorbs input, and the first pointer down
+/// finishes it on the spot so the screen answers the hand that touched it. And
+/// it must not change the layout: every element is moved with a transform, so
+/// the last frame is the board's own frame, to the pixel.
+class MiniEntrance extends StatefulWidget {
+  const MiniEntrance({
+    super.key,
+    required this.gameId,
+    required this.child,
+    this.enabled = true,
+    this.onDone,
+  });
+
+  final String gameId;
+  final Widget child;
+
+  /// Off means the board is simply there, which is what the layout comparison
+  /// and the replay use.
+  final bool enabled;
+  final VoidCallback? onDone;
+
+  @override
+  State<MiniEntrance> createState() => MiniEntranceState();
+}
+
+class MiniEntranceState extends State<MiniEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late MiniMotionSpec _spec;
+
+  @override
+  void initState() {
+    super.initState();
+    _spec = motionFor(widget.gameId);
+    _controller = AnimationController(vsync: this, duration: _spec.total);
+    if (widget.enabled) {
+      unawaited(_controller.forward().whenComplete(() => widget.onDone?.call()));
+    } else {
+      _controller.value = 1;
+    }
+  }
+
+  @override
+  void didUpdateWidget(MiniEntrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final bool restarted = widget.enabled && !oldWidget.enabled;
+    if (oldWidget.gameId != widget.gameId || restarted) {
+      _spec = motionFor(widget.gameId);
+      _controller.duration = _spec.total;
+      if (widget.enabled) {
+        unawaited(_controller.forward(from: 0).whenComplete(() => widget.onDone?.call()));
+      } else {
+        _controller.value = 1;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// The first touch finishes the arrival. The board is already laid out, so
+  /// what the finger hits is what it would have hit without the entrance.
+  void finish() {
+    if (_controller.value < 1) {
+      _controller.value = 1;
+      widget.onDone?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) {
+      return widget.child;
+    }
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => finish(),
+      child: _EntranceScope(
+        progress: _controller,
+        spec: _spec,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _EntranceScope extends InheritedWidget {
+  const _EntranceScope({
+    required this.progress,
+    required this.spec,
+    required super.child,
+  });
+
+  final Animation<double> progress;
+  final MiniMotionSpec spec;
+
+  static _EntranceScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_EntranceScope>();
+
+  @override
+  bool updateShouldNotify(_EntranceScope old) => old.spec != spec;
+}
+
+/// One piece of the board, arriving.
+///
+/// [index] is the piece's place in the order the game puts itself together, and
+/// [lift] how much of the move this piece takes: a background surface barely
+/// moves, the thing the round is about moves the whole way.
+class MiniEnterItem extends StatelessWidget {
+  const MiniEnterItem({
+    super.key,
+    required this.index,
+    required this.child,
+    this.lift = 1,
+  });
+
+  final int index;
+  final Widget child;
+  final double lift;
+
+  @override
+  Widget build(BuildContext context) {
+    final _EntranceScope? scope = _EntranceScope.maybeOf(context);
+    if (scope == null) {
+      return child;
+    }
+    final MiniMotionSpec spec = scope.spec;
+    return AnimatedBuilder(
+      animation: scope.progress,
+      builder: (BuildContext context, Widget? inner) {
+        final double now = scope.progress.value * spec.totalMs;
+        final double start = index * spec.staggerMs;
+        final double span = spec.totalMs - start;
+        final double raw = span <= 0 ? 1 : ((now - start) / span).clamp(0.0, 1.0);
+        final double t = spec.curve.transform(raw);
+        if (t >= 1) {
+          return inner!;
+        }
+        final Offset offset = Offset(
+          spec.from.dx * (1 - t) * lift,
+          spec.from.dy * (1 - t) * lift,
+        );
+        final double scale = 1 + (spec.fromScale - 1) * (1 - t) * lift;
+        final double opacity = spec.fromOpacity + (1 - spec.fromOpacity) * t;
+        Widget out = inner!;
+        if (opacity < 1) {
+          out = Opacity(opacity: opacity, child: out);
+        }
+        if (spec.spin != 0) {
+          out = Transform.rotate(angle: spec.spin * (1 - t) * lift, child: out);
+        }
+        return Transform.translate(
+          offset: offset,
+          child: Transform.scale(scale: scale, child: out),
+        );
+      },
+      child: child,
+    );
+  }
+}
