@@ -129,4 +129,27 @@ void main() {
 
     await expectLater(service.play(SoundCue.tap), completes);
   });
+
+  // The report was that the app goes silent after about a minute of play. There
+  // is no clock anywhere in this service: nothing here knows how long the app
+  // has been open, so the only way it could go quiet is by wearing its players
+  // out. Two hundred cues in a row, the way five minutes of a real round fires
+  // them, and every one has to reach its player.
+  test('a long session does not wear the players out', () async {
+    await service.prepare();
+    final Map<SoundCue, int> expected = <SoundCue, int>{};
+
+    for (int play = 0; play < 200; play++) {
+      final SoundCue cue = SoundCue.values[play % SoundCue.values.length];
+      await service.play(cue);
+      final _FakeCuePlayer player = players[SoundCue.values.indexOf(cue)];
+      player.end();
+      expected[cue] = (expected[cue] ?? 0) + 1;
+      expect(
+        player.starts,
+        expected[cue],
+        reason: 'cue ${cue.name} stopped starting on play $play: $log',
+      );
+    }
+  });
 }
