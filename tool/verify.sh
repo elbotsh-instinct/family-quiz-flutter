@@ -107,7 +107,19 @@ done
 
 WALL=$(( $(date +%s) - START ))
 echo "== verdict"
-python3 tool/suite_report.py --require-goldens "${ARGS[@]}" | sed 's/^/   /'
+# A run whose chunks contain no golden test file at all cannot draw a golden,
+# so the zero-golden rule would fail it for a reason that is not a failure -
+# `--only millionaire-b` did exactly that with 48 tests passing. Decided by
+# whether such a file exists in the paths being run, never by a chunk's name.
+GOLDEN_FILES=0
+for CHUNK in "${LIST[@]}"; do
+  for P in $(chunk_paths "$CHUNK"); do
+    for F in $(find $P -name '*golden*_test.dart' 2>/dev/null); do GOLDEN_FILES=$((GOLDEN_FILES+1)); done
+  done
+done
+GOLDEN_FLAGS=--require-goldens
+[ "$GOLDEN_FILES" -eq 0 ] && GOLDEN_FLAGS="--require-goldens --goldens-exempt"
+python3 tool/suite_report.py $GOLDEN_FLAGS "${ARGS[@]}" | sed 's/^/   /'
 SUITE_STATUS=${PIPESTATUS[0]}
 echo "   wall time: ${WALL}s across ${#LIST[@]} chunk(s)"
 
