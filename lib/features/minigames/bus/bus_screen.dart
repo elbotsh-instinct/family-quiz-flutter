@@ -33,6 +33,12 @@ class BusScreen extends StatefulWidget {
 }
 
 class _BusScreenState extends State<BusScreen> {
+  /// The sheet's own theme. Read from `kMiniThemes` by the id this screen hands
+  /// to `MiniIntroReplay`, which is the theme that widget installs: a
+  /// `MiniThemeScope.maybeOf(context)` here would look ABOVE the scope and return
+  /// null, which is how the letter kept its gold through the first accent pass.
+  MiniTheme get _theme => kMiniThemes['bus']!;
+  Color get _accent => _theme.accent;
   BusGame? _game;
   Timer? _clock;
   int _left = 120;
@@ -356,19 +362,20 @@ class _BusScreenState extends State<BusScreen> {
                           // by the paper's shape language rather than a pill:
                           // a nearly square corner and a thin edge, and it
                           // lands at the paper's beat instead of appearing.
-                          final MiniTheme? theme = MiniThemeScope.maybeOf(context);
-                          final double corner = theme?.shapes.radius ?? AppRadius.xl;
-                          final double edge = theme?.shapes.border ?? 1.5;
+                          final double corner = _theme.shapes.radius;
+                          final double edge = _theme.shapes.border;
                           return AnimatedSwitcher(
-                            duration: theme?.motion.step ?? const Duration(milliseconds: 150),
-                            switchInCurve: theme?.motion.arrive ?? Curves.easeOutQuad,
-                            switchOutCurve: theme?.motion.leave ?? Curves.easeInQuad,
+                            duration: _theme.motion.step,
+                            switchInCurve: _theme.motion.arrive,
+                            switchOutCurve: _theme.motion.leave,
                             child: DecoratedBox(
                               key: ValueKey<String>(game.letter),
                               decoration: BoxDecoration(
-                                color: AppColors.brass.withValues(alpha: 0.16),
+                                // The letter is the sheet's own mark: it takes the
+                                // paper game's colour, its corner and its edge.
+                                color: _accent.withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(corner),
-                                border: Border.all(color: AppColors.brass, width: edge),
+                                border: Border.all(color: _accent, width: edge),
                               ),
                               child: Center(
                                 child: Text(
@@ -378,8 +385,8 @@ class _BusScreenState extends State<BusScreen> {
                                   style: AppTypography.textTheme.displayLarge?.copyWith(
                                     fontSize: size,
                                     height: 1,
-                                    fontWeight: theme?.type.heroWeight,
-                                    color: AppColors.brassSoft,
+                                    fontWeight: _theme.type.heroWeight,
+                                    color: _accent,
                                   ),
                                 ),
                               ),
@@ -420,16 +427,16 @@ class _BusScreenState extends State<BusScreen> {
         color: AppColors.surfaceHigh,
         // A written label on the sheet, not a pill: the paper's corner and the
         // paper's edge weight, so the seven boxes read as part of the same sheet.
-        borderRadius: BorderRadius.circular(kMiniThemes['bus']!.shapes.radius),
+        borderRadius: BorderRadius.circular(_theme.shapes.radius),
         border: Border.all(
           color: AppColors.hairlineStrong,
-          width: kMiniThemes['bus']!.shapes.border,
+          width: _theme.shapes.border,
         ),
       ),
       child: Text(
         category,
         style: AppTypography.textTheme.titleMedium?.copyWith(
-          fontSize: kMiniThemes['bus']!.type.body,
+          fontSize: _theme.type.body,
           color: AppColors.creamDim,
         ),
       ),
