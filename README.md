@@ -41,6 +41,38 @@ Goldens are rendered at the Flutter version pinned in `.fvmrc` (3.50.3). A run
 on another version may draw different pixels; that is a version difference to
 settle, not a golden to re-render.
 
+## One lane, one worktree
+
+Several lanes work on this repository at once. They share a git object store, not a
+working tree.
+
+- **Each lane gets its own worktree for its own branch:**
+
+  ```
+  git worktree add /tmp/<lane> <branch>
+  ```
+
+  The main checkout belongs to the repo owner. A lane that checks out a different
+  branch inside it moves the ground under everyone else working there.
+- **No lane runs `rebase`, `reset`, `stash`, `checkout -f`, `clean` or any other
+  state-clearing command on a branch it did not create in that run.** A foreign
+  rebase state (`git status` saying "currently rebasing" over a tree you did not
+  rebase) is reported to the owner, not cleared. Today a lane found the shared
+  checkout mid-rebase, with `.git/rebase-merge` holding an empty `head-name`,
+  `orig-head` and `onto`; whoever started it could not be identified from the
+  record, which is the whole cost of sharing one tree.
+- **Uncommitted files a lane did not write are not its to move**, not even to
+  stash and restore. Stashing somebody else's work is how a lane's fix ends up on
+  another lane's branch.
+- **See who is in what** before touching anything:
+
+  ```
+  git worktree list
+  ```
+
+  A worktree that is stale (detached HEAD, a branch that no longer exists) is the
+  owner's to remove, not a lane's, unless the lane created it in that run.
+
 ## How this repository builds
 
 The APK is not built from a source tree in this repository's history. It is built by GitHub Actions
