@@ -13,10 +13,20 @@ typedef ApkStreamOpener = Stream<List<int>> Function(Uri url);
 
 /// What a ranged request came back with.
 ///
-/// [honoured] is whether the server sent 206 and the tail from the byte we
+/// `honoured` is whether the server sent 206 and the tail from the byte we
 /// asked for. A server that ignores the range answers 200 with the whole file,
 /// which is not an error: the download starts again from zero, and the caller
 /// throws away the partial it was holding.
+/// The first byte position in a `Content-Range: bytes <start>-<end>/<total>`
+/// header, or null when it is missing or unreadable.
+int? _rangeStart(String? value) {
+  if (value == null) {
+    return null;
+  }
+  final RegExpMatch? m = RegExp(r'bytes\s+(\d+)-').firstMatch(value);
+  return m == null ? null : int.tryParse(m.group(1)!);
+}
+
 class ApkRangeResponse {
   const ApkRangeResponse({required this.honoured, required this.bytes});
 
@@ -238,7 +248,14 @@ class UpdateDownloader {
           final int code = response.statusCode;
           if (code < 300 || code >= 400) {
             if (code == HttpStatus.partialContent) {
-              honoured = true;
+              // 206 alone is not proof the server resumed where we asked. The
+              // Content-Range says where the body starts, and appending a body
+              // that starts anywhere else is only caught later by the hash -
+              // which then reports a corrupt download for what was really a
+              // mismatched range.
+              final String? range = response.headers.value(HttpHeaders.contentRangeHeader);
+              final int? startsAt = _rangeStart(range);
+              honoured = startsAt == from;
               break;
             }
             if (code == HttpStatus.ok) {
@@ -306,6 +323,26 @@ class UpdateDownloader {
         if (have > asset.bytes) {
           // Longer than the manifest says the file is: it cannot be a prefix of
           // it, so it is not a partial worth keeping.
+          await target.delete();
+          have = 0;
+        }
+        if (have == asset.bytes) {
+          // The file is already the whole thing: the app was killed after the
+          // last write and before the hash was checked. Asking for
+          // `bytes=<length>-` is a request for zero bytes past the end, which
+          // the server answers with 416 - and that used to end the update as a
+          // failure with a complete APK sitting on the phone and no way out
+          // except clearing app data. Hash what is here instead.
+          yield const UpdateDownloadVerifying();
+          final _Sha256Accumulator whole = _Sha256Accumulator();
+          await for (final List<int> chunk in target.openRead()) {
+            whole.add(chunk);
+          }
+          if (whole.close() == asset.sha256) {
+            proven = true;
+            yield UpdateReadyToInstall(file: target, version: version);
+            return;
+          }
           await target.delete();
           have = 0;
         }

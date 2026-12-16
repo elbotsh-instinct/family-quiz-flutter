@@ -228,7 +228,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('التركيب مش راضي يبدأ'), findsOneWidget);
-    expect(find.textContaining('missing_apk'), findsOneWidget);
+    // The technical cause stays in the log. A player sees Arabic, not the
+    // installer's error code in English.
+    expect(find.textContaining('missing_apk'), findsNothing);
     expect(find.text('جرّب تاني'), findsOneWidget);
   });
 
