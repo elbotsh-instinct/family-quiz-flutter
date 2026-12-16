@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
@@ -162,7 +165,14 @@ List<MiniIntroBeat> introBeatsFor(String id) {
               labels: <String>[MinigamesStrings.buzzIntroTap, MinigamesStrings.buzzIntroTap],
               s: s,
             ),
-            _dim(DemoChips(t: 1, identity: identity, labels: <String>[MinigamesStrings.tfIntroPlus], s: s)),
+            _dim(
+              DemoChips(
+                t: 1,
+                identity: identity,
+                labels: <String>[MinigamesStrings.tfIntroPlus],
+                s: s,
+              ),
+            ),
           ]),
         ),
         MiniIntroBeat(
@@ -176,7 +186,12 @@ List<MiniIntroBeat> introBeatsFor(String id) {
               labels: <String>[MinigamesStrings.buzzIntroTap, MinigamesStrings.buzzIntroTap],
               s: s,
             ),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.tfIntroPlus], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.tfIntroPlus],
+              s: s,
+            ),
           ]),
         ),
         MiniIntroBeat(
@@ -190,7 +205,12 @@ List<MiniIntroBeat> introBeatsFor(String id) {
               labels: <String>[MinigamesStrings.buzzIntroTap, MinigamesStrings.buzzIntroTap],
               s: s,
             ),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.buzzIntroTap], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.buzzIntroTap],
+              s: s,
+            ),
           ]),
         ),
         MiniIntroBeat(
@@ -205,7 +225,12 @@ List<MiniIntroBeat> introBeatsFor(String id) {
               tapAt: 1,
               s: s,
             ),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.tfIntroPlus], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.tfIntroPlus],
+              s: s,
+            ),
           ]),
         ),
       ]);
@@ -277,9 +302,7 @@ List<MiniIntroBeat> introBeatsFor(String id) {
           cue: MiniCue.bidGavel,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoClock(t: t, identity: identity, total: 60, s: s),
-            _dim(
-              DemoRaise(t: 1, identity: identity, values: const <int>[20], s: s),
-            ),
+            _dim(DemoRaise(t: 1, identity: identity, values: const <int>[20], s: s)),
             _dim(
               DemoChips(
                 t: 1,
@@ -377,7 +400,12 @@ List<MiniIntroBeat> introBeatsFor(String id) {
           cue: MiniCue.chainTile,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             DemoPlate(t: t, identity: identity, text: 'ص', size: 72, s: s),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroTurnOne], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.chainIntroTurnOne],
+              s: s,
+            ),
           ]),
         ),
         MiniIntroBeat(
@@ -386,24 +414,26 @@ List<MiniIntroBeat> introBeatsFor(String id) {
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(DemoPlate(t: 1, identity: identity, text: 'ص', size: 72, s: s)),
             DemoWords(t: t, identity: identity, words: const <String>['صقر', 'صاروخ'], s: s),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroTurnTwo], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.chainIntroTurnTwo],
+              s: s,
+            ),
           ]),
         ),
         MiniIntroBeat(
           caption: MinigamesStrings.chainIntroThree,
           cue: MiniCue.chainTile,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
-            DemoPlate(
+            DemoPlate(t: t, identity: identity, text: t > 0.5 ? 'ض' : 'ص', size: 72, s: s),
+            _dim(DemoWords(t: 1, identity: identity, words: const <String>['صقر', 'صاروخ'], s: s)),
+            DemoChips(
               t: t,
               identity: identity,
-              text: t > 0.5 ? 'ض' : 'ص',
-              size: 72,
+              labels: <String>[MinigamesStrings.chainIntroTurnOne],
               s: s,
             ),
-            _dim(
-              DemoWords(t: 1, identity: identity, words: const <String>['صقر', 'صاروخ'], s: s),
-            ),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroTurnOne], s: s),
           ]),
         ),
         MiniIntroBeat(
@@ -418,7 +448,12 @@ List<MiniIntroBeat> introBeatsFor(String id) {
               strike: true,
               s: s,
             ),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.chainIntroLose], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.chainIntroLose],
+              s: s,
+            ),
           ]),
         ),
       ]);
@@ -565,7 +600,12 @@ List<MiniIntroBeat> introBeatsFor(String id) {
           cue: MiniCue.busStamp,
           build: (BuildContext context, double t, double s) => _stage(<Widget>[
             _dim(DemoPlate(t: 1, identity: identity, text: 'ب', size: 72, s: s)),
-            DemoChips(t: t, identity: identity, labels: <String>[MinigamesStrings.busIntroSwap], s: s),
+            DemoChips(
+              t: t,
+              identity: identity,
+              labels: <String>[MinigamesStrings.busIntroSwap],
+              s: s,
+            ),
             _dim(
               DemoGrid(
                 t: 1,
@@ -588,9 +628,7 @@ Widget _stage(List<Widget> zones) {
   return Column(
     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[
-      for (final Widget zone in zones) Center(child: zone),
-    ],
+    children: <Widget>[for (final Widget zone in zones) Center(child: zone)],
   );
 }
 
@@ -626,6 +664,14 @@ class MiniIntroReplay extends StatelessWidget {
   final VoidCallback onReplay;
   final Widget child;
 
+  /// Draws the screen without the badge.
+  ///
+  /// The badge is an overlay, so nothing in the layout moves for it, and the
+  /// only way to measure the ink it sits on is to take it away and look. A test
+  /// hook rather than a parameter: no screen ever wants this.
+  @visibleForTesting
+  static final ValueNotifier<bool> debugHideBadges = ValueNotifier<bool>(false);
+
   @override
   Widget build(BuildContext context) {
     // The play screen lives in the same room as its intro: the space is the
@@ -639,29 +685,80 @@ class MiniIntroReplay extends StatelessWidget {
     return MiniThemeScope(
       theme: theme,
       child: Stack(
-      children: <Widget>[
-        Positioned.fill(
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(painter: MiniSpacePainter(theme)),
+        children: <Widget>[
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(child: CustomPaint(painter: MiniSpacePainter(theme))),
             ),
           ),
-        ),
-        child,
-        if (visible)
-          Positioned(
-            top: AppSpacing.xs,
-            left: AppSpacing.xs,
-            child: TextButton.icon(
-              onPressed: onReplay,
-              icon: Icon(Icons.play_circle_outline_rounded, size: 18, color: identity.accent),
-              label: Text(
-                MinigamesStrings.introReplay,
-                style: AppTypography.textTheme.labelMedium?.copyWith(color: identity.accent),
-              ),
-            ),
+          child,
+          // The badges sit at the far end of the reading edge. Where that is was
+          // measured, not assumed: on the right they were drawn through the
+          // title on أتوبيس, باز, مين أنا and السلسلة, whose headers reach that
+          // corner, and at the left all seven are bare.
+          // `badge_clearance_test.dart` reads the pixels behind them, so the next
+          // header that grows into the corner fails a test instead of shipping.
+          ValueListenableBuilder<bool>(
+            valueListenable: debugHideBadges,
+            builder: (BuildContext context, bool hidden, Widget? _) {
+              if (hidden) {
+                return const SizedBox.shrink();
+              }
+              return Positioned(
+                top: 0,
+                left: 0,
+                // One badge, not two: while the explanation is talking the
+                // corner offers to stop it, and when it has finished the same
+                // corner offers to replay it. Two side by side reached 136 dp
+                // and covered the first letter of السلسلة's title.
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: MiniNarration.speaking,
+                  builder: (BuildContext context, bool speaking, Widget? _) {
+                    if (speaking) {
+                      return SizedBox(
+                        width: 32,
+                        height: 24,
+                        child: IconButton(
+                          onPressed: () => unawaited(MiniNarration.stop()),
+                          tooltip: MinigamesStrings.introStopVoice,
+                          icon: Icon(Icons.volume_off_rounded, size: 18, color: identity.accent),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      );
+                    }
+                    if (!visible) {
+                      return const SizedBox.shrink();
+                    }
+                    return TextButton.icon(
+                      onPressed: onReplay,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                        minimumSize: const Size(0, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 18,
+                        color: identity.accent,
+                      ),
+                      label: Text(
+                        MinigamesStrings.introReplay,
+                        style: AppTypography.textTheme.labelMedium?.copyWith(
+                          color: identity.accent,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
           ),
-      ],
+        ],
       ),
     );
   }

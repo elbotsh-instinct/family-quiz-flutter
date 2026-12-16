@@ -5,8 +5,8 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/bus/bus_game.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
@@ -44,11 +44,11 @@ class _BusScreenState extends State<BusScreen> {
   int _left = 120;
   bool _started = false;
   /// The explanation runs before the clock does, and again on request.
-  bool _intro = false;
+  /// Whether the sheet is still dealing itself in.
+  bool _arriving = true;
 
   /// Whether the explanation on screen is the one the family asked for. The pass
   /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
 
   /// «وقّف» ends the writing for both teams, so it takes two taps: the first one
   /// asks, the second one stops. A single stray tap used to throw the round away
@@ -93,19 +93,16 @@ class _BusScreenState extends State<BusScreen> {
       _game = BusGame(teams: _names);
       _left = _game!.seconds;
       _started = true;
-      // The explanation opens the game, the way it does in the other six. A
-      // family meeting a game for the first time should not have to find it, and
-      // this screen used to open straight into the names with no intro at all.
-      _intro = true;
-      _narrate = false;
+      // The sheet deals itself in: the game opens by arriving, not by playing a
+      // scene in front of itself.
+      _arriving = true;
     });
   }
 
   void _introDone() {
-    setState(() {
-      _intro = false;
-      _narrate = false;
-    });
+    if (_arriving) {
+      setState(() => _arriving = false);
+    }
   }
 
   void _runClock() {
@@ -217,14 +214,6 @@ class _BusScreenState extends State<BusScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities['bus']!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor('bus'),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     // The sheet runs inside its own theme: the paper's corners and thin ink
     // build every plate on the screen, the letter takes the paper's weight, and
     // the letter lands on the paper's own beat.
@@ -233,10 +222,10 @@ class _BusScreenState extends State<BusScreen> {
       child: MiniIntroReplay(
         identity: identity,
         visible: _game == null || _game!.phase != BusPhase.play,
-        onReplay: () => setState(() {
-          _intro = true;
-          _narrate = true;
-        }),
+        onReplay: () => setState(() => _arriving = true),
+        // The arrival is the board's own pieces taking their places, so there is
+        // no scene in front of the play screen: what deals in is the sheet, the
+        // letter and the categories, and the last frame of it is the board.
         child: _buildInner(context),
       ),
     );
@@ -260,7 +249,13 @@ class _BusScreenState extends State<BusScreen> {
     if (game == null) {
       return const SizedBox.shrink();
     }
-    return ListenableBuilder(
+    // The board arrives: the sheet deals itself in, and the last frame of that
+    // is the board's own frame, so there is no scene in front of the play screen.
+    return MiniEntrance(
+      gameId: 'bus',
+      enabled: _arriving,
+      onDone: _introDone,
+      child: ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
         return Padding(
@@ -273,15 +268,16 @@ class _BusScreenState extends State<BusScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _header(game),
+              MiniEnterItem(index: 0, lift: 0.4, child: _header(game)),
               const SizedBox(height: AppSpacing.sm),
-              Expanded(child: _middle(game)),
+              Expanded(child: MiniEnterItem(index: 1, child: _middle(game))),
               const SizedBox(height: AppSpacing.md),
-              _footer(game),
+              MiniEnterItem(index: 2, lift: 0.7, child: _footer(game)),
             ],
           ),
         );
       },
+      ),
     );
   }
 

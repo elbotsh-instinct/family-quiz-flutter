@@ -1,12 +1,14 @@
 /// كل نصوص «مينيجيمز».
-const List<String> kArabicIndicDigits = <String>['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+const List<String> kArabicIndicDigits = <String>['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
 /// [value] with every Latin digit turned into its Arabic-Indic one. Anything
 /// that is not a digit is left alone, so names, «·» and «+» pass through.
 String arNum(Object value) {
   final StringBuffer out = StringBuffer();
   for (final int unit in '$value'.codeUnits) {
-    out.write(unit >= 0x30 && unit <= 0x39 ? kArabicIndicDigits[unit - 0x30] : String.fromCharCode(unit));
+    out.write(
+      unit >= 0x30 && unit <= 0x39 ? kArabicIndicDigits[unit - 0x30] : String.fromCharCode(unit),
+    );
   }
   return out.toString();
 }
@@ -45,7 +47,8 @@ abstract final class MinigamesStrings {
   static const String eveningWhoWon = 'مين كسب الجولة؟';
   static String eveningScore(String one, int wone, String two, int wtwo) =>
       '${arNum(one)} ${arNum(wone)} · ${arNum(two)} ${arNum(wtwo)}';
-  static String eveningWinner(String name, int wins) => '${arNum(name)} كسب السهرة بـ${arNum(wins)}';
+  static String eveningWinner(String name, int wins) =>
+      '${arNum(name)} كسب السهرة بـ${arNum(wins)}';
   static const String eveningDraw = 'السهرة خلصت تعادل';
   static const String eveningDone = 'خلصت السهرة';
   static const String noBank = 'مفيش بنك أسئلة محمّل، فمفيش لعبة.';
@@ -61,7 +64,8 @@ abstract final class MinigamesStrings {
   static const String maraName = 'الذكر بالدور';
   static const String maraDesc = 'حاجة حاجة بالدور، اللي يكرر أو يتأخر يخسر';
   static const String chainName = 'أطول سلسلة';
-  static const String chainDesc = 'كل كلمة تبدأ بالحرف اللي على الشاشة، والحرف بيطلع واحد في كل دور';
+  static const String chainDesc =
+      'كل كلمة تبدأ بالحرف اللي على الشاشة، والحرف بيطلع واحد في كل دور';
   static const String whoName = 'مين أنا؟';
   static const String whoDesc = 'فريق يشرح الكلمة من غير ما ينطقها، ٦٠ ثانية';
   static const String busName = 'أتوبيس كومبليت';
@@ -76,7 +80,8 @@ abstract final class MinigamesStrings {
   static const String answerCorrect = 'صح';
   static const String answerWrong = 'غلط';
   static String tfCounter(int n, int total) => 'جملة ${arNum(n)} من ${arNum(total)}';
-  static String tfAnswerLine(String player, String answer) => '${arNum(player)} جاوب صح · الإجابة: ${arNum(answer)}';
+  static String tfAnswerLine(String player, String answer) =>
+      '${arNum(player)} جاوب صح · الإجابة: ${arNum(answer)}';
   static String tfBothWrong(String answer) => 'الاتنين غلط · الإجابة: ${arNum(answer)}';
   static String tfWinner(String name) => '${arNum(name)} كسب';
   static String tfScoreLine(int a, int b) => '${arNum(a)} : ${arNum(b)}';
@@ -109,16 +114,19 @@ abstract final class MinigamesStrings {
   static String buzzScore(int a, int b) => '${arNum(a)} : ${arNum(b)}';
 
   // ---- المزايدة
-  static String bidSetup(String topic, int seconds) => 'اذكر كام ${arNum(topic)} في ${arNum(seconds)} ثانية؟';
+  static String bidSetup(String topic, int seconds) =>
+      'اذكر كام ${arNum(topic)} في ${arNum(seconds)} ثانية؟';
   static String bidTurn(String player) => 'دور ${arNum(player)} يزوّد أو يوقف';
   static const String bidChangeTopic = 'غيّر الموضوع';
-  static String bidPlayLine(String bidder, int count, String topic) => '${arNum(bidder)} يذكر ${arNum(count)} ${arNum(topic)}';
+  static String bidPlayLine(String bidder, int count, String topic) =>
+      '${arNum(bidder)} يذكر ${arNum(count)} ${arNum(topic)}';
   static const String bidJudgeHint = 'الحكم يسمع ويعدّ، وفي الآخر يدوس نجح أو فشل';
   static const String bidSuccess = 'نجح';
   static const String bidFail = 'فشل';
   static String bidRaise(int n) => '+${arNum(n)}';
   static const String bidStop = 'أوقف';
-  static String bidResultWin(String player, int count) => '${arNum(player)} ذكر ${arNum(count)} وكسب';
+  static String bidResultWin(String player, int count) =>
+      '${arNum(player)} ذكر ${arNum(count)} وكسب';
   static String bidResultLose(String player, int count, String other) =>
       '${arNum(player)} معرفش يذكر ${arNum(count)}، النقطة لـ ${arNum(other)}';
   static const String bidCount = 'المطلوب';
@@ -129,9 +137,12 @@ abstract final class MinigamesStrings {
   // ---- الذكر بالدور / أطول سلسلة
   static const String maraPromptLabel = 'الموضوع';
   static const String chainPromptLabel = 'الحرف المطلوب';
-  static String chainTurnHint(String player, int seconds) => '${arNum(player)} يبدأ. كل دور ${arNum(seconds)} ثواني.';
-  static String chainTurnState(String player, int count) => '${arNum(player)} دوره · اتقال ${arNum(count)}';
+  static String chainTurnHint(String player, int seconds) =>
+      '${arNum(player)} يبدأ. كل دور ${arNum(seconds)} ثواني.';
+  static String chainTurnState(String player, int count) =>
+      '${arNum(player)} دوره · اتقال ${arNum(count)}';
   static const String chainSay = 'قلت';
+
   /// Short enough to sit in a button on a 320dp phone. The rules line above the
   /// round says a repeat counts as wrong, so the button does not have to.
   static const String chainBad = 'غلط';
@@ -177,6 +188,7 @@ abstract final class MinigamesStrings {
     }
     return '${arNum(count)} كلمة';
   }
+
   static const String chainUndo = 'رجّع';
   static const String bidNoRaises = 'لسه محدش زوّد';
 
@@ -194,9 +206,11 @@ abstract final class MinigamesStrings {
   static const String bidWaiting = 'مستني دوره';
   static String bidCeiling(int ceiling) => 'السقف ${arNum(ceiling)} نقطة';
   static const String bidChecklistLabel = 'الشيك ليست';
+
   /// The judge ticks each name as it is said, so the count decides the verdict
   /// instead of the judge's memory.
   static const String bidChecklistHint = 'دوس على اللي اتقال';
+
   /// The count is drawn as two numbers in a row by the screen, not as one
   /// string: two numbers and «من» in one string get reordered by bidi, and the
   /// small number ends up on the wrong side from one screen to the next.
@@ -312,7 +326,6 @@ abstract final class MinigamesStrings {
 
   static String roadPoints(int points) => '${arNum(points)} نقطة';
 
-
   // ---- the intros
   //
   // One explanation per game, played before the clock starts. There is no
@@ -321,6 +334,10 @@ abstract final class MinigamesStrings {
   static const String introLabel = 'إزاي بتتلعب';
   static const String introSkip = 'دوس في أي حتة تتخطّى';
   static const String introReplay = 'شوف الشرح';
+
+  /// Stops the spoken explanation. An icon with this as its tooltip and its
+  /// semantic label, so it is reachable by a screen reader and by eye.
+  static const String introStopVoice = 'اسكت الشرح';
   static const String introStop = 'أوقف';
   static const String introBidLabel = 'المزايدة';
   static const String bidIntroTopicLabel = 'الموضوع';

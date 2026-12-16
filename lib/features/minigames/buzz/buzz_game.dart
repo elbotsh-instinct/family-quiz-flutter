@@ -61,7 +61,11 @@ class BuzzGame extends ChangeNotifier {
   late BuzzQuestion question;
 
   /// Per player: locked out of this question for buzzing early.
-  late List<bool> locked;
+  ///
+  /// Initialised with the game rather than in start(): the board is on screen
+  /// while it arrives, before the first round begins, and a buzzer that reads
+  /// this field in that window used to throw.
+  List<bool> locked = <bool>[false, false];
 
   /// Who buzzed.
   int? buzzer;

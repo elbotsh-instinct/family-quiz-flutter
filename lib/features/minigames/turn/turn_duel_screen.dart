@@ -8,8 +8,8 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
-import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
@@ -90,7 +90,6 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
 
   /// Whether the explanation on screen is the one the family asked for. The pass
   /// that opens a game is silent; «شوف الشرح» is the one that speaks.
-  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -142,7 +141,6 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       _game = _newGame();
       _started = true;
       _intro = true;
-      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -152,7 +150,6 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   void _introDone() {
     setState(() {
       _intro = false;
-      _narrate = false;
     });
   }
 
@@ -306,22 +303,18 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities[_themeId]!;
-    if (_intro) {
-      return MiniIntro(
-        identity: identity,
-        beats: introBeatsFor(_themeId),
-        narrate: _narrate,
-        onDone: _introDone,
-      );
-    }
     return MiniIntroReplay(
       identity: identity,
       visible: _game == null || _game!.phase != TurnDuelPhase.play,
-      onReplay: () => setState(() {
-        _intro = true;
-        _narrate = true;
-      }),
-      child: _buildInner(context),
+      onReplay: () => setState(() => _intro = true),
+      // The board arrives: no scene in front of the play screen, its own pieces
+      // taking their places. The motion is the game's own - the chain links in.
+      child: MiniEntrance(
+        gameId: _themeId,
+        enabled: _intro,
+        onDone: _introDone,
+        child: _buildInner(context),
+      ),
     );
   }
 
@@ -443,7 +436,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _rulesPlate(game),
+            MiniEnterItem(index: 0, child: _rulesPlate(game)),
             const SizedBox(height: AppSpacing.md),
             Expanded(
               child: Row(
@@ -586,7 +579,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // inside it. Split, they carried the largest single band of
                   // background on the screen (68.8 dp at 412) between two things
                   // that belong together.
-                  Column(
+                  MiniEnterItem(
+                    index: 0,
+                    child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -594,6 +589,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                       SizedBox(height: gap),
                       prompt,
                     ],
+                  ),
                   ),
                   if (chain) ...<Widget>[
                     SizedBox(height: gap),
@@ -604,7 +600,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                     Expanded(child: _letterLadder(game, compact: tight)),
                   ],
                   SizedBox(height: gap),
-                  _countRow(game, chain: chain),
+                  MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),
                   SizedBox(height: gap),
                   // The halves keep the height their content asks for. They are
                   // the blocks with tools in them, so they were the candidates
@@ -619,14 +615,20 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // halves at 1.3x were 4.4 dp taller than the phone allowed and
                   // the stripes landed on the far player's half.
                   if (tight)
-                    _zone(game, 0)
+                    MiniEnterItem(index: 3, lift: 0.6, child: _zone(game, 0))
                   else
-                    SizedBox(height: zoneHeight, child: _zone(game, 0)),
+                    SizedBox(
+                      height: zoneHeight,
+                      child: MiniEnterItem(index: 3, lift: 0.6, child: _zone(game, 0)),
+                    ),
                   SizedBox(height: gap),
                   if (tight)
-                    _zone(game, 1)
+                    MiniEnterItem(index: 4, lift: 0.6, child: _zone(game, 1))
                   else
-                    SizedBox(height: zoneHeight, child: _zone(game, 1)),
+                    SizedBox(
+                      height: zoneHeight,
+                      child: MiniEnterItem(index: 4, lift: 0.6, child: _zone(game, 1)),
+                    ),
                 ],
               ),
             );

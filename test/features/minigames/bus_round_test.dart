@@ -31,9 +31,10 @@ void main() {
     // settling here runs it out before the next line can see it.
     await tester.pump();
 
-    // أتوبيس بيفتح بشرحه زي باقي الألعاب، فالتخطي بقى جزء من الطريق للجولة.
-    expect(find.byType(MiniIntro), findsOneWidget);
-    await tester.tap(find.byType(MiniIntro));
+    // أتوبيس مبقاش بيفتح بمشهد شرح: اللوحة نفسها هي اللي بتوصل، والشيت
+    // بينزل في مكانه. فبعد الإذن مباشرةً لازم تكون الورقة على الشاشة.
+    expect(find.byType(MiniIntro), findsNothing,
+        reason: 'لسه في مشهد شرح بيتلعب قبل اللوحة');
     await tester.pumpAndSettle();
 
     // The clock is optional, and the row says which way it is set.

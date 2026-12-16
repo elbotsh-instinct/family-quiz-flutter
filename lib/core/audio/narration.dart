@@ -78,8 +78,30 @@ abstract interface class Narrator {
   Future<void> stop();
 }
 
+/// A player that can start a clip without first learning how long it is.
+///
+/// [Narrator.start] waits for the file to report its length before it resumes,
+/// because both of its callers pace their own captions by that number and a
+/// voice running against a clock that started earlier than the captions is worse
+/// than silence. A caller that only wants the sound - the mini-games'
+/// explanations, which play over an arrival that has its own clock - does not
+/// need to wait, and waiting is what put a few hundred milliseconds of silence
+/// in front of the board.
+///
+/// Kept as a second interface rather than a change to [Narrator] so the two
+/// paced call sites and the fakes in their tests stay exactly as they are. A
+/// player that does not implement this still works: it is started through
+/// [Narrator.start], length and all.
+abstract interface class ImmediateNarrator implements Narrator {
+  /// Starts [asset] now, without waiting to learn how long it is.
+  ///
+  /// Returns whether anything is playing. Never throws, and never leaves a
+  /// half-started player behind.
+  Future<bool> playNow(String asset);
+}
+
 /// The real player: one audioplayers player per explanation.
-class AudioNarrator implements Narrator {
+class AudioNarrator implements ImmediateNarrator {
   AudioPlayer? _player;
 
   /// How long to wait for the file to report its own length before giving up.
@@ -88,6 +110,30 @@ class AudioNarrator implements Narrator {
   /// voice over the wrong pacing is worse than the silent version: past this,
   /// the explanation runs silent instead of guessing.
   static const Duration lengthTimeout = Duration(milliseconds: 2000);
+
+  @override
+  Future<bool> playNow(String asset) async {
+    if (!await _hasAsset(asset)) {
+      return false;
+    }
+    try {
+      final AudioPlayer player = AudioPlayer();
+      _player = player;
+      // The same ReleaseMode.stop as [start], for the same reason: a released
+      // player tears its audio element down and the next play has nothing to
+      // start.
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setSource(AssetSource(asset.replaceFirst('assets/', '')));
+      // Resumed before the length is known, which is the whole point: the sound
+      // is what the caller wanted, and the number was only ever for pacing.
+      await player.resume();
+      return true;
+    } catch (error) {
+      debugPrint('narration: $asset could not be started ($error)');
+      await stop();
+      return false;
+    }
+  }
 
   @override
   Future<Duration?> start(String asset) async {

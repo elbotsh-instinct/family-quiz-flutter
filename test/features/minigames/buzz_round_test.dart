@@ -30,8 +30,10 @@ void main() {
     await tester.tap(find.text(MinigamesStrings.startRace));
     await tester.pump();
     // The intro runs before the clock does: one tap anywhere gets past it.
-    await tester.tap(find.byType(MiniIntro));
-    await tester.pump();
+    // مفيش مشهد شرح بقى: اللوحة نفسها بتوصل. والوصول بياخد وقته (١.٢ ثانية
+    // في بيز) وبعده العد التنازلي بيبدأ، فالاختبار بيدي الوصول وقته الأول.
+    expect(find.byType(MiniIntro), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1400));
 
     for (int round = 0; round < 3; round++) {
       // 3 x 700 ms of countdown, then a pause of up to 1000 ms before the buzzers
@@ -66,8 +68,10 @@ void main() {
     await tester.tap(find.text(MinigamesStrings.startRace));
     await tester.pump();
     // The intro runs before the clock does: one tap anywhere gets past it.
-    await tester.tap(find.byType(MiniIntro));
-    await tester.pump();
+    // مفيش مشهد شرح بقى: اللوحة نفسها بتوصل. والوصول بياخد وقته (١.٢ ثانية
+    // في بيز) وبعده العد التنازلي بيبدأ، فالاختبار بيدي الوصول وقته الأول.
+    expect(find.byType(MiniIntro), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1400));
 
     // Tap during the countdown: both players, so the question is dropped.
     await tester.tap(find.text(MinigamesStrings.buzzTap).first);
