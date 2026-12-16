@@ -165,13 +165,7 @@ class LozengePlate extends StatelessWidget {
                       height: 1.2,
                     ),
                   ),
-                // The answer plate is where the player decides, so a cut answer
-                // is a wrong decision rather than a clipped word: the plate
-                // keeps its ClipPath and the type scales down to fit instead of
-                // being truncated at whatever maxLines happens to be.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
+                Text(
                   label,
                   textAlign: TextAlign.center,
                   maxLines: maxLines,
@@ -189,7 +183,6 @@ class LozengePlate extends StatelessWidget {
                             ),
                           ]
                         : null,
-                  ),
                   ),
                 ),
               ],

@@ -265,6 +265,53 @@ class _WhoScreenState extends State<WhoScreen> {
     );
   }
 
+  /// The rules plate: the paragraph and the two scoring rows, unchanged, in a
+  /// plate that opens from «القواعد» and closes with the sheet.
+  void _showRules() {
+    final WhoGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: _rulesPlate(game),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rulesPlate(WhoGame game) {
+    return MiniPlate(
+      label: MinigamesStrings.chainReadyLabel,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            MinigamesStrings.whoRules(game.seconds),
+            style: AppTypography.textTheme.bodyLarge?.copyWith(
+              fontSize: AppTypeSize.reading,
+              color: AppColors.cream,
+              height: 1.55,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _ruleRow(MinigamesStrings.whoGotIt, MinigamesStrings.whoGotItRule),
+          const SizedBox(height: AppSpacing.sm),
+          _ruleRow(MinigamesStrings.whoSkip, MinigamesStrings.whoSkipRule),
+        ],
+      ),
+    );
+  }
+
   Widget _middle(WhoGame game) {
     switch (game.phase) {
       case WhoPhase.ready:
@@ -272,6 +319,11 @@ class _WhoScreenState extends State<WhoScreen> {
         // card that is the size of its own words. The card used to fill the
         // middle of the phone and spread three blocks down it, which left two
         // dead bands inside a card that had nothing to put in them.
+        // The paragraph and the two scoring rows moved behind «القواعد», the way
+        // «السلسلة» and «أتوبيس» do it. What stays is his own one-line description,
+        // which already carries the game's constraint - explain the word without
+        // saying it - so the rule a team can lose by not knowing is the first line
+        // on the screen, not the fourth.
         return Center(
           child: MiniPlate(
             label: MinigamesStrings.chainReadyLabel,
@@ -280,17 +332,32 @@ class _WhoScreenState extends State<WhoScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  MinigamesStrings.whoRules(game.seconds),
+                  MinigamesStrings.whoDesc,
                   style: AppTypography.textTheme.bodyLarge?.copyWith(
                     fontSize: AppTypeSize.reading,
                     color: AppColors.cream,
                     height: 1.55,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                _ruleRow(MinigamesStrings.whoGotIt, MinigamesStrings.whoGotItRule),
                 const SizedBox(height: AppSpacing.sm),
-                _ruleRow(MinigamesStrings.whoSkip, MinigamesStrings.whoSkipRule),
+                Text(
+                  MinigamesStrings.rulesPointer,
+                  style: AppTypography.textTheme.bodySmall?.copyWith(
+                    color: AppColors.creamDim,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _showRules,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                      minimumSize: const Size(44, 40),
+                    ),
+                    child: const Text(MinigamesStrings.turnRulesButton),
+                  ),
+                ),
               ],
             ),
           ),

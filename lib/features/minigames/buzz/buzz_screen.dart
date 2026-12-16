@@ -244,6 +244,35 @@ class _BuzzScreenState extends State<BuzzScreen> {
     }
   }
 
+  /// The hint, in a plate: his words, and the first of them is the rule that
+  /// pressing early locks the round.
+  void _showRules() {
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: MiniPlate(
+              label: MinigamesStrings.chainReadyLabel,
+              child: Text(
+                MinigamesStrings.buzzRulesHint,
+                style: AppTypography.textTheme.bodyLarge?.copyWith(
+                  fontSize: AppTypeSize.reading,
+                  color: AppColors.cream,
+                  height: 1.55,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities['buzz']!;
@@ -478,7 +507,10 @@ class _BuzzScreenState extends State<BuzzScreen> {
                   AppSpacing.lg,
                   AppSpacing.lg,
                   AppSpacing.lg,
-                  AppSpacing.md,
+                  // Tighter at the bottom than it was: the hint's line used to sit
+                  // here and the card has one line less to carry, so the old
+                  // padding read as a band of bare surface above the action.
+                  AppSpacing.sm,
                 ),
                 child: Column(
                   children: <Widget>[
@@ -493,11 +525,38 @@ class _BuzzScreenState extends State<BuzzScreen> {
                         color: AppColors.brassSoft,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      MinigamesStrings.buzzRulesHint,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.textTheme.bodySmall,
+                    const SizedBox(height: AppSpacing.xs),
+                    // The hint moved behind «القواعد», the way «السلسلة»,
+                    // «أتوبيس», «مين أنا» and «المزايدة» do it. It is the only
+                    // place that says pressing early locks the round, so the plate
+                    // opens with that sentence - his sentence, in his order. The
+                    // pointer and the control share one row: this card is the
+                    // shortest of the four and a second row pushed it 12 px past
+                    // its plate.
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            MinigamesStrings.rulesPointer,
+                            style: AppTypography.textTheme.bodySmall?.copyWith(
+                              color: AppColors.creamDim,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _showRules,
+                          // Shrink-wrapped: the padded tap box was 48 tall for a
+                          // 21 px label, and that slack read as empty surface
+                          // between the words and the action band.
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                            minimumSize: const Size(44, 40),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(MinigamesStrings.turnRulesButton),
+                        ),
+                      ],
                     ),
                   ],
                 ),

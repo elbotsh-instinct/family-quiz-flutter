@@ -249,6 +249,15 @@ abstract final class MinigamesStrings {
 
   // ---- أتوبيس كومبليت
   static const String busReadyLabel = 'قبل ما تبدأوا';
+
+  /// Points at the rules plate on the ready card. The scoring lives in there, so
+  /// the card says where it is rather than leaving a team to press start without
+  /// knowing a shared answer is worth half.
+  static const String busRulesPointer = 'النقط وقواعد اللعب في «القواعد»';
+
+  /// The generic form, for a game whose paragraph carries rules rather than a
+  /// scoreline.
+  static const String rulesPointer = 'قواعد اللعب في «القواعد»';
   static String busRules(List<String> categories) =>
       'هيظهر حرف. كل فريق يكتب على ورقة: ${categories.join('، ')} بالحرف ده. '
       'أول فريق يخلّص يدوس «وقّف». بعدها الفريقين يحكموا: ١٠ للإجابة اللي معاكم '

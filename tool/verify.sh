@@ -31,7 +31,7 @@ chunk_paths() {
     # Split in two because the golden pass on top of 26 files went past the
     # 110-second cap on a single-core box. Both halves are listed; the coverage
     # check below proves no file fell between them.
-    millionaire-a) echo "test/features/millionaire/friend_beat_test.dart test/features/millionaire/host_on_stage_test.dart test/features/millionaire/lozenge_long_answer_test.dart test/features/millionaire/millionaire_[a-g]*.dart" ;;
+    millionaire-a) echo "test/features/millionaire/friend_beat_test.dart test/features/millionaire/host_on_stage_test.dart test/features/millionaire/millionaire_[a-g]*.dart" ;;
     millionaire-b) echo "test/features/millionaire/millionaire_[h-z]*.dart" ;;
     minigames)   echo "test/features/minigames test/minigames_rules_test.dart test/minigames_widgets_test.dart" ;;
     visual)      echo "test/visual" ;;

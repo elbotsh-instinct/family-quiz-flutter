@@ -266,16 +266,38 @@ class _BidScreenState extends State<BidScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    // The paragraph moved behind «القواعد», the way «السلسلة»,
+                    // «أتوبيس» and «مين أنا» do it: what stays is his one-line
+                    // description, where the rules are, and the button that starts
+                    // the auction. The pass and the hand-over live in the plate.
                     Text(
-                      MinigamesStrings.bidRules(game.seconds, game.maxBid),
+                      MinigamesStrings.bidDesc,
                       style: AppTypography.textTheme.bodyLarge?.copyWith(
                         fontSize: AppTypeSize.reading,
                         color: AppColors.cream,
                         height: 1.55,
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      MinigamesStrings.rulesPointer,
+                      style: AppTypography.textTheme.bodySmall?.copyWith(
+                        color: AppColors.creamDim,
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.md),
                     MiniEnterItem(index: 1, child: _beginButton()),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: _showRules,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                          minimumSize: const Size(44, 40),
+                        ),
+                        child: const Text(MinigamesStrings.turnRulesButton),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -836,6 +858,49 @@ class _BidScreenState extends State<BidScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  /// The rules plate: the paragraph unchanged, in a plate that opens from
+  /// «القواعد» on the ready card and closes with the sheet.
+  void _showRules() {
+    final BidGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: _rulesPlate(game),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rulesPlate(BidGame game) {
+    return MiniPlate(
+      label: MinigamesStrings.bidReadyLabel,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            MinigamesStrings.bidRules(game.seconds, game.maxBid),
+            style: AppTypography.textTheme.bodyLarge?.copyWith(
+              fontSize: AppTypeSize.reading,
+              color: AppColors.cream,
+              height: 1.55,
+            ),
+          ),
+        ],
       ),
     );
   }

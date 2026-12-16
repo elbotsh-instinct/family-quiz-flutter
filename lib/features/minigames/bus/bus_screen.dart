@@ -125,6 +125,51 @@ class _BusScreenState extends State<BusScreen> {
     });
   }
 
+  /// The rules plate, opened from «القواعد» on the ready card and on the board.
+  /// The same object in both places, and the same way back: the sheet closes.
+  void _showRules() {
+    final BusGame? game = _game;
+    if (game == null) {
+      return;
+    }
+    unawaited(SoundService.instance.play(SoundCue.tap));
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) => Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: _rulesPlate(game),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The paragraph itself, unchanged: the same words, in a plate that opens and
+  /// closes rather than a wall in front of the start.
+  Widget _rulesPlate(BusGame game) {
+    return MiniPlate(
+      label: MinigamesStrings.busReadyLabel,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            MinigamesStrings.busRules(game.categories),
+            style: AppTypography.textTheme.bodyLarge?.copyWith(
+              fontSize: AppTypeSize.reading,
+              color: AppColors.cream,
+              height: 1.55,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _toggleTimer() {
     final BusGame? game = _game;
     if (game == null) {
@@ -312,6 +357,10 @@ class _BusScreenState extends State<BusScreen> {
         // the optional clock as one row directly under them. A card stretched to
         // the height of the phone put the rules at the top and the clock at the
         // bottom, with nothing in between.
+        // The paragraph moved behind «القواعد», the way «السلسلة» already does
+        // it: six categories and two scoring rules in front of a family waiting to
+        // press start is a wall nobody reads. What stays on the card is the
+        // one-line description, where the scoring lives, and the timer.
         return Center(
           child: MiniPlate(
             label: MinigamesStrings.busReadyLabel,
@@ -320,15 +369,34 @@ class _BusScreenState extends State<BusScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  MinigamesStrings.busRules(game.categories),
+                  MinigamesStrings.busDesc,
                   style: AppTypography.textTheme.bodyLarge?.copyWith(
                     fontSize: AppTypeSize.reading,
                     color: AppColors.cream,
                     height: 1.55,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  MinigamesStrings.busRulesPointer,
+                  style: AppTypography.textTheme.bodySmall?.copyWith(
+                    color: AppColors.creamDim,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 _toggleRow(game),
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _showRules,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                      minimumSize: const Size(44, 40),
+                    ),
+                    child: const Text(MinigamesStrings.turnRulesButton),
+                  ),
+                ),
               ],
             ),
           ),
