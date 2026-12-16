@@ -14,7 +14,7 @@ import '../../support/test_harness.dart' show stubAudioPlugin;
 /// The mode explainer: the recording sets the pace, the words are on screen, and
 /// it opens from the mode's card before the mode does.
 void main() {
-  setUpAll(() => stubAudioPlugin());
+  setUpAll(stubAudioPlugin);
 
   setUp(() {
     Narration.newNarrator = AudioNarrator.new;

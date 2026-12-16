@@ -441,7 +441,7 @@ abstract final class MinigamesStrings {
   /// Every game's spoken explanation, keyed by the mini-game id.
   ///
   /// A game in the menu with no script here is a game that opens in silence, so
-  /// the test walks [kMiniGames] rather than this map: the map cannot vouch for
+  /// the test walks the mini-game list rather than this map: the map cannot vouch for
   /// a game nobody added to it.
   static const Map<String, String> voiceScripts = <String, String>{
     'road': roadVoice,

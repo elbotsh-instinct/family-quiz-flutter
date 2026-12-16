@@ -29,7 +29,7 @@ class _Wav {
 /// the data chunk say how long it really runs.
 ///
 /// Throws when the file is not a RIFF/WAVE file with a fmt and a data chunk.
-_Wav readWav(File file) {
+_Wav _readWav(File file) {
   final Uint8List bytes = file.readAsBytesSync();
   final ByteData data = ByteData.sublistView(bytes);
   String tag(int at) => String.fromCharCodes(bytes.sublist(at, at + 4));
@@ -107,7 +107,7 @@ void main() {
     for (final MapEntry<String, String> clip in Narration.clips.entries) {
       final File file = File(clip.value);
       expect(file.existsSync(), isTrue, reason: 'التسجيل مش موجود: ${clip.value}');
-      final _Wav wav = readWav(file);
+      final _Wav wav = _readWav(file);
       expect(wav.format, 1, reason: '${clip.key}: مش PCM');
       expect(wav.bits, 16, reason: '${clip.key}: مش ١٦ بيت');
       expect(wav.channels, 1, reason: '${clip.key}: مش مونو');

@@ -81,7 +81,6 @@ abstract interface class Narrator {
 /// The real player: one audioplayers player per explanation.
 class AudioNarrator implements Narrator {
   AudioPlayer? _player;
-  StreamSubscription<Duration>? _length;
 
   /// How long to wait for the file to report its own length before giving up.
   ///
@@ -96,10 +95,11 @@ class AudioNarrator implements Narrator {
       return null;
     }
     final Completer<Duration?> length = Completer<Duration?>();
+    StreamSubscription<Duration>? reading;
     try {
       final AudioPlayer player = AudioPlayer();
       _player = player;
-      _length = player.onDurationChanged.listen((Duration value) {
+      reading = player.onDurationChanged.listen((Duration value) {
         if (!length.isCompleted && value > Duration.zero) {
           length.complete(value);
         }
@@ -123,16 +123,18 @@ class AudioNarrator implements Narrator {
       debugPrint('narration: $asset could not be started ($error)');
       await stop();
       return null;
+    } finally {
+      // The length is read once and then the file has nothing left to tell us, so
+      // the subscription goes with the answer instead of living as long as the
+      // player does.
+      await reading?.cancel();
     }
   }
 
   @override
   Future<void> stop() async {
     final AudioPlayer? player = _player;
-    final StreamSubscription<Duration>? length = _length;
     _player = null;
-    _length = null;
-    await length?.cancel();
     if (player == null) {
       return;
     }

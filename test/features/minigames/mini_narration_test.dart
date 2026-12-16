@@ -1,9 +1,9 @@
+import 'package:family_quiz/core/audio/narration.dart';
 import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
-import 'package:family_quiz/core/audio/narration.dart';
 import 'package:family_quiz/features/minigames/mini_game.dart';
 import 'package:family_quiz/features/minigames/minigames_root.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
@@ -21,7 +21,7 @@ import '../../support/test_harness.dart' show stubAudioPlugin;
 /// muted, and a sequence whose length is not the recording's. Each one has a
 /// test here, and the player is faked so no platform is needed.
 void main() {
-  setUpAll(() => stubAudioPlugin());
+  setUpAll(stubAudioPlugin);
 
   setUp(() {
     Narration.newNarrator = AudioNarrator.new;
