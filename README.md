@@ -8,6 +8,39 @@ registered modes whose screens are still placeholder cards — the seam is there
 and they are next. The bank is v493 with 5,316 questions across 21 categories, and 162 pictures
 are bundled.
 
+## Proving the tree
+
+One command, and it is the only one that counts:
+
+```
+./tool/verify.sh
+```
+
+It runs `flutter analyze`, then the whole suite with the goldens included, then
+prints a line you can read:
+
+```
+suite: 1087 passed, 0 failed, 1 skipped, 1088 total
+golden cases that actually ran: 202
+OK: 1088 tests, none failed, 202 goldens drawn
+```
+
+Three things make that line worth trusting, and they are the reason not to run
+`flutter test` by hand instead:
+
+- The golden tag is **not** skipped in `dart_test.yaml`, so a plain `flutter test`
+  draws every golden screen too. It used to be skipped, which meant a green run
+  covered no golden at all, and lanes quoting "goldens pass" from it were
+  quoting a command that ran none.
+- The script fails when zero golden cases ran. A suite that passes because
+  nothing was drawn is the failure mode this exists to catch.
+- The script fails when anything is skipped except `live`, which talks to the
+  published site over the network. A new skip cannot arrive quietly.
+
+Goldens are rendered at the Flutter version pinned in `.fvmrc` (3.50.3). A run
+on another version may draw different pixels; that is a version difference to
+settle, not a golden to re-render.
+
 ## How this repository builds
 
 The APK is not built from a source tree in this repository's history. It is built by GitHub Actions

@@ -1,0 +1,32 @@
+name: test
+
+# Every push and every pull request runs the same command a person runs by
+# hand, so "the suite is green" means one thing in this repository. The golden
+# count is printed on the run page; a zero there fails the run.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version in .fvmrc, not `stable`: goldens are pixels, and pixels
+      # differ between Flutter versions. A run on another version fails for a
+      # reason that has nothing to do with the change.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Prove the tree
+        run: ./tool/verify.sh

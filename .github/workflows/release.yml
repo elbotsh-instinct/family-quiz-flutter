@@ -60,15 +60,10 @@ jobs:
         run: flutter analyze
 
       - name: Test
-        run: |
-          set +e
-          flutter test --reporter json > test-report.json
-          STATUS=$?
-          python3 tools/test_summary.py test-report.json >> "$GITHUB_STEP_SUMMARY"
-          if [ $STATUS -ne 0 ]; then
-            echo "::error::flutter test failed. The failing tests are named in this run's summary."
-          fi
-          exit $STATUS
+        # The documented command, not a bare `flutter test`: the golden tag used
+        # to be skipped, so a bare run went green without drawing a single
+        # golden screen. tool/verify.sh fails when zero goldens ran.
+        run: ./tool/verify.sh
 
       - name: Build the release APKs
         # Per-ABI first, because that is what a phone downloads: about 22 MB
