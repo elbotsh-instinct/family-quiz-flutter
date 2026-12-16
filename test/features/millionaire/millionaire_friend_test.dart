@@ -156,6 +156,47 @@ void main() {
       }
     });
 
+    test('the pause and the hold are derived from the two notes', () {
+      // The numbers are not chosen: the first note has to finish being written
+      // before it is taken back, and the correction has to sit on screen long
+      // enough to be read after it has finished writing. A fixed pair of
+      // constants next to variable-length strings is how a correction gets cut
+      // mid-word three characters from the end.
+      //
+      // The table below is the derivation applied to the strings as they stand.
+      // If a line changes length these numbers move, and this test is what makes
+      // somebody look at the timing instead of shipping a clipped correction.
+      const int ms = 28;
+      const Map<FriendRegister, int> pause = <FriendRegister, int>{
+        FriendRegister.confident: 450,
+        FriendRegister.hedging: 450,
+        FriendRegister.guessing: 592,
+      };
+      const Map<FriendRegister, int> hold = <FriendRegister, int>{
+        FriendRegister.confident: 1938,
+        FriendRegister.hedging: 1798,
+        FriendRegister.guessing: 2108,
+      };
+      for (final FriendRegister register in FriendRegister.values) {
+        final String first = MillionaireStrings.friendReconsiderFor(register).first;
+        final String second = MillionaireStrings.friendCorrectFor(register).first;
+        final int derivedPause = max(450, first.length * ms + 60);
+        final int derivedHold = derivedPause + second.length * ms + max(900, second.length * 40);
+        expect(derivedPause, pause[register], reason: '$register: the pause moved with «$first»');
+        expect(derivedHold, hold[register], reason: '$register: the hold moved with «$second»');
+        expect(
+          derivedPause,
+          greaterThan(first.length * ms),
+          reason: '$register: the correction lands before «$first» has finished writing',
+        );
+        expect(
+          derivedHold - derivedPause - second.length * ms,
+          greaterThanOrEqualTo(900),
+          reason: '$register: «$second» gets no dwell after it finishes writing',
+        );
+      }
+    });
+
     test('the host poll lines are one short written line each', () {
       for (final List<String> lines in <List<String>>[
         MillionaireStrings.hostPollConfident,

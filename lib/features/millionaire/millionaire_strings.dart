@@ -1,3 +1,4 @@
+import 'package:family_quiz/features/millionaire/millionaire_friend.dart';
 import 'package:family_quiz/features/millionaire/millionaire_money.dart';
 
 /// كل نصوص طور «المليونير».
@@ -180,12 +181,51 @@ abstract final class MillionaireStrings {
     friendGuessing,
     friendEliminate,
     friendRefuse,
+    friendReconsiderConfident,
+    friendReconsiderHedging,
+    friendReconsiderGuessing,
+    friendCorrectConfident,
+    friendCorrectHedging,
+    friendCorrectGuessing,
     friendReconsider,
     friendSelfCorrect,
     friendBackground,
     friendWithCrowd,
     friendAgainstCrowd,
   ];
+
+  /// The correction, in two notes and three registers.
+  ///
+  /// A friend who takes his answer back sounds different depending on how sure
+  /// he was, and the drawing separates them: the note's avatar pose and the
+  /// strength of the plate's outline both follow the register. The register is
+  /// drawn from the question, never from whether he is right, so nothing here
+  /// may ever predict a correct answer.
+  ///
+  /// Lengths are load-bearing: the pause between the two notes is
+  /// `max(450, 28 * first + 60)` and the note's hold is
+  /// `pause + 28 * second + max(900, 40 * second)`, both computed from these
+  /// strings by the test, so a longer line moves the timing with it.
+  static const List<String> friendReconsiderConfident = <String>['استنى.'];
+  static const List<String> friendReconsiderHedging = <String>['استنى…'];
+  static const List<String> friendReconsiderGuessing = <String>['استنى… أنا مش فاكر.'];
+  static const List<String> friendCorrectConfident = <String>['لأ، هي دي. أنا متأكد.'];
+  static const List<String> friendCorrectHedging = <String>['لأ، أعتقد هي دي.'];
+  static const List<String> friendCorrectGuessing = <String>['مش عارف. جرّب دي أحسن.'];
+
+  /// The first note, by how sure he sounds.
+  static List<String> friendReconsiderFor(FriendRegister register) => switch (register) {
+        FriendRegister.confident => friendReconsiderConfident,
+        FriendRegister.hedging => friendReconsiderHedging,
+        FriendRegister.guessing => friendReconsiderGuessing,
+      };
+
+  /// The second note, by how sure he sounds.
+  static List<String> friendCorrectFor(FriendRegister register) => switch (register) {
+        FriendRegister.confident => friendCorrectConfident,
+        FriendRegister.hedging => friendCorrectHedging,
+        FriendRegister.guessing => friendCorrectGuessing,
+      };
 
   /// «٤٢٪» — an audience share, in the mode's own digits.
   static String share(int percent) => '${millionaireCount(percent)}٪';

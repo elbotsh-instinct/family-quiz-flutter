@@ -495,6 +495,51 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     });
   }
 
+  /// How hard the outline burns, from what the friend said rather than from
+  /// whether he is right.
+  ///
+  /// Confident: two 220 ms pulses at 0.9, the shape the plate has had since the
+  /// outline was added, and it settles to a full amber line. Hedging: the same
+  /// two pulses at 0.63, so the plate is pointed at more gently. Guessing: one
+  /// pulse across the controller's whole 440 ms at 0.45, which settles to a thin
+  /// half-lit line - a shrug rather than a point.
+  ///
+  /// The register is drawn from the question and never from the truth, so a
+  /// bright plate can never teach a player that bright means correct. What it
+  /// means is that he is sure, which is what makes him being wrong worth
+  /// remembering.
+  double _friendOutlineOpacity() {
+    if (_friendPulse.value == 0 || _friendShown is! FriendAnswered) {
+      return 0;
+    }
+    final FriendRegister register = (_friendShown! as FriendAnswered).register;
+    final double peak = switch (register) {
+      FriendRegister.confident => 0.9,
+      FriendRegister.hedging => 0.63,
+      FriendRegister.guessing => 0.45,
+    };
+    final double pulses = register == FriendRegister.guessing ? 1 : 2;
+    return (1 - (_friendPulse.value * pulses % 1)).clamp(0.0, 1.0) * peak;
+  }
+
+  /// What the friend's face does, from how sure he sounds and from nothing else.
+  ///
+  /// The register is drawn from the question and never from the truth, so the
+  /// face can never become a tell: a friend leaning in is a friend who believes
+  /// himself, which is exactly what makes him worth remembering when he is
+  /// wrong. A note that names no answer keeps the thinking pose.
+  CharacterBeat get _friendBeat {
+    final FriendCall? call = _friendShown;
+    if (call is! FriendAnswered) {
+      return CharacterBeat.tension;
+    }
+    return switch (call.register) {
+      FriendRegister.confident => CharacterBeat.hype,
+      FriendRegister.hedging => CharacterBeat.tension,
+      FriendRegister.guessing => CharacterBeat.alternate,
+    };
+  }
+
   /// The bars have filled. The room settles, the leader bounces once, and the
   /// host says what the shape of the vote was.
   void _onBarsDone(AnimationStatus status) {
@@ -733,6 +778,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
                   character: _friendShown is FriendAnswered
                       ? CharacterId.girl
                       : CharacterId.youngMan,
+                  beat: _friendBeat,
                 ),
               ),
             // The hint takes the friend's slot rather than a slot of its own:
@@ -903,9 +949,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
           Positioned.fill(
             child: IgnorePointer(
               child: Opacity(
-                opacity: _friendPulse.value == 0
-                    ? 0
-                    : (1 - (_friendPulse.value * 2 % 1)).clamp(0.0, 1.0) * 0.9,
+                opacity: _friendOutlineOpacity(),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
@@ -1224,7 +1268,13 @@ class _FriendNote extends StatelessWidget {
     required this.avatar,
     required this.fontSize,
     required this.character,
+    required this.beat,
   });
+
+  /// What the friend's face is doing while he writes. It follows the register,
+  /// so a friend who is sure leans in and a friend who is guessing shrugs,
+  /// without a word of text saying which he is.
+  final CharacterBeat beat;
 
   final String text;
 
@@ -1260,7 +1310,7 @@ class _FriendNote extends StatelessWidget {
                   fit: BoxFit.cover,
                   child: CharacterSprite(
                     id: character,
-                    beat: CharacterBeat.tension,
+                    beat: beat,
                     height: avatar * 2,
                   ),
                 ),
