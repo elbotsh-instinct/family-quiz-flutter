@@ -51,7 +51,7 @@ class RefereePainter extends CustomPainter {
     canvas.save();
     canvas.scale(sx, sy);
 
-    final _Rig rig = _Rig(pose);
+    final _Rig rig = _Rig(pose, small: small);
     _shadow(canvas, rig);
 
     canvas.save();
@@ -125,6 +125,11 @@ class RefereePainter extends CustomPainter {
   static const Color shirt = Color(0xFFB5A78E);
   static const Color shirtShade = Color(0xFF8C7A61);
   static const Color waistcoat = Color(0xFF36756A);
+  /// The shoulder plane. It is the coat's own colour: the separation from the
+  /// chest comes from giving the pad the same clay pass as every other form -
+  /// a terminator and a rim - rather than from a value jump. A darker tone was
+  /// tried first and it read as a separate garment piece, a pauldron.
+  static const Color waistcoatPad = Color(0xFF36756A);
   static const Color waistcoatShade = Color(0xFF15302C);
   static const Color neckerchief = Color(0xFFB25643);
   static const Color trousers = Color(0xFF3D4A5E);
@@ -268,7 +273,7 @@ void _clay(Canvas canvas, Path path, _Clay clay, {double depth = 1}) {
 
 /// The skeleton for one pose: every joint, in design space.
 class _Rig {
-  _Rig(this.pose) {
+  _Rig(this.pose, {this.small = false}) {
     pelvis = Offset(192, 448 + pose.hipDrop);
     final double spine = -90 + pose.spineBend;
     chest = pelvis + _polar(148, spine);
@@ -289,7 +294,7 @@ class _Rig {
 
     elbowFar = shoulderFar + _armVector(84, pose.farShoulder, -1);
     wristFar = elbowFar + _armVector(80, pose.farShoulder - pose.farElbow, -1);
-    handFar = wristFar + _armVector(20, pose.farShoulder - pose.farElbow + pose.farWrist, -1);
+    Offset farHand = wristFar + _armVector(20, pose.farShoulder - pose.farElbow + pose.farWrist, -1);
 
     hipNear = pelvis + const Offset(-30, 16);
     hipFar = pelvis + const Offset(30, 16);
@@ -300,10 +305,22 @@ class _Rig {
 
     // The card lives in his far hand, the one nearer the edge of the frame, so
     // it is never hidden behind his own body.
-    card = handFar + const Offset(24, -22);
+    //
+    // At the small size the raised card is pulled in toward the shoulder. It is
+    // the verdict and it is the only thing doing work at 115 px, and an arm at
+    // full reach leaves it floating away from the body with a gap under it. The
+    // anatomy is slightly short and the reading is right, which is the trade
+    // this size wants. A card at the hip or held low is left alone: those poses
+    // already sit against the body.
+    if (small && farHand.dy < chest.dy + 16) {
+      farHand = Offset.lerp(farHand, chest + const Offset(52, -44), 0.22)!;
+    }
+    handFar = farHand;
+    card = handFar + (small ? const Offset(17, -15) : const Offset(24, -22));
   }
 
   final RefereePose pose;
+  final bool small;
 
   late final Offset pelvis;
   late final Offset chest;
@@ -356,18 +373,12 @@ class _Rig {
     _torso(canvas, rig, small);
     _arm(canvas, rig.shoulderNear, rig.elbowNear, rig.wristNear, rig.handNear, 1, false);
     _shoulderPad(canvas, rig.shoulderNear, rig.elbowNear);
-    // The coat is painted a second time over the top of the shoulders, after
-    // the sleeves. That is the whole fix for the seam: a sleeve is not a tube
-    // stuck to a body, it comes out from under the shoulder of the coat, and
-    // the only way to draw that with flat parts is to let the coat's own
-    // silhouette be the top layer there. A cap blob was tried first and read
-    // as a green ball pinned to each shoulder.
-    canvas.save();
-    canvas.clipRect(
-      Rect.fromLTRB(rig.pelvis.dx - 120, rig.chest.dy - 40, rig.pelvis.dx + 120, rig.chest.dy + 44),
-    );
-    _clay(canvas, _torsoPath(rig, inset: 5, shoulderDrop: 0), const _Clay(RefereePainter.waistcoat, RefereePainter.waistcoatShade), depth: 0.95);
-    canvas.restore();
+    // A sleeve is not a tube stuck to a body: it comes out from under the
+    // shoulder of the coat. That is what the shoulder pad does, and it is the
+    // only thing that does it now. A second clipped pass of the whole coat
+    // body was tried over the sleeves and removed: the clip left a straight
+    // horizontal edge across the chest, and at stage size that edge read as a
+    // flat panel sitting on him under the question card.
     // The card is drawn before the hand that holds it, so the fingers overlap
     // its edge and it reads as gripped instead of floating beside him.
     if (p.cardShow > 0.02) {
@@ -615,24 +626,41 @@ class _Rig {
   /// the tube shows again. This pad follows the upper arm wherever it points,
   /// so the sleeve comes out from under the coat in every pose.
   void _shoulderPad(Canvas canvas, Offset shoulder, Offset elbow) {
-    final Offset end = Offset.lerp(shoulder, elbow, 0.34)!;
-    final Path pad = _tapered(shoulder + const Offset(0, -3), 25, end, 21);
+    // The pad starts below the coat's own shoulder line, not above it: starting
+    // it at the joint put a dome over the top of the shoulder that read as a
+    // green ball pinned on. It sits over the sleeve where the sleeve leaves the
+    // coat, which is where a shoulder actually is.
+    final Offset start = shoulder + const Offset(0, 10);
+    final Offset end = Offset.lerp(shoulder, elbow, 0.40)!;
+    final Path pad = _tapered(start, 27, end, 20);
     // The pad fades out along the arm instead of ending in a hard edge: a
     // capsule of coat colour over the sleeve reads as an epaulette, and the
     // first attempt at this did exactly that.
-    final Rect box = pad.getBounds();
-    canvas.save();
-    canvas.clipPath(pad);
+    final Rect box = pad.getBounds().inflate(4);
+    // The pad is a plane of its own. Drawn as one flat fill of the coat colour
+    // it read as a large single value sitting on the chest, which is what the
+    // stage size made obvious: under the question card the shoulders are the
+    // top of the figure and a flat mass there has nothing to read against.
+    // So it gets the same clay pass as every other form - a terminator and a
+    // rim - and then the fade along the arm is applied as a mask on top of it.
+    canvas.saveLayer(box, Paint());
+    _clay(
+      canvas,
+      pad,
+      const _Clay(RefereePainter.waistcoatPad, RefereePainter.waistcoatShade),
+      depth: 0.9,
+    );
     canvas.drawRect(
-      box.inflate(2),
+      box,
       Paint()
+        ..blendMode = BlendMode.dstIn
         ..shader = ui.Gradient.linear(
-          shoulder,
+          start,
           end,
           <Color>[
-            RefereePainter.waistcoat,
-            RefereePainter.waistcoat.withValues(alpha: 0.85),
-            RefereePainter.waistcoat.withValues(alpha: 0),
+            const Color(0xFFFFFFFF),
+            const Color(0xFFFFFFFF),
+            const Color(0x00FFFFFF),
           ],
           <double>[0, 0.45, 1],
         ),
@@ -810,8 +838,19 @@ class _Rig {
     canvas.rotate(p.cardAngle * math.pi / 180);
     canvas.scale(0.6 + 0.4 * show);
     final RRect r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 88, height: 62), const Radius.circular(10));
-    // Card stock: cream border, coloured face, a darker foot so it reads as a
-    // card and not a coloured rectangle.
+    // A held card is a slab with a thickness, not a plate: a soft shadow on
+    // whatever is behind it, then a darker edge offset down the light so the
+    // stock has depth, then the cream border, then the face.
+    canvas.drawRRect(
+      r.inflate(4).shift(const Offset(3, 6)),
+      Paint()
+        ..color = const Color(0x40000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+    canvas.drawRRect(
+      r.inflate(3).shift(const Offset(0, 3.5)),
+      Paint()..color = const Color(0xFFCDBA9C),
+    );
     canvas.drawRRect(r.inflate(3), Paint()..color = const Color(0xFFF2E6D2));
     canvas.drawRRect(r, Paint()..color = face);
     canvas.save();
