@@ -173,6 +173,7 @@ Future<void> expectNoEmptyBand(
   double share = 0.15,
   int tolerance = 6,
   String? staticScreen,
+  Rect? region,
 }) async {
   await pumpForScan(tester, screen);
   final (Uint8List px, int width, int height) = await _capture(tester);
@@ -182,11 +183,21 @@ Future<void> expectNoEmptyBand(
     reason: 'the screen and the bare chrome were painted at different sizes',
   );
 
+  // The scan measures the piece, not the page around it. `region` is the widget
+  // box under test - the stage's own 364x867, say - and the page's padding is
+  // the page's business. Without it a guard counts its own container as
+  // bareness and no layout can ever satisfy it.
+  final int firstRow = region == null ? 0 : region.top.round().clamp(0, height);
+  final int lastRow = region == null ? height : region.bottom.round().clamp(0, height);
+  final int firstCol = region == null ? 0 : region.left.round().clamp(0, width);
+  final int lastCol = region == null ? width : region.right.round().clamp(0, width);
+  final int scannedRows = lastRow - firstRow;
+
   // Exact equality was the second hole: one anti-aliased pixel from a screen's
   // own background made a row "not bare", so a screen that paints anything
   // across its width had no bare rows at all and passed whatever it drew.
   bool rowIsBare(int y) {
-    for (int x = 0; x < width; x++) {
+    for (int x = firstCol; x < lastCol; x++) {
       final int i = (y * width + x) * 4;
       if ((px[i] - reference._pixels[i]).abs() > tolerance ||
           (px[i + 1] - reference._pixels[i + 1]).abs() > tolerance ||
@@ -203,7 +214,7 @@ Future<void> expectNoEmptyBand(
   int runLength = 0;
   int bareTotal = 0;
   int bandCount = 0;
-  for (int y = 0; y < height; y++) {
+  for (int y = firstRow; y < lastRow; y++) {
     if (rowIsBare(y)) {
       if (runLength == 0) {
         runStart = y;
@@ -220,8 +231,8 @@ Future<void> expectNoEmptyBand(
     }
   }
   debugPrint(
-    'empty band scan: ${(bareTotal / height * 100).toStringAsFixed(1)}% of the screen is bare '
-    '($bareTotal of $height rows in $bandCount band(s)), longest $bestLength px at $bestStart',
+    'empty band scan: ${(bareTotal / scannedRows * 100).toStringAsFixed(1)}% of the region is bare '
+    '($bareTotal of $scannedRows rows in $bandCount band(s)), longest $bestLength px at $bestStart',
   );
 
   if (debugPrintRuns) {
@@ -241,7 +252,7 @@ Future<void> expectNoEmptyBand(
     debugPrint('frame scan runs: ${runs.join(', ')}');
   }
 
-  final double limit = height * share;
+  final double limit = scannedRows * share;
   if (staticScreen != null) {
     final String? reason = kStaticScreensAllowedAir[staticScreen];
     if (reason == null) {
@@ -271,8 +282,8 @@ Future<void> expectNoEmptyBand(
     bareTotal.toDouble(),
     lessThanOrEqualTo(limit),
     reason:
-        'the rows that show nothing but the chrome add up to $bareTotal of ${height}px '
-        '(${(bareTotal / height * 100).toStringAsFixed(1)}% in $bandCount band(s), the longest '
+        'the rows that show nothing but the chrome add up to $bareTotal of ${scannedRows}px '
+        '(${(bareTotal / scannedRows * 100).toStringAsFixed(1)}% in $bandCount band(s), the longest '
         '$bestLength px at y=$bestStart), over the ${(share * 100).toStringAsFixed(0)}% limit. '
         'That is the room a card should have grown into. '
         'Fill it, or opt out in a comment next to this test if the emptiness is deliberate.',

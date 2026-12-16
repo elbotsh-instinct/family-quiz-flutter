@@ -182,6 +182,7 @@ class QuizExplainStage extends StatelessWidget {
     required this.sentence,
     required this.sentenceIndex,
     this.reduceMotion = false,
+    this.bare = false,
   });
 
   /// Where the piece is, in seconds against [QuizExplainBeats.total].
@@ -191,6 +192,14 @@ class QuizExplainStage extends StatelessWidget {
   final String sentence;
   final int sentenceIndex;
   final bool reduceMotion;
+
+  /// Paint the room and nothing else.
+  ///
+  /// For the band guard's reference: the stage with no content on it, so that
+  /// everything the piece draws - the caption card included - counts as content.
+  /// A reference that draws the card says "this part does not count", which is a
+  /// hole in the mask by another name.
+  final bool bare;
 
   /// A beat as 0-1 with its own easing.
   ///
@@ -238,16 +247,42 @@ class QuizExplainStage extends StatelessWidget {
         final double w = box.maxWidth;
         final double h = box.maxHeight;
         final double s = math.min(w / 364, h / 867).clamp(0.62, 2.6);
-        // The board steps back once a tile is lifted out of it, and comes
-        // forward again for the second one.
-        final double recede = _during(
-          QuizExplainBeats.wrong - 0.55,
-          QuizExplainBeats.settle,
-          edge: 0.45,
+        // The recession belongs to the card's life, not to the section.
+        //
+        // One value, read by everything that steps back: the veil, the price
+        // heads, the marker and the board's own dim. It used to be a
+        // section-level span that ran to the end of the clip, so the veil painted
+        // a full-frame ink layer at 0.34 * recede from 9.39 to 18.24 - the whole
+        // of the 28% drop in board luminance at 14.24 (53.48 to 38.54, which the
+        // veil predicts to a decimal) - and the price heads stayed faded through
+        // the plates phase. Two dimming mechanisms on two clocks is the defect;
+        // this is the one clock.
+        final double recede = math.max(
+          _during(QuizExplainBeats.wrong - 0.05, QuizExplainBeats.choices - 0.15, edge: 0.45),
+          _during(QuizExplainBeats.plates + 0.05, QuizExplainBeats.settle, edge: 0.45),
         );
         final _Geometry g = _Geometry(w: w, h: h, s: s, recede: recede);
 
         final double settle = 0.035 * _at(QuizExplainBeats.settle, QuizExplainBeats.total);
+
+        if (bare) {
+          // The room IS the reference: it is the piece's own backdrop, painted
+          // in every frame. A reference without it made every row differ from
+          // the reference for a reason that has nothing to do with content, and
+          // the scan read 0.0% of 867 rows on six different moments - a
+          // measurement that cannot fail. Content is everything above the room.
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: AppColors.hairline),
+              gradient: AppGradients.room,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              child: _room(g),
+            ),
+          );
+        }
 
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -484,6 +519,7 @@ class QuizExplainStage extends StatelessWidget {
   /// board screen's own grid.
   Widget _board(_Geometry g) {
     return Positioned(
+      key: const Key('quiz.explain.board'),
       left: g.gutter,
       right: g.gutter,
       top: g.boardTop,
@@ -524,13 +560,10 @@ class QuizExplainStage extends StatelessWidget {
                       ? _at(QuizExplainBeats.wrong - 0.5, QuizExplainBeats.wrong - 0.3) *
                           (1 - _at(QuizExplainBeats.choices - 0.4, QuizExplainBeats.choices - 0.2))
                       : 0,
-                  // The board steps back while a tile is out of it, and again
-                  // while the answers are open.
-                  dim: 0.34 *
-                      math.max(
-                        _during(QuizExplainBeats.wrong - 0.05, QuizExplainBeats.choices - 0.15, edge: 0.45),
-                        _during(QuizExplainBeats.plates + 0.05, QuizExplainBeats.settle, edge: 0.45),
-                      ),
+                  // One value, one clock: the board dims on the same recession
+                  // the veil, the price heads and the marker read. A second max
+                  // computed here was a second dimming mechanism.
+                  dim: 0.34 * g.recede,
                 ),
               ),
             ),
@@ -619,13 +652,21 @@ class QuizExplainStage extends StatelessWidget {
     // fully covered or fully visible and nothing is sliced.
     double cardBottom = platesPhase ? g.platesTop + 84 * g.s : g.focusRect.bottom + 12 * g.s;
     if (platesPhase) {
-      for (int row = 0; row < 4; row++) {
-        final double top = g.gridTop + row * (g.rowH + g.gap);
+      // Every boundary on THIS board, and the edge lands on the row's bottom
+      // rather than the next row's top. The loop came across as `row < 4`, which
+      // reaches the next boundary on a three-row board and stops short on a
+      // seven-row one: the card's bottom landed at 663.9, inside row 5
+      // (619.6..691.1) and 27 px above its bottom, cutting 44 px off the «ألغاز»
+      // row. Snapping to the next row's top instead would slice the plates.
+      double snapped = g.boardTop + _categories.length * (g.rowH + g.gap) - g.gap;
+      for (int row = 0; row < _categories.length; row++) {
+        final double top = g.boardTop + row * (g.rowH + g.gap);
         if (top >= cardBottom - 1) {
-          cardBottom = top;
+          snapped = top - g.gap;
           break;
         }
       }
+      cardBottom = snapped;
     }
     // The card is a plate, not a slab. On the family's tablet the frame is 1.6:1
     // and the piece is portrait-shaped, so a card running gutter to gutter was
@@ -814,6 +855,7 @@ class QuizExplainStage extends StatelessWidget {
       right: g.gutter,
       bottom: g.captionBottom,
       child: Container(
+        key: const Key('quiz.explain.caption'),
         padding: EdgeInsets.fromLTRB(14 * g.s, 10 * g.s, 14 * g.s, 12 * g.s),
         decoration: BoxDecoration(
           color: AppColors.ink.withValues(alpha: 0.62),
