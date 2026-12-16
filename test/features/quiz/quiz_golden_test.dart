@@ -5,6 +5,8 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/bank/bank_source.dart';
+import 'package:family_quiz/features/characters/character_atlas.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_board_screen.dart';
@@ -36,6 +38,12 @@ void main() {
     // and a bank that grows every day can move them on its own.
     await loadTestFonts();
     await loadTestImages();
+    // The board draws the host in its own header row, and HostFigure loads
+    // itself in initState and paints an empty box until the decode lands. Under
+    // a golden test's fake clock that decode never lands, so the baseline had a
+    // blank rectangle where the host is: the golden could not catch him moving,
+    // being clipped or losing a pose, because there was nobody in it.
+    await CharacterAtlasCache.instance.preload(<CharacterId>[CharacterId.host]);
     state = await AppBootstrap.run(source: StringBankSource(pinnedBankJson(), label: 'pinned'));
     bank = state.bank!;
   });
