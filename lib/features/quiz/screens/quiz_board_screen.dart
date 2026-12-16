@@ -6,6 +6,7 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
+import 'package:family_quiz/features/characters/referee/referee_pose.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
@@ -33,7 +34,9 @@ class QuizBoardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QuizTeam team = game.team(game.turn);
+    // The team the caption is about: the one the host is reacting to when
+    // there is a reaction, otherwise whoever is choosing now.
+    final QuizTeam team = game.team(game.hostTeam ?? game.turn);
     final QuizCurrent? current = game.current;
     // The host's share of the screen height, capped by the board's own rule:
     // seven rows at the floor plus the chrome above them need 495 px of a
@@ -94,7 +97,14 @@ class QuizBoardScreen extends StatelessWidget {
                       : Text.rich(
                           TextSpan(
                             children: <InlineSpan>[
-                              const TextSpan(text: '${QuizStrings.turnOn} '),
+                              // Whose turn it is next is not the same thing as
+                              // who the host is reacting to: after an answer the
+                              // turn has already moved on, so the turn line named
+                              // the other family while the gesture landed for
+                              // this one. While a reaction carries a team, the
+                              // line is about that team.
+                              if (game.hostTeam == null)
+                                const TextSpan(text: '${QuizStrings.turnOn} '),
                               // The highlighted name was drawn flush against the
                               // words either side of it: «الأول» and «يختار» touched.
                               // The web board draws the same span as a chip with
@@ -103,6 +113,9 @@ class QuizBoardScreen extends StatelessWidget {
                                 alignment: PlaceholderAlignment.baseline,
                                 baseline: TextBaseline.alphabetic,
                                 child: Container(
+                                  // The caption's team chip, named so a test can
+                                  // read which team the line is about.
+                                  key: const ValueKey<String>('board-caption-team'),
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
                                   decoration: BoxDecoration(
                                     color: AppColors.cream.withValues(alpha: 0.07),
@@ -111,18 +124,27 @@ class QuizBoardScreen extends StatelessWidget {
                                   child: Text(
                                     team.name,
                                     style: TextStyle(
-                                      color: game.turn == 0 ? AppColors.brass : AppColors.teal,
+                                      color: (game.hostTeam ?? game.turn) == 0
+                                          ? AppColors.brass
+                                          : AppColors.teal,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
                               ),
                               TextSpan(
-                                text: game.currentPlayer(game.turn).isEmpty
+                                text: game.hostTeam != null ||
+                                        game.currentPlayer(game.turn).isEmpty
                                     ? ''
                                     : ' — ${game.currentPlayer(game.turn)} ',
                               ),
-                              const TextSpan(text: QuizStrings.picks),
+                              TextSpan(
+                                text: game.hostTeam == null
+                                    ? QuizStrings.picks
+                                    : game.hostReaction == RefereeReaction.wrong
+                                        ? QuizStrings.answeredWrong
+                                        : QuizStrings.answeredRight,
+                              ),
                             ],
                           ),
                           style: AppTypography.textTheme.bodyMedium?.copyWith(

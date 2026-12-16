@@ -188,7 +188,16 @@ class QuizGame extends ChangeNotifier {
   RefereeReaction? _hostReaction;
   int _hostSerial = 0;
 
+  /// The team the current reaction is about, or null when there is no
+  /// reaction. The board used to name whoever's turn it was next to a gesture
+  /// about who had just answered, so a correct answer by the second team was
+  /// captioned with the first team's name. The reaction itself is not enough
+  /// to fix that: it says what happened, not to whom.
+  int? _hostTeam;
+
   RefereeReaction? get hostReaction => _hostReaction;
+
+  int? get hostTeam => _hostTeam;
 
   int get hostSerial => _hostSerial;
   bool _changing = false;
@@ -823,11 +832,12 @@ class QuizGame extends ChangeNotifier {
     // and the character lane's timeout and steal clips are not here yet. A steal
     // therefore plays the wrong-answer reaction, which is what the verdict is
     // for the team that lost the question.
-    _setHostReaction(correct ? RefereeReaction.correct : RefereeReaction.wrong);
+    _setHostReaction(correct ? RefereeReaction.correct : RefereeReaction.wrong, team: team);
   }
 
-  void _setHostReaction(RefereeReaction? reaction) {
+  void _setHostReaction(RefereeReaction? reaction, {int? team}) {
     _hostReaction = reaction;
+    _hostTeam = reaction == null ? null : team;
     _hostSerial += 1;
   }
 
