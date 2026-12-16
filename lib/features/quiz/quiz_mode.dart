@@ -14,6 +14,7 @@ import 'package:family_quiz/features/quiz/screens/quiz_board_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_question_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_result_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_setup_screen.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_exit_guard.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_launch_intro.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_launch_player.dart';
 import 'package:material_ui/material_ui.dart';
@@ -238,36 +239,42 @@ class _QuizRootState extends State<QuizRoot> {
     // seconds.
     _scheduleIntro(game);
 
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(child: _body(game)),
-        if (_toast != null)
-          Positioned(
-            top: AppSpacing.sm,
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            child: IgnorePointer(
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceHigh.withValues(alpha: 0.96),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: AppColors.hairlineStrong),
-                  ),
-                  child: Text(
-                    _toast!,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.textTheme.labelMedium?.copyWith(color: AppColors.cream),
+    // A round lives in this widget, not in routes, so a back gesture here would
+    // take the board and the scores with it. Setup, board and question ask
+    // first; the result screen has nothing left to lose and leaves at once.
+    return QuizExitGuard(
+      guard: game.phase != QuizPhase.result,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(child: _body(game)),
+          if (_toast != null)
+            Positioned(
+              top: AppSpacing.sm,
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceHigh.withValues(alpha: 0.96),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(color: AppColors.hairlineStrong),
+                    ),
+                    child: Text(
+                      _toast!,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.textTheme.labelMedium?.copyWith(color: AppColors.cream),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
