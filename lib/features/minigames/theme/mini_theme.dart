@@ -264,3 +264,20 @@ final Map<String, MiniTheme> kMiniThemes = <String, MiniTheme>{
     type: const MiniTypeScale(hero: 116, title: 26, body: 16, label: 11, heroWeight: FontWeight.w900),
   ),
 };
+
+/// Puts a game's theme above its widgets, so the shared pieces (plates, chips,
+/// buttons) take this game's shape language without every call site passing it.
+///
+/// One decision per game, applied to every element on the screen: that is what
+/// makes a theme a theme instead of a background.
+class MiniThemeScope extends InheritedWidget {
+  const MiniThemeScope({super.key, required this.theme, required super.child});
+
+  final MiniTheme theme;
+
+  static MiniTheme? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MiniThemeScope>()?.theme;
+
+  @override
+  bool updateShouldNotify(MiniThemeScope old) => old.theme.id != theme.id;
+}

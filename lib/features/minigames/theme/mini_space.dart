@@ -25,7 +25,7 @@ class MiniSpaceLayer extends StatelessWidget {
             child: CustomPaint(painter: MiniSpacePainter(theme)),
           ),
         ),
-        child,
+        MiniThemeScope(theme: theme, child: child),
       ],
     );
   }

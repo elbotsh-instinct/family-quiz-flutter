@@ -1,6 +1,7 @@
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The pieces every mini-game shares so the middle of a screen holds the game
@@ -71,13 +72,29 @@ class MiniPlate extends StatelessWidget {
           KeyedSubtree(key: MiniPlate.contentKey, child: child),
       ],
     );
+    // The plate is the shape language's loudest statement: soft leather, a
+    // printed card, a stamped sheet or a metal plaque, all from one theme.
+    final MiniTheme? theme = MiniThemeScope.maybeOf(context);
+    final double radius = theme?.shapes.radius ?? AppRadius.lg;
+    final double edge = theme?.shapes.border ?? 1;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: surface ?? AppColors.surfaceRaised.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: border ?? AppColors.brassDeep.withValues(alpha: 0.55)),
-        boxShadow: AppShadows.card,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: border ?? AppColors.brassDeep.withValues(alpha: 0.55),
+          width: edge,
+        ),
+        boxShadow: theme == null
+            ? AppShadows.card
+            : <BoxShadow>[
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: theme.shapes.shadow,
+                  offset: Offset(0, theme.shapes.shadow / 3),
+                ),
+              ],
       ),
       child: content,
     );
@@ -179,6 +196,11 @@ class MiniChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final MiniTheme? theme = MiniThemeScope.maybeOf(context);
+    // A hard theme keeps its corners; a soft one keeps the pill.
+    final Radius corner = theme != null && theme.shapes.hard
+        ? Radius.circular(theme.shapes.radius)
+        : const Radius.circular(AppRadius.pill);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.md * scale, vertical: AppSpacing.sm * scale),
       decoration: BoxDecoration(
@@ -187,7 +209,7 @@ class MiniChip extends StatelessWidget {
             : (accent
                 ? AppColors.brass.withValues(alpha: 0.14)
                 : AppColors.surface.withValues(alpha: 0.7)),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.all(corner),
         border: Border.all(
           color: onLight
               ? (accent ? AppColors.brassDeep : AppColors.ink.withValues(alpha: 0.25))

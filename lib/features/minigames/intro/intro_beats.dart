@@ -630,9 +630,24 @@ class MiniIntroReplay extends StatelessWidget {
   Widget build(BuildContext context) {
     // The play screen lives in the same room as its intro: the space is the
     // theme, not a title card that ends when the game starts.
-    return Stack(
+    //
+    // The space is painted as a positioned child of the stack that already
+    // existed, so the screen keeps the exact constraints it had before. Wrapping
+    // it in a filling stack changed the layout and pushed the bottom of the bid
+    // screen off the phone.
+    final MiniTheme theme = kMiniThemes[identity.id]!;
+    return MiniThemeScope(
+      theme: theme,
+      child: Stack(
       children: <Widget>[
-        MiniSpaceLayer(theme: kMiniThemes[identity.id]!, child: child),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(painter: MiniSpacePainter(theme)),
+            ),
+          ),
+        ),
+        child,
         if (visible)
           Positioned(
             top: AppSpacing.xs,
@@ -647,6 +662,7 @@ class MiniIntroReplay extends StatelessWidget {
             ),
           ),
       ],
+      ),
     );
   }
 }
