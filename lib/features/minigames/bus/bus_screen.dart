@@ -46,6 +46,10 @@ class _BusScreenState extends State<BusScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
+  /// Whether the explanation on screen is the one the family asked for. The pass
+  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
+  bool _narrate = false;
+
   /// «وقّف» ends the writing for both teams, so it takes two taps: the first one
   /// asks, the second one stops. A single stray tap used to throw the round away
   /// with no way back.
@@ -89,11 +93,19 @@ class _BusScreenState extends State<BusScreen> {
       _game = BusGame(teams: _names);
       _left = _game!.seconds;
       _started = true;
+      // The explanation opens the game, the way it does in the other six. A
+      // family meeting a game for the first time should not have to find it, and
+      // this screen used to open straight into the names with no intro at all.
+      _intro = true;
+      _narrate = false;
     });
   }
 
   void _introDone() {
-    setState(() => _intro = false);
+    setState(() {
+      _intro = false;
+      _narrate = false;
+    });
   }
 
   void _runClock() {
@@ -209,6 +221,7 @@ class _BusScreenState extends State<BusScreen> {
       return MiniIntro(
         identity: identity,
         beats: introBeatsFor('bus'),
+        narrate: _narrate,
         onDone: _introDone,
       );
     }
@@ -220,7 +233,10 @@ class _BusScreenState extends State<BusScreen> {
       child: MiniIntroReplay(
         identity: identity,
         visible: _game == null || _game!.phase != BusPhase.play,
-        onReplay: () => setState(() => _intro = true),
+        onReplay: () => setState(() {
+          _intro = true;
+          _narrate = true;
+        }),
         child: _buildInner(context),
       ),
     );

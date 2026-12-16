@@ -330,7 +330,11 @@ abstract final class MinigamesStrings {
   // الطريق
   static const String roadIntroOne = 'كل لاعب على طريقه';
   static const String roadIntroTwo = 'صح؟ خطوة قدام';
-  static const String roadIntroThree = 'غلط؟ ترجع ورا';
+  // A wrong answer walks the token back on the middle and hard tiers only: the
+  // easy tier's own rule is `back: 0` (road_game.dart:38). The caption used to
+  // promise a step back for every wrong answer, which is a rule the family then
+  // plays by and the code does not.
+  static const String roadIntroThree = 'غلط؟ ترجع ورا في المتوسط والصعب';
   static const String roadIntroFour = 'أول واحد يوصل يكسب';
   static const String roadIntroWin = 'وصل';
 
@@ -386,9 +390,67 @@ abstract final class MinigamesStrings {
   static const String whoIntroFive = '٦٠ ثانية';
 
   // أتوبيس
-  static const String busIntroOne = 'حرف، وخمس خانات';
+  // Seven categories, not five (content/minigame_content.dart:611). The grid on
+  // the beat draws six cells as a sample, and the caption used to read the
+  // sample instead of the rule.
+  static const String busIntroOne = 'حرف، وسبع خانات';
   static const String busIntroTwo = 'املا: اسم، حيوان، نبات…';
   static const String busIntroThree = 'الخانة ١٠ نقط، والناقصة ٥';
   static const String busIntroFour = 'الحرف صعب؟ بدّله';
   static const String busIntroSwap = 'حرف تاني';
+
+  // ---- the spoken explanation
+  //
+  // Recorded verbatim, one clip per game, and played by «شوف الشرح» from the
+  // mini-games list and from the game's ready screen. Modern Standard Arabic on
+  // purpose: the screens speak the dialect, but the voice is a host introducing
+  // a game to a family, and a host speaks MSA. Each one says what the game is,
+  // what you do, and the one thing that catches people out - nothing else fits
+  // in twenty-odd words, and nothing else is needed.
+  //
+  // The recording is made from these exact strings, so editing one is not an
+  // edit: it is a re-record. [voiceScripts] is the list a test checks against
+  // the games, and the clip names in Narration follow the ids here.
+  static const String roadVoice =
+      'لاعبان على طريق واحد. تختار صعوبة السؤال: السهل خطوة ولا تخسر شيئاً، '
+      'والصعب أربع خطوات لكن الخطأ يرجعك. أول من يصل إلى نهاية الطريق يفوز.';
+  static const String tfVoice =
+      'عشر جمل، تظهر للاعبين معاً. أول من يضغط الإجابة الصحيحة يأخذ نقطة، '
+      'ومن يخطئ يخسر نقطة ويُمنع من الجملة نفسها. الأعلى نقاطاً يفوز.';
+  static const String buzzVoice =
+      'أول من يضغط بعد ظهور السؤال يجيب في عشر ثوان. من يضغط قبل السؤال يُحرم '
+      'منه، والخطأ يمنح الخصم محاولة. من يجمع ثلاث نقاط أولاً يفوز.';
+  static const String bidVoice =
+      'موضوع ورقم، واللاعبان يرفعان: زائد واحد أو اثنين أو خمسة. من يتوقف يضع '
+      'الرقم على الخصم، وعليه أن يذكر ذلك العدد في ستين ثانية. النجاح له، '
+      'والفشل للخصم.';
+  static const String busVoice =
+      'حرف واحد وسبع خانات: ولد وبنت وبلد وحيوان ونبات. الفريقان يكتبان، وأول '
+      'من ينتهي يوقف الجولة. الإجابة التي انفردتم بها عشر نقاط، والمشتركة خمس.';
+  static const String whoVoice =
+      'واحد منكم يرى الكلمة، وعلى فريقه أن يشرحها له بالكلام أو بالتمثيل من دون '
+      'أن ينطقها. كل كلمة تعرفونها نقطة، والتخطي بلا نقطة. ستون ثانية لكل فريق.';
+  static const String maraVoice =
+      'موضوع واحد للجولة كلها، واللاعبان يذكران أسماء من هذا الموضوع بالتبادل. '
+      'التكرار أو الخروج عن الموضوع يخسر الجولة، وكذلك انتهاء عشر ثوان من دون '
+      'كلمة.';
+  static const String chainVoice =
+      'حرف على الشاشة، وكل لاعب يقول كلمة تبدأ به. بعد كل كلمة يتغير الحرف إلى '
+      'الذي يليه، فانتبه للحرف الجديد لا للسابق. التكرار أو التأخر يخسر الجولة.';
+
+  /// Every game's spoken explanation, keyed by the mini-game id.
+  ///
+  /// A game in the menu with no script here is a game that opens in silence, so
+  /// the test walks [kMiniGames] rather than this map: the map cannot vouch for
+  /// a game nobody added to it.
+  static const Map<String, String> voiceScripts = <String, String>{
+    'road': roadVoice,
+    'tf': tfVoice,
+    'buzz': buzzVoice,
+    'bid': bidVoice,
+    'mara': maraVoice,
+    'chain': chainVoice,
+    'who': whoVoice,
+    'bus': busVoice,
+  };
 }

@@ -59,6 +59,10 @@ class _BidScreenState extends State<BidScreen> {
   bool _started = false;
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
+
+  /// Whether the explanation on screen is the one the family asked for. The pass
+  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
+  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -121,12 +125,16 @@ class _BidScreenState extends State<BidScreen> {
       _started = true;
       _ready = true;
       _intro = true;
+      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
 
   void _introDone() {
-    setState(() => _intro = false);
+    setState(() {
+      _intro = false;
+      _narrate = false;
+    });
   }
 
   void _restart() {
@@ -204,6 +212,7 @@ class _BidScreenState extends State<BidScreen> {
       return MiniIntro(
         identity: identity,
         beats: introBeatsFor('bid'),
+        narrate: _narrate,
         onDone: _introDone,
       );
     }
@@ -215,7 +224,10 @@ class _BidScreenState extends State<BidScreen> {
       child: MiniIntroReplay(
         identity: identity,
         visible: _game == null || _game!.phase != BidPhase.bidding,
-        onReplay: () => setState(() => _intro = true),
+        onReplay: () => setState(() {
+          _intro = true;
+          _narrate = true;
+        }),
         child: _buildInner(context),
       ),
     );

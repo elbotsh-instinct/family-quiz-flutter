@@ -1,6 +1,7 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/who/who_screen.dart';
@@ -34,6 +35,11 @@ void main() {
     // The names screen: start on the defaults.
     expect(find.text(MinigamesStrings.startRace), findsOneWidget);
     await tester.tap(find.text(MinigamesStrings.startRace));
+    await tester.pumpAndSettle();
+
+    // مين أنا بيفتح بشرحه زي باقي الألعاب، فالتخطي بقى جزء من الطريق للجولة.
+    expect(find.byType(MiniIntro), findsOneWidget);
+    await tester.tap(find.byType(MiniIntro));
     await tester.pumpAndSettle();
 
     // First team: the device is passed before the clock starts.
@@ -92,6 +98,11 @@ void main() {
     await tester.pumpWidget(quizFrame(WhoScreen(onExit: () {}), state: state));
     await tester.pumpAndSettle();
     await tester.tap(find.text(MinigamesStrings.startRace));
+    await tester.pumpAndSettle();
+
+    // مين أنا بيفتح بشرحه زي باقي الألعاب، فالتخطي بقى جزء من الطريق للجولة.
+    expect(find.byType(MiniIntro), findsOneWidget);
+    await tester.tap(find.byType(MiniIntro));
     await tester.pumpAndSettle();
     await tester.tap(find.text(MinigamesStrings.whoHandOver));
     await tester.pumpAndSettle();

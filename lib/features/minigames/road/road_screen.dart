@@ -63,6 +63,10 @@ class _RoadScreenState extends State<RoadScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
+  /// Whether the explanation on screen is the one the family asked for. The pass
+  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
+  bool _narrate = false;
+
   /// Set when a tier had no question left to deal, so the dial can say so.
   String? _tierNote;
 
@@ -143,6 +147,7 @@ class _RoadScreenState extends State<RoadScreen> {
       _game = _newGame(bank);
       _started = true;
       _intro = true;
+      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -150,7 +155,10 @@ class _RoadScreenState extends State<RoadScreen> {
   /// The explanation is over: the ready screen takes the stage and the game
   /// still waits for its own start button.
   void _introDone() {
-    setState(() => _intro = false);
+    setState(() {
+      _intro = false;
+      _narrate = false;
+    });
   }
 
   void _restart() {
@@ -246,6 +254,7 @@ class _RoadScreenState extends State<RoadScreen> {
       return MiniIntro(
         identity: identity,
         beats: introBeatsFor('road'),
+        narrate: _narrate,
         onDone: _introDone,
       );
     }
@@ -257,7 +266,10 @@ class _RoadScreenState extends State<RoadScreen> {
       child: MiniIntroReplay(
         identity: identity,
         visible: _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
-        onReplay: () => setState(() => _intro = true),
+        onReplay: () => setState(() {
+          _intro = true;
+          _narrate = true;
+        }),
         child: _buildInner(context),
       ),
     );

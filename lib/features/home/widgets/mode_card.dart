@@ -3,6 +3,7 @@ import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -101,7 +102,34 @@ class ModeCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
-                  if (ready)
+                  // A mode that has an explanation carries the way to hear it on
+                  // its own card: «what is this?» has to be answerable before the
+                  // mode is entered, not after. It takes the chevron's place and
+                  // the chevron's width, and it is an icon rather than a labelled
+                  // button on purpose: at 320 the widest title needs the whole row,
+                  // and a «شوف الشرح» beside it is what made it read «مسابقات الملي…».
+                  // The tooltip carries the words for anyone who hesitates.
+                  if (ready && mode.explainerClip != null)
+                    IconButton(
+                      onPressed: () => showModeExplain(
+                        context,
+                        clipId: mode.explainerClip!,
+                        title: mode.title,
+                        script: mode.explainerScript ?? '',
+                        accent: mode.accent.color,
+                        // The mode brings its own picture if it has one; the
+                        // page's modest version is the fallback, not the plan.
+                        stage: mode.explainerStage,
+                      ),
+                      icon: const Icon(Icons.play_circle_outline_rounded),
+                      iconSize: 22,
+                      color: AppColors.brassSoft,
+                      tooltip: AppStrings.explainReplay,
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                    )
+                  else if (ready)
                     const Icon(Icons.chevron_left_rounded, size: 22, color: AppColors.creamMuted)
                   else
                     const InfoPill(label: AppStrings.comingSoon, dense: true),

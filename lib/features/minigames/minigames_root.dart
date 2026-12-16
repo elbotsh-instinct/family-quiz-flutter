@@ -5,6 +5,7 @@ import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
 import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
+import 'package:family_quiz/features/minigames/intro/mini_explain_page.dart';
 import 'package:family_quiz/features/minigames/mini_game.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/road/road_screen.dart';
@@ -373,13 +374,37 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
                         style: AppTypography.textTheme.bodySmall,
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        ready
-                            ? '${arNum(game.players)} · ${MinigamesStrings.menuMinutes(game.minutes)}'
-                            : MinigamesStrings.comingSoon,
-                        style: AppTypography.textTheme.labelSmall?.copyWith(
-                          color: ready ? AppColors.brass : AppColors.creamMuted,
-                        ),
+                      // The explanation is reachable before the game is entered,
+                      // not only from the ready screen inside it: a family
+                      // choosing what to play next should be able to find out
+                      // what a game is without committing to it. The same clip
+                      // and the same beats play here and inside the game.
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              ready
+                                  ? '${arNum(game.players)} · ${MinigamesStrings.menuMinutes(game.minutes)}'
+                                  : MinigamesStrings.comingSoon,
+                              style: AppTypography.textTheme.labelSmall?.copyWith(
+                                color: ready ? AppColors.brass : AppColors.creamMuted,
+                              ),
+                            ),
+                          ),
+                          if (ready)
+                            TextButton.icon(
+                              onPressed: () => showMiniExplain(context, game.id),
+                              icon: const Icon(Icons.play_circle_outline_rounded, size: 16),
+                              label: const Text(MinigamesStrings.introReplay),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.brassSoft,
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                                minimumSize: const Size(0, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                textStyle: AppTypography.textTheme.labelSmall,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),

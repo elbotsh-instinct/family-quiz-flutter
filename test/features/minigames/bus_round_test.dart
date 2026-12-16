@@ -1,6 +1,7 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/features/minigames/bus/bus_game.dart';
 import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
+import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(MinigamesStrings.startRace));
+    await tester.pumpAndSettle();
+
+    // أتوبيس بيفتح بشرحه زي باقي الألعاب، فالتخطي بقى جزء من الطريق للجولة.
+    expect(find.byType(MiniIntro), findsOneWidget);
+    await tester.tap(find.byType(MiniIntro));
     await tester.pumpAndSettle();
 
     // The clock is optional, and the row says which way it is set.

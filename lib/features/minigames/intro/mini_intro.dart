@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:family_quiz/core/audio/narration.dart';
+import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
@@ -35,10 +39,16 @@ class MiniIntroBeat {
 }
 
 /// The explanation every mini-game opens with: motion, a caption per beat, and
-/// no narrator.
+/// - when the family asked for it - the recorded voice.
 ///
 /// Rules: it runs before the game's clock does, a single tap skips it at any
-/// moment, and it can be watched again from the game's own screen.
+/// moment, and it can be watched again from the game's own screen and from the
+/// mini-games list.
+///
+/// The recording plays only on the explainer somebody asked for. The pass that
+/// opens a game stays silent: it is the door into a round, not a lesson, and a
+/// family starting a game it already knows should not have to hear the rules
+/// read out every time.
 class MiniIntro extends StatefulWidget {
   const MiniIntro({
     super.key,
@@ -46,6 +56,7 @@ class MiniIntro extends StatefulWidget {
     required this.beats,
     required this.onDone,
     this.autoPlay = true,
+    this.narrate = false,
   });
 
   final MiniIdentity identity;
@@ -57,6 +68,11 @@ class MiniIntro extends StatefulWidget {
   /// A replayed intro starts from the top; the same code path either way.
   final bool autoPlay;
 
+  /// True for the explainer the family asked for: the clip plays and the beats
+  /// are paced to it, so the voice is the clock and the sequence is as long as
+  /// the recording, not the other way round.
+  final bool narrate;
+
   @override
   State<MiniIntro> createState() => _MiniIntroState();
 }
@@ -66,21 +82,110 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
   int _index = 0;
   bool _finished = false;
 
+  /// The recording, once one has been started. Kept even when it turned out to
+  /// have no length to pace to, so it is always stopped with the sequence.
+  Narrator? _narrator;
+
+  /// How long the recording is, once known. Null means the beats' own holds.
+  Duration? _clip;
+
+  /// The platform's less-movement request, or the person's own switch.
+  bool _reduce = false;
+
+  /// Whether the first start has happened. It belongs in
+  /// [didChangeDependencies], because that is the first place a widget may read
+  /// the settings and the media query; starting there also means the reduce
+  /// motion answer is known before anything moves or plays.
+  bool _begun = false;
+
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.beats.first.hold)
       ..addStatusListener(_onStatus);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduce = SettingsScope.reduceMotionOf(context);
+    if (_begun) {
+      return;
+    }
+    _begun = true;
+    if (widget.narrate) {
+      unawaited(_startNarrated());
+      return;
+    }
+    _startSilent();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_narrator?.stop());
+    _narrator = null;
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// The explanation with no voice: the beats' own holds, and their cues.
+  void _startSilent() {
+    if (_reduce) {
+      // With motion off there is nothing here to watch, and nothing to hear: the
+      // explanation is over before it starts, the way the launch intro ends when
+      // the platform asks for less movement. A frame late, because this runs
+      // while the tree is still being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _finish();
+        }
+      });
+      return;
+    }
     MiniSound.fire(widget.beats.first.cue ?? MiniCue.captionIn);
     if (widget.autoPlay) {
       _controller.forward();
     }
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  /// The explanation with the voice: the clip is the clock.
+  ///
+  /// Nothing here knows a duration. The length comes from the file, so a
+  /// re-record that runs longer or shorter changes the pacing without a code
+  /// change. Muted, unrecorded, or unplayable falls back to the silent rules.
+  Future<void> _startNarrated() async {
+    final String? asset = Narration.clipFor(widget.identity.id);
+    if (asset != null && !Narration.isMuted()) {
+      final Narrator narrator = Narration.newNarrator();
+      _narrator = narrator;
+      final Duration? length = await narrator.start(asset);
+      if (!mounted) {
+        unawaited(narrator.stop());
+        return;
+      }
+      if (length != null && length > Duration.zero) {
+        setState(() => _clip = length);
+        _controller.duration = _holdAt(0);
+        MiniSound.fire(widget.beats.first.cue ?? MiniCue.captionIn);
+        _controller.forward();
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    _startSilent();
+  }
+
+  /// How long a beat holds. Without a recording it is the beat's own hold; with
+  /// one, every beat takes an equal share of the clip, so the pictures and the
+  /// voice finish together.
+  Duration _holdAt(int index) {
+    final Duration? clip = _clip;
+    if (clip == null) {
+      return widget.beats[index].hold;
+    }
+    return Narration.holdFor(clip, widget.beats.length);
   }
 
   void _onStatus(AnimationStatus status) {
@@ -94,7 +199,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
     setState(() {
       _index++;
       _controller
-        ..duration = widget.beats[_index].hold
+        ..duration = _holdAt(_index)
         ..forward(from: 0);
     });
     MiniSound.fire(widget.beats[_index].cue ?? MiniCue.captionIn);
@@ -105,6 +210,8 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
       return;
     }
     _finished = true;
+    // The voice stops with the explanation, whether it ended or was skipped.
+    unawaited(_narrator?.stop());
     MiniSound.fire(MiniCue.introDone);
     widget.onDone();
   }
@@ -170,7 +277,10 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
                         child: AnimatedBuilder(
                           animation: _controller,
                           builder: (BuildContext context, Widget? child) {
-                            return beat.build(context, _controller.value, scale);
+                            // Less movement keeps the same pictures and the
+                            // same captions, drawn at their finished state: the
+                            // explanation still arrives, it just does not move.
+                            return beat.build(context, _reduce ? 1.0 : _controller.value, scale);
                           },
                         ),
                       );
@@ -181,7 +291,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
                 SizedBox(
                   height: 64,
                   child: AnimatedSwitcher(
-                    duration: AppMotion.fast,
+                    duration: _reduce ? Duration.zero : AppMotion.fast,
                     child: Text(
                       beat.caption,
                       key: ValueKey<String>(beat.caption),

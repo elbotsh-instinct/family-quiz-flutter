@@ -1,4 +1,5 @@
 import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum ModeAccent {
@@ -60,6 +61,28 @@ abstract class GameMode {
   /// of the screen - says so here once, and every route that hosts it follows.
   /// The bar was drawn over the studio because nothing ever said otherwise.
   bool get showsModeBar => true;
+
+  /// The id of this mode's spoken explanation, or null when it has none.
+  ///
+  /// The clip is `assets/audio/explain_<id>.wav` (see `Narration.clips`) and the
+  /// words are [explainerScript]. A mode that answers here gets a play button on
+  /// its card, tooltipped «شوف الشرح», so a family can hear what the mode is
+  /// before it opens it.
+  String? get explainerClip => null;
+
+  /// The words the explanation is recorded from, in Modern Standard Arabic.
+  ///
+  /// Shown on screen while the clip plays, one sentence at a time, so a muted
+  /// phone still gets the explanation and a deaf player is not left out.
+  String? get explainerScript => null;
+
+  /// The visual body of this mode's explanation, or null for the modest page.
+  ///
+  /// A mode that has a real motion sequence answers here and the page hands it
+  /// every frame; the recording, the pacing, mute, reduce-motion and the tap
+  /// that leaves stay the page's, so nothing about the audio changes. Null is
+  /// not a hole: the page draws its own readable version of the script.
+  ModeExplainStage? get explainerStage => null;
 
   /// The mode's root content. The host supplies the surrounding scaffold,
   /// background, and the top bar unless [showsModeBar] is false.

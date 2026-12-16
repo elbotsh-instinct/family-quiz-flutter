@@ -16,6 +16,16 @@ import '../support/test_harness.dart';
 /// Run `flutter test --update-goldens test/visual` after an intentional design
 /// change, and look at the PNG before committing it.
 ///
+/// BASELINE MOVED: home_android.png was re-taken at 35dde3a, which replaced the
+/// card's chevron with a play control on every mode that has an explanation to
+/// play (`Icons.play_circle_outline_rounded`, mode_card.dart). The code changed
+/// and the golden was never re-baselined, so this file was red from that commit
+/// until now - and nobody saw it, because the golden tag is skipped unless the
+/// run says `--run-skipped`. The change is deliberate: a card that starts a game
+/// reads better with a play control than with a chevron, and a right-pointing
+/// chevron in an RTL layout points the wrong way. Modes with no explanation keep
+/// the chevron, so the icon is conditional on `explainerClip`, not uniform.
+///
 /// Goldens render in debug mode, so the debug-only «مختبر الشخصيات» link under
 /// the bank footer is part of the frame. A release build has no such link.
 /// A mode that is not built yet, registered by the test instead of taken from

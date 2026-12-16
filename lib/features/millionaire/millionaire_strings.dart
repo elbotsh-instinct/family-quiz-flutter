@@ -191,6 +191,15 @@ abstract final class MillionaireStrings {
   /// two different rungs: the one it happened on and the one that kept the
   /// money.
   static const String savedRung = 'حفظت الفلوس';
+
+  /// What a safe station is called on its own, for the explanation's three
+  /// plates: the result screen says «وقفت عند نقطة الأمان», which is a sentence
+  /// about a run, and a plate needs the two words.
+  static const String haven = 'نقطة أمان';
+
+  /// The currency on its own, so a narrow frame can set it smaller than the
+  /// number instead of clipping the two together.
+  static const String pound = 'جنيه';
   static const String playAgain = 'العب تاني';
   static const String exit = 'ارجع للبداية';
   static const String waiting = 'أسئلة المليونير لسه مش جاهزة';
@@ -228,4 +237,16 @@ abstract final class MillionaireStrings {
       'دي نقطة أمان يا {name}: {amount} مضمونة ومش هتخسرها لو غلطت بعد كده.';
 
   static String withName(String line, String name) => line.replaceAll('{name}', name);
+
+  /// The spoken explanation of the mode, recorded verbatim into
+  /// `assets/audio/explain_millionaire.wav` and playable before the mode is
+  /// entered.
+  ///
+  /// Modern Standard Arabic, unlike the host's own lines: the show's voice is the
+  /// family's dialect, but this is a host explaining the ladder, and a host
+  /// speaks MSA. Editing it is a re-record, not an edit.
+  static const String explainer =
+      'خمسة عشر سؤالاً من مئة جنيه إلى مليون، وأربع وسائل مساعدة. '
+      'ثلاث محطات آمنة: الخامس والعاشر والخامس عشر. '
+      'الخطأ ينهي الجولة عند آخر محطة آمنة تجاوزتها، والانسحاب يحفظ مالك.';
 }
