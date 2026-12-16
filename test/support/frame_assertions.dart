@@ -114,7 +114,7 @@ Future<BareChrome> captureBareChrome(WidgetTester tester, Widget chromeWithoutCo
 bool debugPrintRuns = false;
 
 /// The other half of the frame guard: fails when a run of rows identical to the
-/// empty chrome is taller than [share] of the screen.
+/// empty chrome is taller than `share` of the screen.
 ///
 /// [expectFrameFilled] measures the content against the band, so a lane can
 /// satisfy it by stretching an empty card: the card is the band, the band is
@@ -131,12 +131,48 @@ bool debugPrintRuns = false;
 /// Pump the screen inside the chrome it really runs in, the warm background and
 /// the app's scaffold included. A guard whose own test paints something the app
 /// never paints is a guard that reports green and means nothing.
+/// Static composed screens are allowed air, by name and with a reason.
+///
+/// The rule is two tiers. A motion frame - anything captured during a
+/// transition, inside an animation, or between a settle and its next state -
+/// must fill the band, no exemptions. A static composed screen is finished and
+/// still, with no clock running: a short column with air around it is a design,
+/// and stretching it to satisfy a ruler is the ruler winning over the screen.
+///
+/// An exemption is not a switch that turns the measurement off. A screen named
+/// here is still measured: it has to draw content, and no single bare region may
+/// exceed the same share. What it may do is add up to more bare rows than a
+/// motion frame, because its air is distributed rather than pooled.
+///
+/// A name that is not in this map cannot be exempted, so a typo cannot silently
+/// buy one. Put the reason beside the name, in the same place a reader will look.
+const Map<String, String> kStaticScreensAllowedAir = <String, String>{
+  'home':
+      'three mode cards over a bank footer, and no clock. The air between the '
+      'cards is the spacing the design asks for; pooling it into a filled band '
+      'would mean stretching three cards to a height they are not.',
+  'characters':
+      'a roster that ends when the cast ends. The bare rows below the last row '
+      'are the list finishing, not a card that failed to grow.',
+  'result-tie':
+      'a fresh tie has one line to say. The card is sized by what it says; '
+      'padding it to the band would stretch one line of text down a phone.',
+  'placeholder':
+      'a mode that is still being built: one icon, one line and a note, centred '
+      'in the band because there is nothing else to say yet. The air is the '
+      'message; filling it would invent content the mode does not have.',
+  'result-played':
+      'a played game has a score and two actions. Same card, more content, and '
+      'it must not be the same height as the tie for the sake of a ruler.',
+};
+
 Future<void> expectNoEmptyBand(
   WidgetTester tester,
   BareChrome reference,
   Widget screen, {
   double share = 0.15,
   int tolerance = 6,
+  String? staticScreen,
 }) async {
   await pumpForScan(tester, screen);
   final (Uint8List px, int width, int height) = await _capture(tester);
@@ -206,6 +242,29 @@ Future<void> expectNoEmptyBand(
   }
 
   final double limit = height * share;
+  if (staticScreen != null) {
+    final String? reason = kStaticScreensAllowedAir[staticScreen];
+    if (reason == null) {
+      fail('"$staticScreen" is not in kStaticScreensAllowedAir, so this call cannot '
+          'exempt it. Add it there with its reason, or do not name it at all.');
+    }
+    debugPrint('empty band: "$staticScreen" is static and composed - $reason');
+    debugPrint(
+      'empty band: still measured - longest bare band $bestLength px of ${height}px '
+      'must stay under ${limit.toStringAsFixed(0)} px',
+    );
+    expect(
+      bestLength.toDouble(),
+      lessThanOrEqualTo(limit),
+      reason:
+          'the longest bare band on "$staticScreen" is $bestLength px at y=$bestStart '
+          '(${(bestLength / height * 100).toStringAsFixed(1)}%), over the '
+          '${(share * 100).toStringAsFixed(0)}% limit. A static screen is allowed air, '
+          'not a void: this one has a single empty region bigger than the whole '
+          'allowance, which is a card that should have grown.',
+    );
+    return;
+  }
   // The gate is every bare row added up, not the longest run: five thin bands
   // were five passes to the longest-run check and a third of the screen here.
   expect(

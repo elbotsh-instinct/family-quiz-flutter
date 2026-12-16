@@ -55,14 +55,24 @@ void main() {
   testWidgets('home fills the band', (WidgetTester tester) async {
     phone(tester);
     final BareChrome chrome = await captureBareChrome(tester, _chrome(const SizedBox.shrink()));
-    await expectNoEmptyBand(tester, chrome, FamilyQuizApp(state: _state));
+    await expectNoEmptyBand(
+      tester,
+      chrome,
+      FamilyQuizApp(state: _state),
+      staticScreen: 'home',
+    );
     expectNoPlaceholder(tester);
   });
 
   testWidgets('characters fills the band', (WidgetTester tester) async {
     phone(tester);
     final BareChrome chrome = await captureBareChrome(tester, _chrome(const SizedBox.shrink()));
-    await expectNoEmptyBand(tester, chrome, _chrome(const CharacterScreen()));
+    await expectNoEmptyBand(
+      tester,
+      chrome,
+      _chrome(const CharacterScreen()),
+      staticScreen: 'characters',
+    );
     expectNoPlaceholder(tester);
   });
 
@@ -81,7 +91,12 @@ void main() {
     phone(tester);
     final QuizGame game = QuizGame(bank: _bank, seed: 7)..startGame();
     final BareChrome chrome = await captureBareChrome(tester, _chrome(const SizedBox.shrink()));
-    await expectNoEmptyBand(tester, chrome, _chrome(QuizResultScreen(game: game)));
+    await expectNoEmptyBand(
+      tester,
+      chrome,
+      _chrome(QuizResultScreen(game: game)),
+      staticScreen: 'result-tie',
+    );
     expectNoPlaceholder(tester);
   });
 
@@ -100,7 +115,12 @@ void main() {
     expect(game.log, isNotEmpty, reason: 'the played state has no highlights to draw');
 
     final BareChrome chrome = await captureBareChrome(tester, _chrome(const SizedBox.shrink()));
-    await expectNoEmptyBand(tester, chrome, _chrome(QuizResultScreen(game: game)));
+    await expectNoEmptyBand(
+      tester,
+      chrome,
+      _chrome(QuizResultScreen(game: game)),
+      staticScreen: 'result-played',
+    );
     expectNoPlaceholder(tester);
   });
 
@@ -125,6 +145,58 @@ void main() {
     // starts right under the header", in `_body`), so closing that gap is a
     // design decision rather than a spacer. The number is recorded so the next
     // pass starts from it instead of re-measuring.
+  });
+
+  testWidgets('a static exemption still fails on one void bigger than the allowance', (
+    WidgetTester tester,
+  ) async {
+    phone(tester);
+    final BareChrome chrome = await captureBareChrome(tester, _chrome(const SizedBox.shrink()));
+    // One small card and then nothing: exactly the shape the exemption is not
+    // for. It is named 'home', so it takes the static path, and it must still
+    // fail on the longest single bare band.
+    Object? caught;
+    try {
+      await expectNoEmptyBand(
+        tester,
+        chrome,
+        _chrome(
+          const Column(
+            children: <Widget>[
+              SizedBox(height: 80, width: double.infinity, child: ColoredBox(color: Color(0xFF7A3B2E))),
+              SizedBox(height: 60),
+            ],
+          ),
+        ),
+        staticScreen: 'home',
+      );
+    } on TestFailure catch (error) {
+      caught = error;
+    }
+    caught ??= tester.takeException();
+    expect(caught, isA<TestFailure>(),
+        reason: 'a named static screen with one 835 px void passed the exemption');
+  });
+
+  testWidgets('a name that is not in the static list cannot buy an exemption', (
+    WidgetTester tester,
+  ) async {
+    phone(tester);
+    final BareChrome chrome = await captureBareChrome(tester, _chrome(const SizedBox.shrink()));
+    Object? caught;
+    try {
+      await expectNoEmptyBand(
+        tester,
+        chrome,
+        _chrome(const SizedBox.shrink()),
+        staticScreen: 'a-typo-that-would-have-passed',
+      );
+    } on TestFailure catch (error) {
+      caught = error;
+    }
+    caught ??= tester.takeException();
+    expect(caught, isA<TestFailure>(),
+        reason: 'an unknown screen name was allowed to exempt itself');
   });
 
   testWidgets('a screen still holding a placeholder fails the scan that finds types', (

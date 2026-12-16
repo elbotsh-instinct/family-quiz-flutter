@@ -60,11 +60,11 @@ void main() {
     expectNoPlaceholder(tester);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
     if (deliberateEmptiness) {
-      // Opted out on purpose, for one screen and one state: the countdown is a
-      // numeral centred on a full-bleed field, there is no plate on it, and the
-      // emptiness above and below the numeral is the moment rather than a band a
-      // card should have grown into. The frame's fill check still runs and still
-      // reports that it stood down by name.
+      // The countdown used to stand down here by name: a numeral on a full-bleed
+      // field, with the emptiness above and below it read as the moment rather
+      // than as a band a card should have grown into. It fills now instead. The
+      // numeral owns the band, so the check runs with no exemption and the number
+      // it prints is the proof.
       expectFrameFilled(tester);
       return;
     }

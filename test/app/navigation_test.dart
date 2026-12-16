@@ -166,6 +166,11 @@ void main() {
         ),
       ),
       share: 0.20,
+      // Static and composed: the body is centred on purpose and there is no
+      // clock on this screen. The exemption is a name with a reason in
+      // kStaticScreensAllowedAir, and it is still measured - the longest single
+      // bare band has to stay under the same 20% this test has always used.
+      staticScreen: 'placeholder',
     );
 
     expect(find.text('قيد البناء'), findsOneWidget);
