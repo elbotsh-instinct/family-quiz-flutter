@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.18 — the Millionaire makes its sound, and 33 more pictures
+
+- مسابقات المليونير has sound for the first time. When the money is banked the
+  room applauds; while the audience poll fills you hear the room behind it; the
+  phone-a-friend lifeline rings before the friend answers; a wrong answer gets
+  two falling notes under the verdict. The applause and the crowd are real CC0
+  recordings, the ring and the sting are made from scratch, and every file's
+  licence sits beside it. Nobody has heard any of it on a phone yet, so if the
+  applause sounds too long or too loud, say so and it is a file swap, not a
+  rebuild.
+- صور وكلمة went from 44 questions to 74, with 29 new pictures. Every one is two
+  pictures that make a word between them: a flag and a map for «علم مصر», a bird
+  and a garden for «عصفور الجنة», oil and a snake for «زيت الحية».
+- Two place names were wrong and are right: «البحرين» and «إسطنبول». The Bahrain
+  question also used to offer «أوال», which is the old name of the same island,
+  so two of its four choices meant one place; it now offers «بوبيان».
+- The two turn games, أطول سلسلة and الذكر بالدور, put the clock on its own row,
+  which gave the letter its width back: 184 dp at 412 instead of 146. The ladder
+  fits a small phone again, and a player's half no longer grows past its share.
+- Four defects fixed: saved progress survives a category disappearing from the
+  bank, undo takes the ladder back with the count, a bid at the ceiling no longer
+  logs a number that did not change, and a resumed quiz night keeps the challenge
+  setting it was played with.
+- Eleven categories on the quiz board were drawing the generic icon because
+  their label differs from their bank name; they draw their own again.
+- The app shows 0.1.18, and the version number comes from the build.
+
 ## 0.1.17 — every game explains itself, out loud
 
 - Ten spoken explanations in Modern Standard Arabic, one per game and mode, and

@@ -11,16 +11,16 @@
 /// both in as `--dart-define` values, and when it does those win, so a build
 /// from a tag carries the version the tag says even if this file was forgotten.
 abstract final class AppInfo {
-  /// The version pubspec.yaml declares, e.g. `0.1.17`.
+  /// The version pubspec.yaml declares, e.g. `0.1.18`.
   static const String version = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '0.1.17',
+    defaultValue: '0.1.18',
   );
 
-  /// The build number pubspec.yaml declares after the `+`, e.g. `18`.
+  /// The build number pubspec.yaml declares after the `+`, e.g. `19`.
   static const String build = String.fromEnvironment(
     'APP_BUILD',
-    defaultValue: '18',
+    defaultValue: '19',
   );
 
   static const String versionLabel = 'v$version';
