@@ -132,7 +132,11 @@ class MiniClock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool urgent = left <= 3;
-    final Color colour = urgent ? AppColors.danger : AppColors.brass;
+    // The ring is the game's own colour, read at build time below the scope; a
+    // clock in its last seconds is red on every screen, because that is a fact
+    // about time rather than about the room.
+    final Color colour =
+        urgent ? AppColors.danger : (MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass);
     final double fraction = total <= 0 ? 0 : (left / total).clamp(0.0, 1.0);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 1, end: fraction),
@@ -204,6 +208,11 @@ class MiniChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final MiniTheme? theme = MiniThemeScope.maybeOf(context);
+    // An accent chip is the game's chip: its ink, its fill and its edge come from
+    // the game's own colour rather than from the app's gold. Read here, in this
+    // widget's build, which sits below the scope.
+    final Color accentInk = theme?.accent ?? AppColors.brass;
+    final Color accentEdge = theme?.accent ?? AppColors.brassDeep;
     // A hard theme keeps its corners; a soft one keeps the pill.
     final Radius corner = theme != null && theme.shapes.hard
         ? Radius.circular(theme.shapes.radius)
@@ -212,15 +221,15 @@ class MiniChip extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.md * scale, vertical: AppSpacing.sm * scale),
       decoration: BoxDecoration(
         color: onLight
-            ? (accent ? AppColors.brass : AppColors.cream.withValues(alpha: 0.55))
+            ? (accent ? accentInk : AppColors.cream.withValues(alpha: 0.55))
             : (accent
-                ? AppColors.brass.withValues(alpha: 0.14)
+                ? accentInk.withValues(alpha: 0.14)
                 : AppColors.surface.withValues(alpha: 0.7)),
         borderRadius: BorderRadius.all(corner),
         border: Border.all(
           color: onLight
-              ? (accent ? AppColors.brassDeep : AppColors.ink.withValues(alpha: 0.25))
-              : (accent ? AppColors.brassDeep : AppColors.hairlineStrong),
+              ? (accent ? accentEdge : AppColors.ink.withValues(alpha: 0.25))
+              : (accent ? accentEdge : AppColors.hairlineStrong),
         ),
       ),
       child: Text(

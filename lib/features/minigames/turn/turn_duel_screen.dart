@@ -1,5 +1,5 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -13,6 +13,7 @@ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
@@ -42,6 +43,27 @@ class TurnDuelScreen extends StatefulWidget {
 }
 
 class _TurnDuelScreenState extends State<TurnDuelScreen> {
+  /// This game's corner, from the theme it is already inside. The file serves
+  /// two games whose shape languages are far apart (a cloth table at 28 and a
+  /// metal rail at 4), so a literal here is wrong for one of them whatever value
+  /// it holds. Every element on the screen takes the same corner: the theme's
+  /// shape language is one decision, applied everywhere.
+  /// The id this screen hands to `MiniIntroReplay`; that widget installs
+  /// `kMiniThemes[id]` in the scope, so reading the map here is the same theme
+  /// rather than a second source of truth. A `maybeOf(context)` on this State
+  /// looks above the scope and always returns null.
+  String get _themeId => widget.kind == TurnDuelKind.chain ? 'chain' : 'mara';
+  MiniTheme get _theme => kMiniThemes[_themeId]!;
+  double get _corner => _theme.shapes.radius;
+
+  /// This game's own colour, from the theme it is already inside. Two games
+  /// share this file and their accents are different families (a mauve for the
+  /// cloth table, an amber for the metal rail), so a gold literal here paints
+  /// both of them the same colour. Measured against the surfaces this screen
+  /// draws on, both accents clear 4.5:1 for body text and 3:1 for large text, so
+  /// they are used for frames, fills and text alike; the numbers are in the
+  /// report rather than in this comment.
+  Color get _accent => _theme.accent;
   List<CharacterId> _cast = kDefaultSeatCast;
 
   /// The two seats the family picked, so the tokens wear the characters they
@@ -269,11 +291,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final MiniIdentity identity = kMiniIdentities[widget.kind == TurnDuelKind.chain ? 'chain' : 'mara']!;
+    final MiniIdentity identity = kMiniIdentities[_themeId]!;
     if (_intro) {
       return MiniIntro(
         identity: identity,
-        beats: introBeatsFor(widget.kind == TurnDuelKind.chain ? 'chain' : 'mara'),
+        beats: introBeatsFor(_themeId),
         onDone: _introDone,
       );
     }
@@ -338,11 +360,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                         ? AppTypography.textTheme.displayLarge?.copyWith(
                             fontSize: AppTypeSize.countdown,
                             height: 0.9,
-                            color: AppColors.brassSoft,
+                            color: _accent,
                           )
                         : AppTypography.textTheme.headlineMedium?.copyWith(
                             fontSize: AppTypeSize.statement,
-                            color: AppColors.brassSoft,
+                            color: _accent,
                           ),
                   ),
                 ),
@@ -565,7 +587,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               style: base.copyWith(
                 fontSize: size,
                 height: chain ? 0.92 : 1.15,
-                color: AppColors.brassSoft,
+                color: _accent,
               ),
             );
             if (chain) {
@@ -654,11 +676,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: current
-            ? AppColors.brass.withValues(alpha: 0.22)
+            ? _accent.withValues(alpha: 0.22)
             : AppColors.surface.withValues(alpha: 0.45 * (1 - fade)),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(_corner),
         border: Border.all(
-          color: current ? AppColors.brass : AppColors.hairline,
+          color: current ? _accent : AppColors.hairline,
         ),
       ),
       child: Text(
@@ -674,7 +696,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // The letters ahead are dimmer, not faint: at 60% opacity the last
                   // rung's «ع» read as a «٤», which is how a letter turns into a bug.
                   color: current
-                      ? AppColors.brassSoft
+                      ? _accent
                       : AppColors.cream.withValues(alpha: 1 - fade * 0.18),
                 ),
       ),
@@ -694,7 +716,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: colour.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(_corner),
         border: Border.all(color: colour.withValues(alpha: 0.55)),
         boxShadow: AppShadows.card,
       ),
@@ -748,7 +770,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
           height: 10,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: accent ? AppColors.brass : AppColors.hairlineStrong,
+            color: accent ? _accent : AppColors.hairlineStrong,
           ),
         ),
         const SizedBox(width: AppSpacing.md),
@@ -756,7 +778,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
           child: Text(
             text,
             style: AppTypography.textTheme.titleMedium?.copyWith(
-              color: accent ? AppColors.brassSoft : AppColors.creamDim,
+              color: accent ? _accent : AppColors.creamDim,
             ),
           ),
         ),
@@ -790,11 +812,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       ),
       decoration: BoxDecoration(
         color: onTurn
-            ? AppColors.brass.withValues(alpha: 0.10)
+            ? _accent.withValues(alpha: 0.10)
             : AppColors.surface.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(_corner),
         border: Border.all(
-          color: onTurn ? AppColors.brass : AppColors.hairline,
+          color: onTurn ? _accent : AppColors.hairline,
         ),
       ),
       // The half is as tall as its content: a name row and the controls (or the
@@ -812,7 +834,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   style: AppTypography.textTheme.headlineMedium?.copyWith(
-                    color: onTurn ? AppColors.brassSoft : AppColors.creamMuted,
+                    color: onTurn ? _accent : AppColors.creamMuted,
                   ),
                 ),
               ),
@@ -822,7 +844,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                 MinigamesStrings.turnWords(game.saidBy(index)),
                 style: AppTypography.textTheme.titleLarge?.copyWith(
                   fontSize: AppTypeSize.points,
-                  color: AppColors.brass,
+                  color: _accent,
                 ),
               ),
             ],
@@ -896,7 +918,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
           Text(
             arNum(game.count),
             style: AppTypography.textTheme.headlineMedium?.copyWith(
-              color: AppColors.brass,
+              color: _accent,
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -950,7 +972,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               MinigamesStrings.buzzWinner(game.players[winner].name),
               textAlign: TextAlign.center,
               style: AppTypography.textTheme.displayLarge?.copyWith(
-                color: AppColors.brassSoft,
+                color: _accent,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -995,16 +1017,16 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     final Color colour = danger
         ? AppColors.danger
         : primary
-        ? AppColors.brass
+        ? _accent
         : AppColors.hairlineStrong;
     return Material(
       color: danger
           ? AppColors.danger.withValues(alpha: 0.14)
           : primary
-          ? AppColors.brass.withValues(alpha: 0.18)
+          ? _accent.withValues(alpha: 0.18)
           : AppColors.surfaceHigh,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(_corner),
         side: BorderSide(color: colour),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1019,7 +1041,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               color: danger
                   ? AppColors.cream
                   : primary
-                  ? AppColors.brassSoft
+                  ? _accent
                   : AppColors.creamDim,
             ),
           ),

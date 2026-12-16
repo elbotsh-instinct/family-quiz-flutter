@@ -1,6 +1,7 @@
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +48,12 @@ class DuelNames extends StatefulWidget {
 }
 
 class _DuelNamesState extends State<DuelNames> {
+  /// The game's own colour. This widget is built inside the screen, which is
+  /// inside `MiniIntroReplay`'s `MiniThemeScope`, so reading the scope here is
+  /// below it and finds the theme. (A getter on the SCREEN's State does not: that
+  /// element is above the scope, which is how an earlier version painted brass
+  /// on seven screens and still moved the goldens.)
+  Color get _accent => MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass;
   // Empty until someone types: the default name is the field's hint, so a name
   // nobody chose does not read like a name somebody typed. Starting a round with
   // a field left empty uses the default, which is what the hint promises.
@@ -118,10 +125,10 @@ class _DuelNamesState extends State<DuelNames> {
 
   Widget _startButton() {
     return Material(
-      color: AppColors.brass.withValues(alpha: 0.18),
+      color: _accent.withValues(alpha: 0.18),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        side: const BorderSide(color: AppColors.brass),
+        side: BorderSide(color: _accent),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -131,7 +138,7 @@ class _DuelNamesState extends State<DuelNames> {
           alignment: Alignment.center,
           child: Text(
             MinigamesStrings.startRace,
-            style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.brassSoft),
+            style: AppTypography.textTheme.titleLarge?.copyWith(color: _accent),
           ),
         ),
       ),
@@ -170,7 +177,7 @@ class _DuelNamesState extends State<DuelNames> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              borderSide: const BorderSide(color: AppColors.brass),
+              borderSide: BorderSide(color: _accent),
             ),
           ),
         ),

@@ -1,5 +1,5 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -8,6 +8,7 @@ import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/who/who_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
@@ -30,6 +31,18 @@ class WhoScreen extends StatefulWidget {
 }
 
 class _WhoScreenState extends State<WhoScreen> {
+  /// This game's corner and its own colour, from the theme it is already inside.
+  /// The olive accent measures 8.23 / 7.62 / 7.06 against the three surfaces this
+  /// screen draws on, so it carries text as well as frames.
+  /// This screen's theme. Read from `kMiniThemes` by the id this screen hands to
+  /// `MiniIntroReplay`, which is the same theme that widget installs in the
+  /// scope: a `MiniThemeScope.maybeOf(context)` on this State would look ABOVE
+  /// that scope and always return null, which is how the first version of this
+  /// change silently painted brass and still moved the goldens (every radius
+  /// collapsed to the fallback).
+  MiniTheme get _theme => kMiniThemes['who']!;
+  double get _corner => _theme.shapes.radius;
+  Color get _accent => _theme.accent;
   WhoGame? _game;
   Timer? _clock;
   int _left = 60;
@@ -214,7 +227,7 @@ class _WhoScreenState extends State<WhoScreen> {
                   Text(
                     MinigamesStrings.whoTurn(game.teams[game.turn]),
                     style: AppTypography.textTheme.titleMedium?.copyWith(
-                      color: AppColors.brassSoft,
+                      color: _accent,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
@@ -287,7 +300,7 @@ class _WhoScreenState extends State<WhoScreen> {
                   game.teams[game.turn],
                   textAlign: TextAlign.center,
                   style: AppTypography.textTheme.displayMedium?.copyWith(
-                    color: AppColors.brassSoft,
+                    color: _accent,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -331,7 +344,7 @@ class _WhoScreenState extends State<WhoScreen> {
                       child: Text(
                         game.current,
                         textAlign: TextAlign.center,
-                        style: style.copyWith(fontSize: size, color: AppColors.brassSoft),
+                        style: style.copyWith(fontSize: size, color: _accent),
                       ),
                     );
                   },
@@ -382,7 +395,7 @@ class _WhoScreenState extends State<WhoScreen> {
                     return Text(
                       arNum(game.got[game.turn]),
                       textAlign: TextAlign.center,
-                      style: style.copyWith(fontSize: size, height: 1, color: AppColors.brassSoft),
+                      style: style.copyWith(fontSize: size, height: 1, color: _accent),
                     );
                   },
                 ),
@@ -390,7 +403,7 @@ class _WhoScreenState extends State<WhoScreen> {
                 Text(
                   MinigamesStrings.whoOneWord,
                   textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+                  style: AppTypography.textTheme.titleMedium?.copyWith(color: _accent),
                 ),
               ],
             ),
@@ -456,10 +469,10 @@ class _WhoScreenState extends State<WhoScreen> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       decoration: BoxDecoration(
         color: onTurn
-            ? AppColors.brass.withValues(alpha: 0.14)
+            ? _accent.withValues(alpha: 0.14)
             : AppColors.surface.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: onTurn ? AppColors.brassDeep : AppColors.hairlineStrong),
+        borderRadius: BorderRadius.circular(_corner),
+        border: Border.all(color: onTurn ? _accent : AppColors.hairlineStrong),
       ),
       child: Row(
         children: <Widget>[
@@ -468,7 +481,7 @@ class _WhoScreenState extends State<WhoScreen> {
               game.teams[team],
               overflow: TextOverflow.ellipsis,
               style: AppTypography.textTheme.labelMedium?.copyWith(
-                color: onTurn ? AppColors.brassSoft : AppColors.creamDim,
+                color: onTurn ? _accent : AppColors.creamDim,
               ),
             ),
           ),
@@ -476,7 +489,7 @@ class _WhoScreenState extends State<WhoScreen> {
           Text(
             arNum(game.got[team]),
             style: AppTypography.textTheme.titleMedium?.copyWith(
-              color: onTurn ? AppColors.brass : AppColors.creamMuted,
+              color: onTurn ? _accent : AppColors.creamMuted,
             ),
           ),
         ],
@@ -504,14 +517,14 @@ class _WhoScreenState extends State<WhoScreen> {
                       game.teams[i],
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.textTheme.titleLarge?.copyWith(
-                        color: winner == i ? AppColors.brassSoft : AppColors.creamDim,
+                        color: winner == i ? _accent : AppColors.creamDim,
                       ),
                     ),
                   ),
                   Text(
                     arNum(game.got[i]),
                     style: AppTypography.textTheme.headlineMedium?.copyWith(
-                      color: winner == i ? AppColors.brass : AppColors.creamMuted,
+                      color: winner == i ? _accent : AppColors.creamMuted,
                     ),
                   ),
                 ],
@@ -523,7 +536,7 @@ class _WhoScreenState extends State<WhoScreen> {
                 ? MinigamesStrings.tfDraw
                 : MinigamesStrings.tfWinner(game.teams[winner]),
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brass),
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: _accent),
           ),
         ],
       ),
@@ -539,15 +552,15 @@ class _WhoScreenState extends State<WhoScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
           decoration: BoxDecoration(
-            color: AppColors.brass.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: AppColors.brass),
+            color: _accent.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(_corner),
+            border: Border.all(color: _accent),
           ),
           child: Text(
             label,
             style: AppTypography.textTheme.titleMedium?.copyWith(
               fontSize: AppTypeSize.button,
-              color: AppColors.brassSoft,
+              color: _accent,
             ),
           ),
         ),

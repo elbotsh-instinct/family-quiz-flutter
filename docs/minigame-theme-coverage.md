@@ -61,3 +61,11 @@ because the golden's game leaves it off. It is built and it is not missing.
 and the theme scope come from `MiniIntroReplay`. What is not yet true is that
 every screen uses its theme's type and motion: three of the seven read nothing
 but the corner, and صح أو غلط's type axis is partial in the way written above.
+
+## Known weak room: أطول سلسلة
+
+Its accent is amber `#C98B3E`, which is 13.4 ΔE76 from the brass it replaced, where the
+other seven accents sit 31 to 76 away. On the glass the chain screen therefore reads as
+slightly warmer gold rather than as another room, and that is the theme's colour choice
+rather than a fault in the screen. Recorded here so it is a decision on the record and not
+a mystery later; changing it is a design decision for the owner, not a code change.

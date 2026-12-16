@@ -94,10 +94,11 @@ void main() {
     await shoot(tester, game, 'bid_bidding_android', plateBandShare: bidPlateBand);
   });
 
-  // The short phone had no pixel guard at all, and every fault found on it
-  // tonight was found by eye. This is the capture that would have shown them:
-  // the number, the three chips and the two panels on a 320x568 screen.
-  testWidgets('bid bidding on a 320dp phone', (WidgetTester tester) async {
+  // The short phone had no pixel guard at all, and every fault found on this
+  // screen was found by eye: a cut bottom row, a name over its panel's edge, a
+  // turn line that vanished below a height threshold. 320x568 is the size the
+  // other screens use for their short-phone goldens.
+  testWidgets('bid bidding at 320x568', (WidgetTester tester) async {
     await useViewport(tester, const Size(320, 568));
     final BidGame game = newGame();
     game.raise(0, 5);
