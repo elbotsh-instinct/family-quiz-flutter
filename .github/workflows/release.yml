@@ -75,8 +75,17 @@ jobs:
         # instead of 71. The universal build stays as the fallback for anything
         # whose architecture is not in the list.
         run: |
-          flutter build apk --release --split-per-abi
-          flutter build apk --release
+          set -euo pipefail
+          # The version the app shows comes from pubspec, passed in rather than
+          # typed into a Dart file: AppInfo drifted eleven versions behind once,
+          # and a build from a tag must carry the version the tag says.
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | cut -d+ -f1)
+          BUILD=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | cut -d+ -f2)
+          echo "building $VERSION+$BUILD"
+          flutter build apk --release --split-per-abi \
+            --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD"
+          flutter build apk --release \
+            --dart-define=APP_VERSION="$VERSION" --dart-define=APP_BUILD="$BUILD"
 
       - name: Check the signing identity
         run: |
