@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -45,14 +46,33 @@ const Map<String, double> kArrivalExpectation = <String, double>{
   'road': 47.4,
   'tf': 54.4,
   'buzz': 32.1,
-  'bid': 10.6,
+  'bid': 45.3,
   'who': 33.2,
-  'turn': 36.2,
+  'turn': 38.2,
 };
 
-/// The floor every screen clears, below the lowest recorded expectation (bid,
-/// 10.2%). A screen under this has no arrival to see.
-const double kArrivalFloor = 8.0;
+/// The floor every screen clears, below the lowest recorded expectation (bus,
+/// 21.9%). A screen under this has no arrival to see.
+const double kArrivalFloor = 10.0;
+
+/// The same two tiers for structure: the share of the first frame that carries
+/// plates, type or rules, using the layout guards' measure (a pixel whose 9x9
+/// neighbourhood standard deviation exceeds 3 of 255). A pixel-difference count
+/// cannot tell a fade-up from an arrival - bid scored 10.6% while its first frame
+/// was an empty wall - so the first frame has to be checked for content as well
+/// as for change.
+const Map<String, double> kStructureExpectation = <String, double>{
+  'bus': 19.8,
+  'road': 20.0,
+  'tf': 7.9,
+  'buzz': 17.8,
+  'bid': 23.2,
+  'who': 11.7,
+  'turn': 8.7,
+};
+
+/// Below this share of structured pixels the first frame is effectively empty.
+const double kStructureFloor = 5.0;
 
 /// How much of its recorded expectation a screen must still reach. A screen that
 /// keeps a third of its motion is not the same arrival, so the drop fails even
@@ -74,6 +94,50 @@ Future<Uint8List> _shot(WidgetTester tester) async {
   return bytes!;
 }
 
+/// The share of the frame that carries structure, using the same measure the
+/// layout guards use: a pixel whose 9x9 neighbourhood standard deviation exceeds
+/// 3 of 255. A fade-up from black has nothing there; a board has plates, type
+/// and rules. This is the assertion a pixel-difference count cannot make, and
+/// the reason bid passed the count while failing the eye.
+double _structuredPercent(Uint8List rgba, int width, int height) {
+  final List<double> lum = List<double>.filled(width * height, 0);
+  for (int i = 0; i < width * height; i++) {
+    lum[i] = (rgba[i * 4] * 0.299 + rgba[i * 4 + 1] * 0.587 + rgba[i * 4 + 2] * 0.114) / 255;
+  }
+  int structured = 0;
+  int sampled = 0;
+  for (int y = 0; y < height; y += 3) {
+    for (int x = 0; x < width; x += 3) {
+      sampled++;
+      double sum = 0;
+      double sumSq = 0;
+      int n = 0;
+      for (int dy = -4; dy <= 4; dy++) {
+        final int yy = y + dy;
+        if (yy < 0 || yy >= height) {
+          continue;
+        }
+        for (int dx = -4; dx <= 4; dx++) {
+          final int xx = x + dx;
+          if (xx < 0 || xx >= width) {
+            continue;
+          }
+          final double v = lum[yy * width + xx];
+          sum += v;
+          sumSq += v * v;
+          n++;
+        }
+      }
+      final double mean = sum / n;
+      final double variance = (sumSq / n) - mean * mean;
+      if (variance > 0 && math.sqrt(variance) * 255 > 3) {
+        structured++;
+      }
+    }
+  }
+  return 100 * structured / sampled;
+}
+
 int _differingPixels(Uint8List a, Uint8List b) {
   int count = 0;
   for (int i = 0; i < a.length; i += 4) {
@@ -88,18 +152,23 @@ int _differingPixels(Uint8List a, Uint8List b) {
 /// The largest share of the screen that changes after the round begins, over the
 /// three beats a player actually sees.
 Future<double> _arrivalPercent(WidgetTester tester) async {
-  final int pixels = 412 * 915;
-  double best = 0;
   double last = 0;
+  double lastStructure = 0;
   int taps = 0;
   // A game may offer two starts: the names, then a ready card. The arrival that
   // matters is the one on the screen the player plays on, so every one is
-  // measured and the strongest is the answer.
+  // measured and the last is the answer.
   while (find.text(MinigamesStrings.startRace).evaluate().isNotEmpty && taps < 3) {
     await tester.tap(find.text(MinigamesStrings.startRace).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     final Uint8List base = await _shot(tester);
+    // The capture is at the device pixel ratio, so the frame's own size comes
+    // from the buffer: 412x915 logical is 824x1830 captured.
+    final int pixels = base.length ~/ 4;
+    final int height = math.sqrt(pixels * 915 / 412).round();
+    final int width = pixels ~/ height;
+    final double structure = _structuredPercent(base, width, height);
     double strongest = 0;
     for (final int beat in <int>[210, 350, 500]) {
       await tester.pump(Duration(milliseconds: beat));
@@ -108,27 +177,18 @@ Future<double> _arrivalPercent(WidgetTester tester) async {
         strongest = pct;
       }
     }
-    if (strongest > best) {
-      best = strongest;
-    }
     last = strongest;
+    lastStructure = structure;
     // Let the round settle before the next start is looked for.
     await tester.pump(const Duration(milliseconds: 2400));
     taps++;
   }
-  // The last start is the screen the round is played on, so that is the one the
-  // guard stands on; the strongest is reported with it so a weak earlier step is
-  // visible in the failure message rather than hidden.
-  _lastArrival = last;
-  _bestArrival = best;
+  _lastStructure = lastStructure;
   return last;
 }
 
-/// The arrival on the screen the round is played on.
-double _lastArrival = 0;
-
-/// The strongest arrival the screen showed, across every start it offered.
-double _bestArrival = 0;
+/// How much structure the first frame of the round carries.
+double _lastStructure = 0;
 
 void main() {
   late AppState state;
@@ -154,6 +214,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final double measured = await _arrivalPercent(tester);
+      // measured in the failure messages below
       final double expected = kArrivalExpectation[name]!;
 
       expect(
@@ -163,6 +224,23 @@ void main() {
             'Under the $kArrivalFloor% floor there is no arrival to see: the board is '
             'teleporting. Wrap the board\'s own pieces in MiniEnterItem, or check that '
             'the entrance is not running underneath an overlay that nobody wrapped.',
+      );
+      final double structure = _lastStructure;
+      expect(
+        structure,
+        greaterThanOrEqualTo(kStructureFloor),
+        reason: 'The \$name screen began its round with \$structure% of the frame carrying '
+            'structure, under the \$kStructureFloor% floor: the board is fading up from an '
+            'empty frame rather than arriving. A pixel count cannot see this - bid scored '
+            '10.6% while its first frame was a bare wall - so the first frame is checked for '
+            'content, not only for change.',
+      );
+      expect(
+        structure,
+        greaterThanOrEqualTo(kStructureExpectation[name]! * kArrivalRetention),
+        reason: 'The \$name screen used to open with \${kStructureExpectation[name]}% of its '
+            'frame carrying content and now opens with \$structure%: the pieces still move, '
+            'but they no longer start on screen.',
       );
       expect(
         measured,

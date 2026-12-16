@@ -422,6 +422,30 @@ class MiniEnterItem extends StatelessWidget {
               ),
             );
 
+          // «مزاد»: the lot rises. Every piece starts climbing on the first
+          // frame - a lot on a table is already there - and the higher rows take
+          // longer to come to rest, so the board settles from the bottom up. Each
+          // one overshoots above its slot and comes back down onto it: a stamp,
+          // not a slide. No piece ever starts invisible; the board is never blank.
+          case MiniMotion.rise:
+            final double span = (spec.totalMs - index * spec.staggerMs).clamp(300.0, spec.totalMs);
+            final double raw = span <= 0 ? 1 : (now / span).clamp(0.0, 1.0);
+            if (raw >= 1) {
+              return inner!;
+            }
+            final double t = Curves.easeOutBack.transform(raw);
+            return Transform.translate(
+              offset: Offset(spec.from.dx * (1 - t) * lift, spec.from.dy * (1 - t) * lift),
+              child: Transform.scale(
+                scale: (spec.fromScale + (1 - spec.fromScale) * math.min(1, raw)) *
+                    (1 + 0.015 * math.sin(math.pi * raw) * lift),
+                child: Opacity(
+                  opacity: math.min(1, 0.55 + raw * 1.6),
+                  child: inner!,
+                ),
+              ),
+            );
+
           default:
             final double start = index * spec.staggerMs;
             final double span = spec.totalMs - start;

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:math' as m;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -165,6 +166,34 @@ void main() {
         reason: 'the board was not uncovered progressively: '
             '${(earlyInk * 100).toStringAsFixed(1)}% ink at 200ms against '
             '${(lateInk * 100).toStringAsFixed(1)}% at the end');
+  });
+
+  testWidgets('the lot rises instead of fading up', (WidgetTester tester) async {
+    await tester.pumpWidget(board(gameId: 'bid', items: 5));
+    await tester.pump();
+
+    // Every piece is on the screen on the first frame, and none of them is
+    // invisible: a board that starts from black reads as a fade, whatever the
+    // pixel count says afterwards.
+    final double firstOpacity = tester
+        .widgetList<Opacity>(find.byType(Opacity))
+        .map((Opacity o) => o.opacity)
+        .reduce(m.min);
+    expect(firstOpacity, greaterThanOrEqualTo(0.5));
+
+    // A stamp, not a slide: mid-flight each piece is above the place it settles
+    // in, so it comes down onto its slot.
+    final double settledTop = tester.getTopLeft(find.byKey(const Key('slot.0'))).dy;
+    await tester.pump(const Duration(milliseconds: 300));
+    final double risingTop = tester.getTopLeft(find.byKey(const Key('slot.0'))).dy;
+    expect(risingTop, lessThan(settledTop + 160));
+
+    // All of them started together: by 300 ms the last piece has moved too.
+    await tester.pump(const Duration(milliseconds: 60));
+    final double lastMid = tester.getTopLeft(find.byKey(const Key('slot.4'))).dy;
+    await tester.pump(const Duration(seconds: 3));
+    final double lastSettled = tester.getTopLeft(find.byKey(const Key('slot.4'))).dy;
+    expect((lastMid - lastSettled).abs(), greaterThan(4));
   });
 
   testWidgets('no two games arrive the same way', (WidgetTester tester) async {
