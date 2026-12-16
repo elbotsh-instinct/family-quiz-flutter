@@ -472,8 +472,14 @@ class _RoadScreenState extends State<RoadScreen> {
   Widget _card(RoadGame game) {
     // A plate rather than a bare container, so the screen's object is one of the
     // shared ones and the plate check can measure how much of it is used.
+    //
+    // A short phone gives the card its padding back: with the clock in the
+    // question's header the card grew by one line, and at 320x568 that put its
+    // bottom edge past the screen while the last option still fitted. The
+    // options are the game; the margin is not.
+    final bool tight = MediaQuery.sizeOf(context).height < 640;
     return MiniPlate(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(tight ? AppSpacing.sm : AppSpacing.lg),
       child: switch (game.phase) {
         RoadPhase.tier => _dial(game),
         RoadPhase.question || RoadPhase.revealed => _questionCard(game),
@@ -551,13 +557,15 @@ class _RoadScreenState extends State<RoadScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        // The clock shares the row with whose turn it is rather than taking one
+        // of its own: on a 320 phone an extra row pushed the last option 2 px
+        // past the screen, and a cut option is a different question.
         Row(
           children: <Widget>[
             Expanded(child: _whoIsOn(game)),
-            MiniClock(left: _left, total: RoadGame.questionSeconds, size: 44),
+            MiniClock(left: _left, total: RoadGame.questionSeconds, size: 32),
           ],
         ),
-        const SizedBox(height: AppSpacing.xs),
         Text(
           MinigamesStrings.roadTag(tier.label, rule.steps, question.category),
           style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass),
@@ -600,7 +608,7 @@ class _RoadScreenState extends State<RoadScreen> {
               ],
             ),
           ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
         for (int i = 0; i < game.choices.length; i++)
           _choice(game, game.choices[i], revealed: revealed, last: i == game.choices.length - 1),
         if (revealed) _verdict(game, question, rule),
