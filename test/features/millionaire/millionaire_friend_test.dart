@@ -132,6 +132,12 @@ void main() {
         MillionaireStrings.friendWithCrowd,
         MillionaireStrings.friendAgainstCrowd,
         MillionaireStrings.friendReconsider,
+        MillionaireStrings.friendReconsiderConfident,
+        MillionaireStrings.friendReconsiderHedging,
+        MillionaireStrings.friendReconsiderGuessing,
+        MillionaireStrings.friendCorrectConfident,
+        MillionaireStrings.friendCorrectHedging,
+        MillionaireStrings.friendCorrectGuessing,
         MillionaireStrings.friendSelfCorrect,
       ].any(
         (List<String> lines) =>
