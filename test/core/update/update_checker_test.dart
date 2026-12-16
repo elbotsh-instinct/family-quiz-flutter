@@ -34,9 +34,10 @@ Map<String, Object?> asset(String name, {int bytes = 24991045}) => <String, Obje
   'bytes': bytes,
 };
 
-String manifestJson({String version = '0.1.3', bool withArm64 = true}) {
+String manifestJson({String version = '0.1.3', bool withArm64 = true, int? build}) {
   return jsonEncode(<String, Object?>{
     'version': version,
+    'build': ?build,
     'apks': <String, Object?>{
       if (withArm64) 'arm64-v8a': asset('arm64'),
       'universal': asset('universal', bytes: 58045528),
@@ -49,16 +50,46 @@ UpdateChecker checker(
   String current = '0.1.2',
   String? abi = 'arm64-v8a',
   Exception? failure,
+  int? currentBuild,
 }) {
   return UpdateChecker(
     fetcher: FakeFetcher(body, failure: failure),
     manifestUrl: Uri.parse('https://example.test/update.json'),
     current: AppVersion.parse(current),
     abi: abi,
+    currentBuild: currentBuild,
   );
 }
 
 void main() {
+  // The defect this holds, from a real phone: 0.2.0+22 was published over an
+  // installed 0.1.22+23. The updater compared version names, said "newer", and
+  // offered it; Android compared versionCodes, refused, and the player read
+  // "App not installed" as the app being broken.
+  group('the build number decides, because Android does', () {
+    test('a higher version with a lower build number is not an update', () async {
+      final UpdateCheck result = await checker(
+        manifestJson(version: '0.2.0', build: 22), current: '0.1.22', currentBuild: 23,
+      ).check();
+      expect(result, isA<UpdateUpToDate>());
+    });
+
+    test('a higher build number is an update even on the same version', () async {
+      final UpdateCheck result = await checker(
+        manifestJson(version: '0.2.0', build: 24), current: '0.2.0', currentBuild: 23,
+      ).check();
+      expect(result, isA<UpdateAvailable>());
+    });
+
+    test('a manifest without a build number falls back to the version name', () async {
+      final UpdateCheck result = await checker(
+        manifestJson(version: '0.2.0'), current: '0.1.22', currentBuild: 23,
+      ).check();
+      expect(result, isA<UpdateAvailable>());
+    });
+  });
+
+
   group('versions', () {
     test('compare numerically, not as text', () {
       expect(AppVersion.parse('0.1.10') > AppVersion.parse('0.1.9'), isTrue);

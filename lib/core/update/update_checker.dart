@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
-
+import 'package:family_quiz/core/app_info.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart' show ContentFetcher;
 import 'package:family_quiz/core/update/update_manifest.dart';
 import 'package:family_quiz/core/update/version.dart';
 import 'package:material_ui/material_ui.dart';
+
 
 /// What the update check found. Three outcomes, and the third one exists
 /// because "could not check" is not "up to date": the first is reassuring, the
@@ -73,6 +74,7 @@ class UpdateChecker {
     required this.manifestUrl,
     required this.current,
     this.abi,
+    this.currentBuild,
   });
 
   final ContentFetcher fetcher;
@@ -83,6 +85,15 @@ class UpdateChecker {
 
   /// This phone's ABI, from [currentAbiName]. Null means the universal build.
   final String? abi;
+
+  /// The installed build number, from `AppInfo.build`.
+  ///
+  /// Android orders installs by versionCode and refuses a lower one with "App
+  /// not installed" - the same message as a signature clash. So an update is
+  /// only offered when the manifest's build number is greater than this one; a
+  /// manifest without a build number falls back to the version-name comparison
+  /// it has always used.
+  final int? currentBuild;
 
   Future<UpdateCheck> check() async {
     final Uint8List bytes;
@@ -97,7 +108,14 @@ class UpdateChecker {
     } on Object catch (error) {
       return UpdateCheckFailed('ملف التحديث مش مفهوم', detail: '$error');
     }
-    if (!(manifest.version > current)) {
+    final int? installed = currentBuild ?? int.tryParse(AppInfo.build);
+    final int? offered = manifest.build;
+    if (installed != null && offered != null) {
+      // Android's ordering, which is the one the install actually goes through.
+      if (offered <= installed) {
+        return UpdateUpToDate(current: current, latest: manifest.version);
+      }
+    } else if (!(manifest.version > current)) {
       return UpdateUpToDate(current: current, latest: manifest.version);
     }
     final UpdateAsset? asset = manifest.assetFor(abi);

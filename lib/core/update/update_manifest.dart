@@ -57,10 +57,19 @@ class UpdateAsset {
 /// ```
 @immutable
 class UpdateManifest {
-  const UpdateManifest({required this.version, required this.apks});
+  const UpdateManifest({required this.version, required this.apks, this.build});
 
   final AppVersion version;
   final Map<String, UpdateAsset> apks;
+
+  /// The APK's versionCode, when the manifest carries one.
+  ///
+  /// Android orders installs by versionCode and refuses a lower one with "App
+  /// not installed", the same message it uses for a signature clash. The updater
+  /// used to order by version name alone, so it offered 0.2.0+22 over an
+  /// installed 0.1.22+23 - a real update the phone would never accept. The
+  /// manifest carries the number now so both orderings can be asked.
+  final int? build;
 
   static const String universal = 'universal';
 
@@ -96,6 +105,8 @@ class UpdateManifest {
     } on FormatException {
       throw UpdateManifestException('$origin version "$version" is not X.Y.Z', origin: origin);
     }
+    final Object? build = decoded['build'];
+    final int? buildNumber = build is int && build >= 0 ? build : null;
     final Object? apks = decoded['apks'];
     if (apks is! Map<String, Object?>) {
       throw UpdateManifestException('$origin has no apks object', origin: origin);
@@ -105,6 +116,7 @@ class UpdateManifest {
     }
     return UpdateManifest(
       version: parsed,
+      build: buildNumber,
       apks: <String, UpdateAsset>{
         for (final MapEntry<String, Object?> entry in apks.entries)
           entry.key: UpdateAsset.parse(entry.value, where: '$origin apks.${entry.key}'),
