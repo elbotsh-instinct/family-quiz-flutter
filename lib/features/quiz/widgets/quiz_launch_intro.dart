@@ -353,7 +353,14 @@ class _QuizLaunchIntroState extends State<QuizLaunchIntro> with SingleTickerProv
       top: at.dy - 12,
       child: SizedBox(
         width: boxW,
-        child: Text(
+        // softWrap: false with maxLines: 1 inside a fixed width CLIPPED a long
+        // category name mid-word - «معلومات عامة» read as «معلومات», which is a
+        // different category, not a truncated one. Scaling down keeps the whole
+        // name; the alternative the page uses (ellipsis) would still be a name
+        // the player cannot read.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
           group.full,
           textAlign: TextAlign.center,
           maxLines: 1,
@@ -366,6 +373,7 @@ class _QuizLaunchIntroState extends State<QuizLaunchIntro> with SingleTickerProv
           style: AppTypography.textTheme.titleLarge?.copyWith(
             color: AppColors.cream.withValues(alpha: t),
             height: 1.2,
+          ),
           ),
         ),
       ),
