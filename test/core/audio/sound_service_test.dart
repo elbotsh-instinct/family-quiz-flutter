@@ -135,6 +135,71 @@ void main() {
   // has been open, so the only way it could go quiet is by wearing its players
   // out. Two hundred cues in a row, the way five minutes of a real round fires
   // them, and every one has to reach its player.
+  // Two callers reach prepare() at once: main.dart warms the service at boot
+  // and the first screen warms it again in initState. The second one used to be
+  // told the work was done while it was still running, so a tap in the first
+  // moments played the system click instead of the file.
+  test('two prepares at once build one set of players, and both wait for it', () async {
+    final List<String> buildLog = <String>[];
+    final List<_FakeCuePlayer> built = <_FakeCuePlayer>[];
+    final SoundService concurrent = SoundService(
+      bundle: _PresentBundle(),
+      newPlayer: () {
+        final _FakeCuePlayer player = _FakeCuePlayer(
+          SoundCue.values[built.length % SoundCue.values.length],
+          buildLog,
+        );
+        built.add(player);
+        return player;
+      },
+    );
+
+    final Future<void> boot = concurrent.prepare();
+    // The screen's call, awaited on its own. On the old service this returned
+    // straight away because the boot pass had already claimed the work.
+    await concurrent.prepare();
+    expect(built.length, SoundCue.values.length,
+        reason: 'the second caller waited for the pass it found running: $buildLog');
+    await boot;
+
+    expect(built.length, SoundCue.values.length, reason: 'one pass, not two: $buildLog');
+    expect(concurrent.withAudio.length, SoundCue.values.length);
+
+    // Both callers were told it was finished, so a play straight after reaches
+    // a real player rather than the system sound.
+    buildLog.clear();
+    await concurrent.play(SoundCue.tap);
+    expect(buildLog, contains('tap:resume'));
+  });
+
+  // A player that failed to build - the platform refused one, or the pass was
+  // interrupted - used to leave that cue on the system click for the whole
+  // session. It heals on the next play instead.
+  test('a cue that failed to build heals on the next play', () async {
+    int calls = 0;
+    final List<String> buildLog = <String>[];
+    final SoundService healing = SoundService(
+      bundle: _PresentBundle(),
+      newPlayer: () {
+        calls++;
+        if (calls == 1) {
+          throw StateError('the platform refused the first player');
+        }
+        return _FakeCuePlayer(SoundCue.tap, buildLog);
+      },
+    );
+
+    await healing.prepare();
+    expect(healing.withAudio.length, SoundCue.values.length - 1,
+        reason: 'the first cue failed to build: $buildLog');
+
+    buildLog.clear();
+    await healing.play(SoundCue.tap);
+    expect(buildLog.sublist(buildLog.length - 2), <String>['tap:stop', 'tap:resume'],
+        reason: 'the cue should be built and started on the play that needs it: $buildLog');
+    expect(healing.withAudio.length, SoundCue.values.length);
+  });
+
   test('a long session does not wear the players out', () async {
     await service.prepare();
     final Map<SoundCue, int> expected = <SoundCue, int>{};

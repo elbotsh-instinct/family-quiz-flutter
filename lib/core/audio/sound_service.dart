@@ -176,6 +176,14 @@ class SoundService {
   final Map<SoundCue, CuePlayer> _players = <SoundCue, CuePlayer>{};
   bool _prepared = false;
 
+  /// The pass that is running, so two callers share one pass instead of the
+  /// second one being told "done" while the first is still building players.
+  Future<void>? _preparing;
+
+  /// Cues with no file in the bundle. Remembered so a cue that has no sound
+  /// does not cost a bundle lookup on every tap.
+  final Set<SoundCue> _noFile = <SoundCue>{};
+
   /// Where the mute switch lives. One source for the whole app, so the sheet,
   /// the quiz and the minigames cannot disagree about whether there is sound.
   SettingsController settings = SettingsController.instance;
@@ -183,30 +191,52 @@ class SoundService {
   /// Cues that have a real audio file behind them.
   Iterable<SoundCue> get withAudio => _players.keys;
 
-  /// Finds the cues that have a file. Safe to call more than once: the second
-  /// call is a no-op, and a failure to find a file is remembered as "no file".
-  Future<void> prepare() async {
+  /// Finds the cues that have a file. Safe to call more than once, and safe to
+  /// call twice at the same time: the second caller waits on the pass that is
+  /// already running rather than being told the work is done. That race is how
+  /// a tap in the first moments of the app got a system click while the boot
+  /// pass was still building players.
+  Future<void> prepare() {
     if (_prepared) {
-      return;
+      return Future<void>.value();
     }
-    _prepared = true;
-    for (final MapEntry<SoundCue, String> cue in cueAssets.entries) {
-      final bool present = await _hasAsset(cue.value);
-      if (!present) {
-        continue;
+    return _preparing ??= _prepareOnce();
+  }
+
+  Future<void> _prepareOnce() async {
+    try {
+      for (final MapEntry<SoundCue, String> cue in cueAssets.entries) {
+        await _buildPlayer(cue.key, cue.value);
       }
-      try {
-        final CuePlayer player = _newPlayer();
-        // ReleaseMode.stop, not the package default of release. On the web a
-        // released player tears its audio element down on `ended`
-        // (audioplayers_web: onEnded -> release()), and the next play() then has
-        // nothing to start, so a cue worked once and was silent after.
-        await player.setReleaseMode(ReleaseMode.stop);
-        await player.setSource(AssetSource(cue.value.replaceFirst('assets/', '')));
-        _players[cue.key] = player;
-      } catch (error) {
-        debugPrint('sound: ${cue.value} could not be prepared ($error)');
-      }
+      // Only now is the pass finished. A pass that failed half way leaves this
+      // false, so the next play can heal the cue it needed instead of the app
+      // staying quiet for the rest of the session.
+      _prepared = true;
+    } finally {
+      _preparing = null;
+    }
+  }
+
+  /// Builds one cue's player, or remembers that there is nothing to build.
+  Future<CuePlayer?> _buildPlayer(SoundCue cue, String asset) async {
+    final bool present = await _hasAsset(asset);
+    if (!present) {
+      _noFile.add(cue);
+      return null;
+    }
+    try {
+      final CuePlayer player = _newPlayer();
+      // ReleaseMode.stop, not the package default of release. On the web a
+      // released player tears its audio element down on `ended`
+      // (audioplayers_web: onEnded -> release()), and the next play() then has
+      // nothing to start, so a cue worked once and was silent after.
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setSource(AssetSource(asset.replaceFirst('assets/', '')));
+      _players[cue] = player;
+      return player;
+    } catch (error) {
+      debugPrint('sound: $asset could not be prepared ($error)');
+      return null;
     }
   }
 
@@ -216,7 +246,16 @@ class SoundService {
       return;
     }
     await _haptic(cue);
-    final CuePlayer? player = _players[cue];
+    CuePlayer? player = _players[cue];
+    // A cue whose player was never built - a pass that failed, or a play before
+    // the pass finished - is built here, once, rather than falling back to the
+    // system click for the rest of the session.
+    if (player == null && !_noFile.contains(cue)) {
+      final String? asset = cueAssets[cue];
+      if (asset != null) {
+        player = await _buildPlayer(cue, asset);
+      }
+    }
     if (player != null) {
       try {
         // stop() rewinds, and rebuilds the element on a player that released
@@ -240,6 +279,8 @@ class SoundService {
       await player.dispose();
     }
     _players.clear();
+    _noFile.clear();
+    _preparing = null;
     _prepared = false;
   }
 
@@ -289,6 +330,10 @@ class SoundService {
   }
 
   Future<void> _system(SoundCue cue) async {
+    // The one place a cue leaves the app's audio stream. A system sound is not
+    // routed through the app, so a recording of the app reads it as silence:
+    // saying it out loud is what tells a dead pipeline from a fallback.
+    debugPrint('sound: ${cue.name} fell back to the system sound');
     try {
       final SystemSoundType type = cue == SoundCue.wrong
           ? SystemSoundType.alert
