@@ -69,6 +69,10 @@ class _BuzzScreenState extends State<BuzzScreen> {
   bool _started = false;
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
+
+  /// Whether the explanation on screen is the one the family asked for. The pass
+  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
+  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -125,11 +129,15 @@ class _BuzzScreenState extends State<BuzzScreen> {
       _game = _newGame();
       _started = true;
       _intro = true;
+      _narrate = false;
     });
   }
 
   void _introDone() {
-    setState(() => _intro = false);
+    setState(() {
+      _intro = false;
+      _narrate = false;
+    });
     _game?.start();
     _runCountdown();
   }
@@ -258,13 +266,17 @@ class _BuzzScreenState extends State<BuzzScreen> {
       return MiniIntro(
         identity: identity,
         beats: introBeatsFor('buzz'),
+        narrate: _narrate,
         onDone: _introDone,
       );
     }
     return MiniIntroReplay(
       identity: identity,
       visible: _game == null || _game!.phase == BuzzPhase.ready || _game!.phase == BuzzPhase.finished,
-      onReplay: () => setState(() => _intro = true),
+      onReplay: () => setState(() {
+        _intro = true;
+        _narrate = true;
+      }),
       child: _buildInner(context),
     );
   }

@@ -87,6 +87,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   bool _started = false;
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
+
+  /// Whether the explanation on screen is the one the family asked for. The pass
+  /// that opens a game is silent; «شوف الشرح» is the one that speaks.
+  bool _narrate = false;
   bool _prepared = false;
   List<String> _names = <String>[
     MinigamesStrings.playerOne,
@@ -138,6 +142,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       _game = _newGame();
       _started = true;
       _intro = true;
+      _narrate = false;
     });
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -145,7 +150,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   /// A second round starts on its own: the rules were read before the first
   /// one, and a table playing five rounds should not tap «ابدأ» five times.
   void _introDone() {
-    setState(() => _intro = false);
+    setState(() {
+      _intro = false;
+      _narrate = false;
+    });
   }
 
   void _restart() {
@@ -296,13 +304,17 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       return MiniIntro(
         identity: identity,
         beats: introBeatsFor(_themeId),
+        narrate: _narrate,
         onDone: _introDone,
       );
     }
     return MiniIntroReplay(
       identity: identity,
       visible: _game == null || _game!.phase != TurnDuelPhase.play,
-      onReplay: () => setState(() => _intro = true),
+      onReplay: () => setState(() {
+        _intro = true;
+        _narrate = true;
+      }),
       child: _buildInner(context),
     );
   }

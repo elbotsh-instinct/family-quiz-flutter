@@ -7,6 +7,7 @@ import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
@@ -15,6 +16,7 @@ import 'package:family_quiz/features/quiz/screens/quiz_question_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_result_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_setup_screen.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_exit_guard.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_explain_stage.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_launch_intro.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_launch_player.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +53,15 @@ class QuizMode extends GameMode {
 
   @override
   ModeAccent get accent => ModeAccent.brass;
+
+  @override
+  String? get explainerClip => 'quiz';
+
+  @override
+  String? get explainerScript => QuizStrings.explainer;
+
+  @override
+  ModeExplainStage? get explainerStage => quizExplainStage;
 
   @override
   Widget build(BuildContext context) {

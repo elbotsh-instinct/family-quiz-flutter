@@ -126,6 +126,19 @@ abstract final class QuizStrings {
   static const String picturePrefix = 'صورة ';
   static const String chainPlus = '+';
   static const String challengeBadge = 'تحدي';
+
+  /// The half of the challenge rule the board's own note buries at the end of a
+  /// paragraph: a team that takes the challenge and misses it loses nothing.
+  /// The explanation says it on the frame where the half crosses over.
+  static const String challengeSafe = 'الغلط مش بيخسر حاجة';
+
+  // ---- the explanation
+  /// The two teams as the game names them before anyone types a name
+  /// (`quiz_game.dart` builds the same two). The explanation needs a name on
+  /// each plate, and the family's own names are not known before the game
+  /// starts.
+  static const String teamOne = 'الفريق الأول';
+  static const String teamTwo = 'الفريق الثاني';
   static const String challengeNote =
       'الفريق التاني ممكن يجاوب نفس السؤال ويكسب نص النقط. لو غلط مش بيخسر حاجة. الإجابة لسه مخفية.';
   static const String challengeTeam = 'تحدي';
@@ -209,4 +222,15 @@ abstract final class QuizStrings {
     final String noun = points >= 3 && points <= 10 ? QuizStrings.points : pointWord;
     return '${arabicDigits('$points')} $noun';
   }
+
+  /// The spoken explanation of the mode, recorded verbatim into
+  /// `assets/audio/explain_quiz.wav` and playable before the mode is entered.
+  ///
+  /// Modern Standard Arabic, unlike the rest of this file: the screens speak the
+  /// family's dialect, but this is a host introducing the game to a table, and a
+  /// host speaks MSA. Editing it is a re-record, not an edit.
+  static const String explainer =
+      'لوحة تصنيفات وثلاثة صفوف: سهل بعشرة، ومتوسط بعشرين، وصعب بثلاثين. '
+      'الفريقان يتناوبان، والخطأ يفتح للخصم فرصة بنصف النقاط. '
+      'والاختيارات وسيلة مساعدة تنصّف نقاط السؤال.';
 }

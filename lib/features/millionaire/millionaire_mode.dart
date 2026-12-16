@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/core/widgets/mode_host.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
@@ -11,6 +12,7 @@ import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_end_screen.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_start_screen.dart';
+import 'package:family_quiz/features/millionaire/widgets/millionaire_explain_stage.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_push_in.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +43,15 @@ class MillionaireMode extends GameMode {
   /// app's bar above it covered the top of the studio on every screen.
   @override
   bool get showsModeBar => false;
+
+  @override
+  String? get explainerClip => 'millionaire';
+
+  @override
+  String? get explainerScript => MillionaireStrings.explainer;
+
+  @override
+  ModeExplainStage? get explainerStage => millionaireExplainStage;
 
   @override
   Widget build(BuildContext context) {

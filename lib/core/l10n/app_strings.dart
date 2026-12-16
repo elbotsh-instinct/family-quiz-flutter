@@ -17,4 +17,11 @@ abstract final class AppStrings {
   /// Spoken label for a bank picture that is not there, so a screen with a gap
   /// still says something to a screen reader.
   static const String pictureMissing = 'الصورة مش موجودة';
+
+  // ---- the explanations
+  //
+  // A mode's card carries a way to hear what the mode is before entering it, and
+  // the page that plays it is shared, so the two words live in the shell.
+  static const String explainReplay = 'شوف الشرح';
+  static const String explainSkip = 'دوس في أي حتة تتخطّى';
 }
