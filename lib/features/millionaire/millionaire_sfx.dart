@@ -91,7 +91,7 @@ class MillionaireSoundSfx implements MillionaireSfx {
     MillionaireCue.bank: SoundCue.applause,
     MillionaireCue.lifeline: SoundCue.fxPress,
     MillionaireCue.crowdMurmur: SoundCue.crowdMurmur,
-    MillionaireCue.crowdSettle: SoundCue.crowdMurmur,
+    MillionaireCue.crowdSettle: SoundCue.crowdSettle,
     MillionaireCue.phoneRing: SoundCue.phoneRing,
   };
 

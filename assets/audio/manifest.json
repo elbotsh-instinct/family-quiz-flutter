@@ -1,5 +1,5 @@
 {
- "what": "Mini-game intro and beat effects. Non-speech only: no voice, no narration, no music.",
+ "what": "Mini-game intro and beat effects, and the Millionaire's own four. Non-speech only: no voice, no narration, no music.",
  "format": "mono, 24 kHz, 16-bit PCM WAV. Flat in assets/audio/ with an ml_fx_ prefix, so pubspec.yaml needs no new line.",
  "levels": "peaks -7 to -12 dBFS, deliberately quiet for a phone on a table. Raise them in code if the room is loud, not in the files.",
  "family": "one small room on every cue, the same fade shape, and a palette of wood, paper, stone and one bell. Anything added later should go through the same room and the same peak policy or it will not sit with these.",
@@ -183,11 +183,58 @@
    "fires_when": "«أوقف»: a hand coming down on the desk",
    "kind": "recorded CC0 + synthesised body",
    "licence": "LICENCE-ml_fx_wooden_stop.txt"
+  },
+  {
+   "cue": "applause",
+   "asset": "audio/applause.wav",
+   "game": "مسابقات المليونير",
+   "fires_when": "the money is banked: the room erupts",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-applause.txt",
+   "seconds": 6.32,
+   "bytes": 303438
+  },
+  {
+   "cue": "crowd_murmur",
+   "asset": "audio/crowd_murmur.wav",
+   "game": "مسابقات المليونير",
+   "fires_when": "the audience lifeline opens, and while its bars fill",
+   "kind": "recorded CC0",
+   "licence": "LICENCE-crowd_murmur.txt",
+   "seconds": 9.8,
+   "bytes": 470478
+  },
+  {
+   "cue": "phone_ring",
+   "asset": "audio/phone_ring.wav",
+   "game": "مسابقات المليونير",
+   "fires_when": "the phone-a-friend lifeline: the friend's phone rings",
+   "kind": "synthesised",
+   "seconds": 2.6,
+   "bytes": 124878
+  },
+  {
+   "cue": "sting_wrong",
+   "asset": "audio/sting_wrong.wav",
+   "game": "مسابقات المليونير",
+   "fires_when": "a wrong answer: two falling notes under the verdict",
+   "kind": "synthesised",
+   "seconds": 1.2,
+   "bytes": 57678
+  },
+  {
+   "cue": "crowd_settle",
+   "asset": "audio/crowd_settle.wav",
+   "game": "مسابقات المليونير",
+   "fires_when": "the poll's bars have filled and the room settles",
+   "kind": "synthesised",
+   "seconds": 1.6,
+   "bytes": 76878
   }
  ],
  "missing": [
   "أطول سلسلة: the slot slide",
-  "مين أنا: the cheer when the word gets through - needs a real crowd cheer, a licensed recording, not synthesis",
+  "مين أنا: the cheer when the word gets through - assets/audio/applause.wav is a real CC0 applause and is the obvious candidate, but nobody has listened to it in that game",
   "أتوبيس: paper slide (the CC0 source I found was too quiet to use), and a palm flat on the table"
  ]
 }

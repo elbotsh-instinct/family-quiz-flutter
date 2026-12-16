@@ -1,0 +1,18 @@
+applause.wav - a real audience applauding.
+
+Source page : https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav
+Original    : Freesound sound 277021 by Sandermotions (mirrored on Wikimedia Commons)
+Author      : Sandermotions
+Licence     : CC0 1.0 Universal (public domain dedication)
+              https://creativecommons.org/publicdomain/zero/1.0/
+Retrieved   : 2026-12-15
+Verified    : licence read from the Wikimedia Commons file metadata, not from a
+              search result (action=query&prop=imageinfo&iiprop=extmetadata)
+
+What CC0 allows: use, modify and redistribute the recording, including inside a
+paid app, with no attribution and no share-alike obligation. Nothing is reserved.
+
+Changes made here: stereo 48 kHz -> mono 24 kHz, peak normalised to -1.5 dBFS.
+
+Changes made for this app: peak normalised to -8 dBFS and kept mono 24 kHz
+16-bit PCM, to sit inside the level band every cue in this folder holds to.

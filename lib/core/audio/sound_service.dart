@@ -96,6 +96,9 @@ enum SoundCue {
   /// The room before it reacts: the audience lifeline is open.
   crowdMurmur,
 
+  /// The room settling: the poll's bars have filled.
+  crowdSettle,
+
   /// A phone ringing: the phone-a-friend lifeline.
   phoneRing,
 
@@ -187,6 +190,7 @@ class SoundService {
     SoundCue.fxWoodenStop: 'assets/audio/ml_fx_wooden_stop.wav',
     SoundCue.applause: 'assets/audio/applause.wav',
     SoundCue.crowdMurmur: 'assets/audio/crowd_murmur.wav',
+    SoundCue.crowdSettle: 'assets/audio/crowd_settle.wav',
     SoundCue.phoneRing: 'assets/audio/phone_ring.wav',
     SoundCue.stingWrong: 'assets/audio/sting_wrong.wav',
   };
@@ -332,6 +336,7 @@ class SoundService {
         case SoundCue.fxPen:
         case SoundCue.fxClick:
         case SoundCue.crowdMurmur:
+        case SoundCue.crowdSettle:
           await HapticFeedback.selectionClick();
         case SoundCue.correct:
         case SoundCue.win:
