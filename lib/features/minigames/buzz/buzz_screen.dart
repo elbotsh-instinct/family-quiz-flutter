@@ -302,12 +302,67 @@ class _BuzzScreenState extends State<BuzzScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  if (game.phase == BuzzPhase.ready)
+                    Expanded(
+                      // One column, spaced evenly: the players, the card, the
+                      // buzzers. Bounded rather than evenly split - an even split
+                      // left a band as tall as the card empty between them, and the
+                      // buzzers grew to more than the card that carries the words.
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          // The explanation badge is 24dp tall in the same corner:
+                          // without this the row was drawn under it and «شوف الشرح»
+                          // sat on the chip's border.
+                          const SizedBox(height: 28),
+                          _readyPlayers(game),
+                          const SizedBox(height: AppSpacing.md),
+                          // The card and the buzzers share what is left, three
+                          // parts to four: bounded instead of hugging, because a
+                          // card that hugs its words on a 915dp phone leaves the
+                          // frame nine tenths background with the objects floating
+                          // in it. The card's own content breathes inside its share
+                          // rather than the screen breathing around the card.
+                          Expanded(flex: 3, child: _readyCard(game)),
+                          const SizedBox(height: AppSpacing.md),
+                          Expanded(
+                            flex: 4,
+                            child: SizedBox(
+                            // Under the card's own height: the controls are the
+                            // second thing you read, not the picture.
+                            // The same height the armed board gives them, because
+                            // they are the same two objects: a player is looking at
+                            // where they will press. Bounding them below that left a
+                            // hole above them; bounding them above it makes the
+                            // controls the picture.
+                            child: Column(
+                              children: <Widget>[
+                                for (int i = 0; i < game.players.length; i++) ...<Widget>[
+                                  if (i > 0) const SizedBox(height: AppSpacing.sm),
+                                  Expanded(
+                                    child: MiniEnterItem(
+                                      index: 2,
+                                      lift: 0.6,
+                                      child: _buzzer(game, i, grow: true),
+                                    ),
+                                  ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   // The countdown is the one screen that asks for a centred numeral
                   // on a full-bleed field by name, and the frame records that as a
                   // decision rather than an accident: FrameAlign.center is why the
                   // fill check stands down here, and the empty band scan is opted out
                   // in the countdown's own test with the same reason.
-                  if (game.phase == BuzzPhase.armed)
+                  if (game.phase == BuzzPhase.ready)
+                    const SizedBox.shrink()
+                  else if (game.phase == BuzzPhase.armed)
                     // The question takes five ninths of the room and the buzzers four:
                     // both are bounded, so a long question on a 320dp phone shrinks its
                     // type instead of pushing the buzzers off the bottom of the phone.
@@ -360,7 +415,11 @@ class _BuzzScreenState extends State<BuzzScreen> {
                     // screen, so it is the thing a short phone would clip.
                     const SizedBox(height: AppSpacing.xs),
                     _answerScoreBar(game),
-                  ] else if (game.phase != BuzzPhase.finished) ...<Widget>[
+                  ] else if (game.phase != BuzzPhase.finished &&
+                      game.phase != BuzzPhase.ready) ...<Widget>[
+                    // Not on ready: the ready composition above already draws the
+                    // players and their buzzers, and this branch drew a second,
+                    // smaller players row underneath them.
                     for (int i = 0; i < game.players.length; i++) ...<Widget>[
                       if (i > 0) const SizedBox(height: AppSpacing.sm),
                       _buzzer(game, i),
@@ -375,43 +434,118 @@ class _BuzzScreenState extends State<BuzzScreen> {
     );
   }
 
+  /// The two players, waiting, in their own colours: the game's own object in
+  /// the space above the card.
+  Widget _readyPlayers(BuzzGame game) {
+    return Row(
+      children: <Widget>[
+        for (int i = 0; i < game.players.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      miniDisplay(game.players[i].name),
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The card that will hold the question, holding the rules, with the action as
+  /// its own bottom band: one container, one edge.
+  Widget _readyCard(BuzzGame game) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: Material(
+        color: AppColors.surfaceRaised.withValues(alpha: 0.9),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(color: AppColors.hairlineStrong),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                ),
+                child: Column(
+                  children: <Widget>[
+                    // The round's own headline at headline size: on the armed
+                    // board the top third is the question, and on ready it is what
+                    // the round is worth. A titleLarge line in a card the height of
+                    // the frame's third is a label, not a headline.
+                    Text(
+                      MinigamesStrings.buzzRules(game.target),
+                      textAlign: TextAlign.center,
+                      style: AppTypography.textTheme.headlineLarge?.copyWith(
+                        color: AppColors.brassSoft,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      MinigamesStrings.buzzRulesHint,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  final BuzzGame? g = _game;
+                  if (g == null) {
+                    return;
+                  }
+                  setState(g.start);
+                },
+                child: Container(
+                  height: 56,
+                  alignment: Alignment.center,
+                  color: AppColors.brass.withValues(alpha: 0.18),
+                  child: Text(
+                    MinigamesStrings.buzzStart,
+                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                      color: AppColors.brassSoft,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _middle(BuzzGame game, {double? maxHeight}) {
     switch (game.phase) {
       case BuzzPhase.ready:
-        // Ready is the game's own object, waiting: the plate that will hold the
-        // question holds the rules instead of being an empty box with a button
-        // in the middle of it, and the two buzzers sit below it dimmed and
-        // unarmed. A player should see what they are about to do before they
-        // press anything - the old ready screen was a rules paragraph above an
-        // empty plate above two bare rows, which read as three unrelated blocks.
-        // Centred, so the plate hugs its own words and the room it does not use
-        // goes to the buzzers below: a plate stretched to the whole band is the
-        // same empty box with the rules pushed into its top third.
-        return Center(
-          child: MiniPlate(
-            radius: AppRadius.xl,
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  MinigamesStrings.buzzRules(game.target),
-                  textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.brassSoft),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  MinigamesStrings.buzzRulesHint,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.bodySmall,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _startButton(),
-              ],
-            ),
-          ),
-        );
+        return const SizedBox.shrink();
       case BuzzPhase.countdown:
         // The numeral is the whole state, so it is sized from the field it is
         // given rather than from the type scale: at a fixed 120 it sat in the
@@ -823,17 +957,6 @@ class _BuzzScreenState extends State<BuzzScreen> {
         ),
       ],
     );
-  }
-
-  Widget _startButton() {
-    return _plainButton(MinigamesStrings.buzzStart, () {
-      final BuzzGame? game = _game;
-      if (game == null) {
-        return;
-      }
-      setState(() {});
-      _runCountdown();
-    }, primary: true);
   }
 
   Widget _plainButton(String label, VoidCallback onTap, {bool primary = false}) {
