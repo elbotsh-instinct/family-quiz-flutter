@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_exit_guard.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_launch_intro.dart';
 import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:material_ui/material_ui.dart';
@@ -159,33 +160,42 @@ class _QuizLaunchPlayerState extends State<QuizLaunchPlayer> {
   @override
   Widget build(BuildContext context) {
     final VideoPlayerController? video = _video;
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        QuizLaunchIntro(
-          picked: widget.picked,
-          rows: widget.rows,
-          short: widget.short,
-          muted: widget.muted,
-          onDone: _finish,
-        ),
-        if (video != null)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ColoredBox(
-                color: AppColors.ink,
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: video.value.size.width,
-                    height: video.value.size.height,
-                    child: VideoPlayer(video),
+    // The intro is the one part of the mode that is its own route: the mode's
+    // guard sits under it, so a back press here used to close the intro without
+    // asking and land the family on the board with the film cut off. It asks
+    // now, in the mode's own words, for as long as the intro is running. Once
+    // it finishes `_done` is set and the route pops straight away, so there is
+    // no moment where the guard holds something with nothing left to keep.
+    return QuizExitGuard(
+      guard: !_done,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          QuizLaunchIntro(
+            picked: widget.picked,
+            rows: widget.rows,
+            short: widget.short,
+            muted: widget.muted,
+            onDone: _finish,
+          ),
+          if (video != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ColoredBox(
+                  color: AppColors.ink,
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox(
+                      width: video.value.size.width,
+                      height: video.value.size.height,
+                      child: VideoPlayer(video),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
