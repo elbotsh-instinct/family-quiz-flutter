@@ -340,10 +340,15 @@ class MiniAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The primary action is the game's own button, so its edge, its fill and its
+    // label take the game's accent; a danger action stays red everywhere,
+    // because that is a fact about what the button does and not about the room.
+    // Read here, in this widget's build, which sits below MiniThemeScope.
+    final Color accent = MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass;
     final Color colour = danger
         ? AppColors.danger
         : primary
-        ? AppColors.brass
+        ? accent
         : AppColors.hairlineStrong;
     return Opacity(
       opacity: onTap == null ? 0.45 : 1,
@@ -351,7 +356,7 @@ class MiniAction extends StatelessWidget {
         color: danger
             ? AppColors.danger.withValues(alpha: 0.16)
             : primary
-            ? AppColors.brass.withValues(alpha: 0.18)
+            ? accent.withValues(alpha: 0.18)
             : AppColors.surfaceHigh,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -386,7 +391,7 @@ class MiniAction extends StatelessWidget {
                       color: danger
                           ? AppColors.cream
                           : primary
-                          ? AppColors.brassSoft
+                          ? accent
                           : AppColors.creamDim,
                       fontSize: (AppTypography.textTheme.titleMedium?.fontSize ?? 16) * scale,
                     ),
@@ -407,13 +412,17 @@ class MiniAction extends StatelessWidget {
 /// cast sprites are illustrations. A pawn drawn from the same tokens as the rest
 /// of the app keeps the mini-games in one visual language.
 class MiniToken extends StatelessWidget {
-  const MiniToken({super.key, required this.size, this.colour = AppColors.brass});
+  const MiniToken({super.key, required this.size, this.colour});
 
   final double size;
-  final Color colour;
+  /// A piece's colour. Null means the game's own colour, read at build time
+  /// below the theme scope; a caller that needs a player's colour passes one, as
+  /// the road does for its two racers.
+  final Color? colour;
 
   @override
   Widget build(BuildContext context) {
+    final Color paint = colour ?? (MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass);
     final double head = size * 0.36;
     final double width = size * 0.7;
     return SizedBox(
@@ -427,7 +436,7 @@ class MiniToken extends StatelessWidget {
             height: head,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: colour,
+              color: paint,
               border: Border.all(color: AppColors.ink, width: 2),
             ),
           ),
@@ -436,7 +445,7 @@ class MiniToken extends StatelessWidget {
             width: width,
             height: size - head - 2,
             decoration: BoxDecoration(
-              color: colour,
+              color: paint,
               border: Border.all(color: AppColors.ink, width: 2),
               borderRadius: BorderRadius.vertical(
                 top: Radius.circular(size * 0.42),
