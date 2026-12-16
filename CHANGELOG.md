@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.17 — every game explains itself, out loud
+
+- Ten spoken explanations in Modern Standard Arabic, one per game and mode, and
+  a way to hear each of them before it is played. The eight mini-games carry
+  «شوف الشرح» on their card in the mini-games list and on their own ready
+  screen; one recording serves both places.
+- كويز العيلة and مسابقات المليونير have their own explanation on a play button
+  on their home card, so the two main games can be heard before they are opened.
+- The explainer is a live sequence, not a video, so the recording is the clock:
+  each beat takes an equal share of the clip and the pictures end when the voice
+  does. A clip that is missing, muted or unplayable leaves the explanation
+  silent, at the pace it always had.
+- The voice stops the moment the explanation is skipped or closed, and the mute
+  switch silences it the way it silences every cue.
+- Less movement keeps the explanation: with reduce motion on, the pictures are
+  drawn at their finished state and the voice still plays. With nothing to hear
+  it ends at once, the way the launch intro does.
+- أتوبيس and مين أنا open with their explanation like the other six, instead of
+  hiding it until somebody found «شوف الشرح».
+- Two captions were teaching the wrong rule and now match the code: الطريق said
+  a wrong answer always walks you back, when the easy tier costs nothing, and
+  أتوبيس said five cells when there are seven categories.
+- The audio is 8.4 MB of WAV and it stays WAV tonight, on purpose: neither of us
+  can hear it, and re-encoding speech nobody has listened to is how a hiss ships.
+  If the app's weight has to come down, the same ten as OGG/Opus are about a
+  tenth of that, and that is a decision to take with the number in front of you.
+- App 0.1.17+18.
+
 ## 0.1.16 — each game in its own colour, and a shorter wait at the start
 
 - The games stop sharing one gold. Every game has had its own accent colour since the rooms went in and no screen painted it: أتوبيس is blue, سؤال السرعة is a red, أتوبيس's paper is blue-grey, الذكر بالدور is a mauve, أطول سلسلة an amber, مين أنا an olive, الطريق a green, صح أو غلط a teal. The topic word, the name chips, the clock ring, the chips and the start button now take the game's own colour, so two games side by side no longer look like the same screen in a different tint.
