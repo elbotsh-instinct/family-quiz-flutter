@@ -1,4 +1,8 @@
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 
 import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,6 +120,53 @@ void main() {
     }
   });
 
+  testWidgets('the studio wipe uncovers the board instead of moving it', (WidgetTester tester) async {
+    // Pixels, not boxes: the whole point of this arrival is that the slot never
+    // moves, so a rect comparison would pass on a board that was simply invisible.
+    late GlobalKey key;
+    Future<double> inkIn(WidgetTester tester, Rect zone) async {
+      final RenderRepaintBoundary boundary =
+          tester.renderObject(find.byKey(key)) as RenderRepaintBoundary;
+      final ui.Image image = (await tester.runAsync(boundary.toImage))!;
+      final ByteData? data = await tester.runAsync<ByteData?>(
+        () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+      );
+      final Uint8List px = data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      int ink = 0;
+      for (int y = zone.top.ceil(); y < zone.bottom.floor(); y++) {
+        final List<double> row = <double>[
+          for (int x = 0; x < image.width; x++)
+            0.2126 * px[(y * image.width + x) * 4] +
+                0.7152 * px[(y * image.width + x) * 4 + 1] +
+                0.0722 * px[(y * image.width + x) * 4 + 2],
+        ];
+        final List<double> sorted = <double>[...row]..sort();
+        final double background = sorted[sorted.length ~/ 2];
+        for (int x = zone.left.ceil(); x < zone.right.floor(); x++) {
+          if (row[x] > background + 30) {
+            ink++;
+          }
+        }
+      }
+      return ink / (zone.width * zone.height);
+    }
+
+    key = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(key: key, child: board(gameId: 'tf')));
+    await tester.pump(const Duration(milliseconds: 120));
+    final Rect early = tester.getRect(find.byKey(const Key('slot.2')));
+    final double earlyInk = await inkIn(tester, early);
+    await tester.pump(const Duration(milliseconds: 2000));
+    final Rect late = tester.getRect(find.byKey(const Key('slot.2')));
+    final double lateInk = await inkIn(tester, late);
+
+    expect(early, late, reason: 'the wipe moved the board: $early then $late');
+    expect(earlyInk, lessThan(lateInk * 0.75),
+        reason: 'the board was not uncovered progressively: '
+            '${(earlyInk * 100).toStringAsFixed(1)}% ink at 200ms against '
+            '${(lateInk * 100).toStringAsFixed(1)}% at the end');
+  });
+
   testWidgets('no two games arrive the same way', (WidgetTester tester) async {
     final Map<String, List<double>> profiles = <String, List<double>>{};
     for (final String id in kMiniMotion.keys) {
@@ -132,7 +183,13 @@ void main() {
       debugPrint('PROFILE $id peak ${velocities.reduce(max).toStringAsFixed(3)} px/ms');
     }
 
-    final List<String> ids = profiles.keys.toList();
+    // «صح/غلط» has no translation at all to compare: its arrival is a clip that
+    // sweeps the board open, so its slot never moves and its profile is zeros.
+    // That is its identity, and it is asserted on its own below rather than
+    // folded into a pairwise test that can only see movement.
+    expect(profiles['tf']!.every((double v) => v == 0), isTrue,
+        reason: 'the studio wipe moves the board instead of uncovering it');
+    final List<String> ids = profiles.keys.where((String id) => id != 'tf').toList();
     for (int i = 0; i < ids.length; i++) {
       for (int j = i + 1; j < ids.length; j++) {
         final List<double> a = profiles[ids[i]]!;
