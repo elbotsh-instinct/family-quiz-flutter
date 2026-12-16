@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.15 — the round stops disappearing under a thumb
+
+- A back gesture asks before it takes a round. On the board or on a question, back now says what is at
+  stake and waits; on the setup screen nothing has started yet, so back goes home as it always did.
+- A lifeline asks before it is spent. One tap under a thumb used to cost the help he was saving for
+  the eleventh question; now the medal asks «تمام، استخدمها» first.
+- الطريق has a clock. Every question in the road has 30 seconds, in the same ring as the other games,
+  and running it out costs the step the way a wrong answer does.
+- سؤال السرعة reads better. The question sits on its own card instead of inside an oval that cut the
+  first and last line of the longest question in the bank, and the answer has a card of its own
+  sitting right on top of صح and غلط instead of a band above them.
+- صح أو غلط بالسرعة is calmer. The verdict lands on the desk at the game's own beat instead of fading
+  in, the statement is set at the desk's weight, and the line that used to run under «يوسف» is gone:
+  the player's row is solid now instead of see-through.
+- Numbers from the bank show in Arabic-Indic on every mini-game screen. A question or an answer that
+  arrived with a Western digit used to print it as it came.
+- A small phone holds the question card. On a 320 screen the road's card used to run past the edge
+  with the last option half off it; it closes inside the screen now, with room under it.
+- The clock names itself under the ring, so a countdown is a countdown and not a number.
+- App 0.1.15+16, same release key as 0.1.14.
+
 ## 0.1.14 — every game sounds like itself, and sits in its own room
 
 - Sound is the headline. Eighteen effects now play where they belong: a palm lands on the desk when a
