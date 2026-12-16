@@ -573,6 +573,12 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
             child: HostFigure(
               beat: _hostBeat(),
               height: hostHeight,
+              // The set steps back and the host with it. The plate the player
+              // is reading is not in this tree, and a test holds that at the
+              // locked beat: nothing above the question's text takes light
+              // away. Capping this at 35% is one line if a player ever says the
+              // screen goes too dark; it is 50% because that reading was
+              // checked against the silence golden and did not hold.
               opacity: 1 - _dim.value * 0.5,
             ),
           ),
