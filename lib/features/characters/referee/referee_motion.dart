@@ -240,6 +240,56 @@ abstract final class RefereeStances {
     mouthSmile: -0.9,
   );
 
+  /// Nobody answered. Open at both hands, chin up, shoulders lifted: a shrug,
+  /// not a slump. Deliberately the opposite silhouette to [defeat] and [wrong],
+  /// which both fold downward.
+  static final RefereePose timeout = idle.copyWith(
+    lean: 0.4,
+    lift: 1,
+    spineBend: -1,
+    headPitch: -5,
+    headTilt: 5,
+    headTurn: -4,
+    nearShoulder: 58,
+    nearElbow: 26,
+    nearWrist: -22,
+    farShoulder: 56,
+    farElbow: 24,
+    farWrist: 22,
+    cardShow: 0.85,
+    cardAngle: -26,
+    browRaise: 0.8,
+    browAngle: 0.55,
+    eyeOpen: 1.05,
+    mouthSmile: -0.25,
+    mouthOpen: 0.08,
+    mouthWidth: 0.9,
+  );
+
+  /// The other team takes the points. He points across the room with the near
+  /// arm and lifts the card in the far hand, and the whole body leans after the
+  /// point. The only stance that sends a limb out to the side rather than up.
+  static final RefereePose steal = idle.copyWith(
+    lean: -4.2,
+    shift: -3,
+    spineBend: -2,
+    headTurn: -16,
+    headTilt: -5,
+    headPitch: 2,
+    nearShoulder: 104,
+    nearElbow: 8,
+    nearWrist: 0,
+    farShoulder: 74,
+    farElbow: 34,
+    cardShow: 1,
+    cardRed: 0,
+    cardAngle: 26,
+    browRaise: 0.45,
+    browAngle: -0.25,
+    mouthSmile: 0.55,
+    mouthOpen: 0.3,
+  );
+
   /// The spare pose: chin in hand, eyes up, card behind his back.
   static final RefereePose thinking = idle.copyWith(
     lean: 0.8,
@@ -278,7 +328,76 @@ abstract final class RefereeClips {
         RefereeReaction.celebrate => celebrate,
         RefereeReaction.defeat => defeat,
         RefereeReaction.thinking => thinking,
+        RefereeReaction.timeout => timeout,
+        RefereeReaction.steal => steal,
       };
+
+  /// Time runs out. A glance up at the clock, then the shrug arrives: the hands
+  /// turn over in 120 ms and the shoulders lift with them, then one small
+  /// settle so the shrug has weight rather than being a switch.
+  static final RefereeClip timeout = RefereeClip(
+    reaction: RefereeReaction.timeout,
+    duration: const Duration(milliseconds: 1250),
+    stance: RefereeStances.timeout,
+    breathSeconds: 3.4,
+    keys: <RefereeKey>[
+      const RefereeKey(0, RefereeStances.idle),
+      RefereeKey(
+        0.14,
+        RefereeStances.idle.copyWith(headPitch: -9, eyeOpen: 1.15, browRaise: 0.7, lift: 0.5),
+        curve: Curves.easeOut,
+      ),
+      RefereeKey(
+        0.30,
+        RefereeStances.timeout.copyWith(lift: 3, nearShoulder: 50, farShoulder: 48, squash: 1.02),
+        curve: Curves.easeOutQuint,
+      ),
+      RefereeKey(
+        0.42,
+        RefereeStances.timeout.copyWith(lift: 1, nearShoulder: 62, farShoulder: 60),
+        curve: Curves.easeOutBack,
+      ),
+      RefereeKey(0.62, RefereeStances.timeout, curve: Curves.easeOut),
+      RefereeKey(1, RefereeStances.timeout, curve: Curves.easeOut),
+    ],
+  );
+
+  /// The steal. The near arm pulls back for 80 ms, then throws out to the side
+  /// and slightly past its target before it settles, and the head goes after
+  /// the point. The card is up before the arm lands, so the two read as one
+  /// statement rather than two gestures.
+  static final RefereeClip steal = RefereeClip(
+    reaction: RefereeReaction.steal,
+    duration: const Duration(milliseconds: 1450),
+    stance: RefereeStances.steal,
+    breathSeconds: 3.1,
+    keys: <RefereeKey>[
+      const RefereeKey(0, RefereeStances.idle),
+      RefereeKey(
+        0.08,
+        RefereeStances.idle.copyWith(
+          nearShoulder: 26,
+          nearElbow: 24,
+          headTurn: 4,
+          squash: 0.97,
+          hipDrop: 4,
+        ),
+        curve: Curves.easeOut,
+      ),
+      RefereeKey(
+        0.26,
+        RefereeStances.steal.copyWith(nearShoulder: 118, farShoulder: 80, lean: -5.6, cardAngle: 34),
+        curve: Curves.easeOutQuint,
+      ),
+      RefereeKey(
+        0.38,
+        RefereeStances.steal.copyWith(nearShoulder: 98, lean: -3.2),
+        curve: Curves.easeOut,
+      ),
+      RefereeKey(0.58, RefereeStances.steal, curve: Curves.easeOutBack),
+      RefereeKey(1, RefereeStances.steal, curve: Curves.easeOut),
+    ],
+  );
 
   /// No clip: the stance plus the breath layer, for ever.
   static const RefereeClip idle = RefereeClip(
