@@ -467,7 +467,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
           builder: (BuildContext context, BoxConstraints room) {
             final bool tight = room.maxHeight < 620;
             // A short phone closes its gaps before it loses a block.
-            final double gap = tight ? AppSpacing.xs : AppSpacing.sm;
+            // A short phone closes its gaps before it loses a block: at 2 dp the
+            // five blocks fit a 320x568 play area, at 4 dp they were 4.4 dp over.
+            final double gap = tight ? 2 : AppSpacing.sm;
             // The clock is the other object in the prompt band: on a tall phone
             // it grows with the room so it reads as a timer across the table
             // instead of a small ring beside the letter.
@@ -508,7 +510,18 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // screen sits at 24.3% with a largest band of 4%, and pushing the
             // total lower means either breaking the fill rule or moving the
             // freed height into a band somewhere else.
-            final double zoneHeight = zoneContent * 1.3;
+            // The 1.3x cap only exists to absorb slack. On a short phone there is
+            // no slack, and two halves at 1.3x were 308 dp of a 516 dp play area:
+            // that is what pushed the ladder out of the layout at 320x568 and
+            // overflowed the column by 48 dp.
+            // 160 dp is the ceiling a half may be: past it the plate is taller
+            // than the name and controls inside it, which is the dead space the
+            // screen was cleaned of once already. 1.3x content and that ceiling
+            // give 81.6% fill here, and the ladder takes whatever the ceiling
+            // leaves unspent.
+            final double zoneHeight = tight
+                ? zoneContent
+                : (zoneContent * 1.3).clamp(zoneContent, 160.0);
             final Widget clock = SizedBox(
               height: clockRow,
               child: Center(
@@ -549,9 +562,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                           clockRow -
                           (gap * 4 + 64 + zoneHeight * 2 + 82 + 40) -
                           42)
-                        .clamp(110.0, 184.0)
+                        .clamp(tight ? 50.0 : 110.0, 184.0)
                   : (room.maxHeight - clockRow - (gap * 4 + 64 + zoneHeight * 2 + 82 + 40) - 60)
-                        .clamp(110.0, 260.0),
+                        .clamp(tight ? 50.0 : 110.0, 260.0),
             );
             return Padding(
               // The far player's half is turned half a turn, so its name sits at
@@ -601,9 +614,19 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // cannot see it. What is left over goes into one band under
                   // the header: a single band at the top reads as a margin, a
                   // hole in the middle reads as a mistake.
-                  SizedBox(height: zoneHeight, child: _zone(game, 0)),
+                  // On a short phone each half is its own content. The 1.3x cap
+                  // exists to absorb slack, and at 320x568 there is none: the
+                  // halves at 1.3x were 4.4 dp taller than the phone allowed and
+                  // the stripes landed on the far player's half.
+                  if (tight)
+                    _zone(game, 0)
+                  else
+                    SizedBox(height: zoneHeight, child: _zone(game, 0)),
                   SizedBox(height: gap),
-                  SizedBox(height: zoneHeight, child: _zone(game, 1)),
+                  if (tight)
+                    _zone(game, 1)
+                  else
+                    SizedBox(height: zoneHeight, child: _zone(game, 1)),
                 ],
               ),
             );
@@ -747,7 +770,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         // the plate's own surface under it, which is the fault this pass is
         // fixing one level down.
         final double height = compact
-            ? 40
+            // A short phone gets a 34 dp rung rather than a 40 dp one: with the
+            // clock on its own row the five blocks were 4.4 dp taller than a
+            // 320x568 play area, and the rung is the block that can give.
+            ? 34
             : (box.maxHeight.isFinite
                   ? (box.maxHeight - 34).clamp(48.0, 300.0)
                   : 48);
