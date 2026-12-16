@@ -258,6 +258,54 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _friendPulse.value = 0;
   }
 
+  /// Asks before a lifeline goes. The medal is one tap under a thumb and there
+  /// is one of each, so a mis-tap costs the help the player saved for the
+  /// eleventh question. «علّمت والسكور واقف» was the same complaint in the quiz:
+  /// a tap that spends something the player did not mean to spend.
+  Future<void> _askLifeline(MillionaireLifeline lifeline) async {
+    final String medal = switch (lifeline) {
+      MillionaireLifeline.fiftyFifty || MillionaireLifeline.choices => MillionaireStrings.lfFifty,
+      MillionaireLifeline.audience => MillionaireStrings.lfAudience,
+      MillionaireLifeline.phone => MillionaireStrings.lfPhone,
+      MillionaireLifeline.change => MillionaireStrings.lfChange,
+      MillionaireLifeline.hint => MillionaireStrings.lfHint,
+    };
+    final bool? use = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          backgroundColor: MillionairePalette.navy,
+          title: Text(
+            MillionaireStrings.lfConfirmTitle(medal),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: MillionairePalette.cream,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          content: Text(
+            MillionaireStrings.lfConfirmBody,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: MillionairePalette.cream,
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(MillionaireStrings.lfConfirmCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(MillionaireStrings.lfConfirmUse),
+            ),
+          ],
+        );
+      },
+    );
+    if (use == true && mounted) {
+      _useLifeline(lifeline);
+    }
+  }
+
   /// Spends a lifeline. The engine owns what it does; this owns the moment it
   /// is spent, which is the part the player remembers: the host says the help
   /// is gone, and the medal walks its strike line out.
@@ -698,7 +746,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
                 lifelines: _game.lifelines,
                 isUsed: _game.isUsed,
                 enabled: !locked,
-                onUse: _useLifeline,
+                onUse: (MillionaireLifeline lifeline) => unawaited(_askLifeline(lifeline)),
               ),
       ),
       Positioned(

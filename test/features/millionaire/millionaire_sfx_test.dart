@@ -6,6 +6,7 @@ import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/millionaire_sfx.dart';
+import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/millionaire_timing.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_medal_row.dart';
@@ -109,6 +110,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
+    await tester.pump();
+    // A lifeline asks before it spends: answer the confirm the medal puts up.
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
     await tester.pump();
 
     expect(sfx.cues, contains(MillionaireCue.lifeline));

@@ -70,6 +70,14 @@ abstract final class MillionaireStrings {
   static const String lfFifty = 'النصف';
   static const String lfAudience = 'الجمهور';
   static const String lfPhone = 'صديق';
+
+  /// There is one of each lifeline and the medal sits under a thumb, so a tap
+  /// asks before it spends. The title names the medal, the body says the one
+  /// thing that matters: it does not come back.
+  static String lfConfirmTitle(String medal) => 'تستخدم «$medal»؟';
+  static const String lfConfirmBody = 'الوسيلة بتتصرف على السؤال ده، ومفيش تانية مكانها.';
+  static const String lfConfirmUse = 'تمام، استخدمها';
+  static const String lfConfirmCancel = 'لأ';
   static const String phoneTitle = 'صاحبك بيقول';
   static const String phoneLead = 'صاحبك بيقول:';
   static const String hostLabel = 'المذيع';

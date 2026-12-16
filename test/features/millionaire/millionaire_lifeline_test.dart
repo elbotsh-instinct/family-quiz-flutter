@@ -78,6 +78,9 @@ void main() {
     final MillionaireQuestion question = game.question!;
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.fiftyFifty)).first);
     await tester.pump();
+    // A lifeline asks before it spends: answer the confirm the medal puts up.
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+    await tester.pump();
     // A live studio never settles: advance the clock by a second instead of
     // waiting for a quiet tree that no longer exists.
     await tester.pump(const Duration(seconds: 1));
@@ -100,6 +103,9 @@ void main() {
     final MillionaireGame game = await pumpScreen(tester);
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
     await tester.pump();
+    // A lifeline asks before it spends: answer the confirm the medal puts up.
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+    await tester.pump();
     // A live studio never settles: advance the clock by a second instead of
     // waiting for a quiet tree that no longer exists.
     await tester.pump(const Duration(seconds: 1));
@@ -117,6 +123,9 @@ void main() {
   testWidgets('the friend says one answer out loud', (WidgetTester tester) async {
     final MillionaireGame game = await pumpScreen(tester);
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.phone)).first);
+    await tester.pump();
+    // A lifeline asks before it spends: answer the confirm the medal puts up.
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
     await tester.pump();
     // A live studio never settles: advance the clock by a second instead of
     // waiting for a quiet tree that no longer exists.
@@ -142,6 +151,9 @@ void main() {
     final String before = game.question!.prompt;
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.change)).first);
     await tester.pump();
+    // A lifeline asks before it spends: answer the confirm the medal puts up.
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+    await tester.pump();
     // A live studio never settles: advance the clock by a second instead of
     // waiting for a quiet tree that no longer exists.
     await tester.pump(const Duration(seconds: 1));
@@ -154,6 +166,9 @@ void main() {
   testWidgets('a spent lifeline is the host saying the help is gone', (WidgetTester tester) async {
     final MillionaireGame game = await pumpScreen(tester);
     await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
+    await tester.pump();
+    // A lifeline asks before it spends: answer the confirm the medal puts up.
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
     await tester.pump();
 
     // One of the three lines, with the player's name already in it.
@@ -237,5 +252,37 @@ void main() {
             '«$label» is cut on the glass — the words on the medal are not the words in the file',
       );
     }
+  });
+
+  // The medal is one tap under a thumb and there is one of each lifeline. A
+  // mis-tap used to spend it with nothing asked, which is the same complaint as
+  // «علّمت والسكور واقف» in the quiz: a tap that costs something the player did
+  // not mean to spend.
+  testWidgets('الوسيلة بتسأل قبل ما تتصرف', (WidgetTester tester) async {
+    final MillionaireGame game = await pumpScreen(tester);
+
+    await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
+    await tester.pump();
+    expect(find.text(MillionaireStrings.lfConfirmUse), findsOneWidget, reason: 'السؤال ظهر');
+    expect(
+      game.isUsed(MillionaireLifeline.audience),
+      isFalse,
+      reason: 'لسه ما اتصرفتش قبل ما نأكد',
+    );
+
+    await tester.tap(find.text(MillionaireStrings.lfConfirmCancel));
+    await tester.pump();
+    expect(
+      game.isUsed(MillionaireLifeline.audience),
+      isFalse,
+      reason: '«لأ» معناها الوسيلة لسه في إيده',
+    );
+    expect(game.audience, isNull, reason: 'ومفيش تصويت حصل');
+
+    await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
+    await tester.pump();
+    await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+    await tester.pump();
+    expect(game.isUsed(MillionaireLifeline.audience), isTrue, reason: '«تمام» معناها تتصرف');
   });
 }

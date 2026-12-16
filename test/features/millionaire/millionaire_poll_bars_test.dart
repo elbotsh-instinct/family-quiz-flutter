@@ -70,6 +70,9 @@ void main() {
       final MillionaireGame game = await open(tester);
       await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
       await tester.pump();
+      // A lifeline asks before it spends: answer the confirm the medal puts up.
+      await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+      await tester.pump();
       expect(game.audience, isNotNull, reason: 'the tap spent the lifeline');
       expect(
         find.byWidgetPredicate((Widget w) => w is Text && (w.data ?? '').endsWith('٪')),
@@ -95,6 +98,9 @@ void main() {
     testWidgets('the host reads the shape of the vote, not the rung', (WidgetTester tester) async {
       final MillionaireGame game = await open(tester);
       await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.audience)).first);
+      await tester.pump();
+      // A lifeline asks before it spends: answer the confirm the medal puts up.
+      await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
       await tester.pump();
       await tester.pump(MillionaireTiming.audienceGrow);
       await tester.pump(MillionaireTiming.audienceStagger * 3);

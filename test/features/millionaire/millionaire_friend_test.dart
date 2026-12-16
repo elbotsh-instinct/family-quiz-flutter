@@ -110,6 +110,9 @@ void main() {
 
       await tester.tap(find.text(MillionaireMedalRow.labelOf(MillionaireLifeline.phone)).first);
       await tester.pump();
+      // A lifeline asks before it spends: answer the confirm the medal puts up.
+      await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+      await tester.pump();
       expect(game.friendCall, isNotNull, reason: 'the tap made the call');
 
       final Finder note = find.byWidgetPredicate(
