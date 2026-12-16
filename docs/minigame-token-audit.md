@@ -382,7 +382,7 @@ Ordered by how much of the screen's look it changes per line of edit:
    replacement is `MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass`.
    المزايدة is the one screen where the value is brass already, so its 18 lines
    are a rename with no visible change and can be done last or not at all.
-2. **The corners.** 25 lines across the seven screens, 22 of which differ from
+2. **The corners.** 29 lines across the seven screens, 22 of which differ from
    the theme's corner. Most are `AppRadius.md` on a plate or a chip that should be
    the game's shape. This is the difference between a screen that reads as themed
    and one that does not.
