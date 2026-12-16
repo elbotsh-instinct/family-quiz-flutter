@@ -39,10 +39,20 @@ sealed class UpdateDownload {
 
 /// Bytes arriving. [total] is null when the server did not say how many.
 class UpdateDownloadProgress extends UpdateDownload {
-  const UpdateDownloadProgress({required this.received, required this.total});
+  const UpdateDownloadProgress({
+    required this.received,
+    required this.total,
+    this.restarted = false,
+  });
 
   final int received;
   final int? total;
+
+  /// The server refused to continue from the bytes already on disk and is
+  /// sending the whole file again. It is said out loud rather than hidden: a
+  /// download that starts at zero with no explanation is the old behaviour, and
+  /// the person pressing the button cannot tell the two apart.
+  final bool restarted;
 
   double? get fraction => total == null || total == 0 ? null : received / total!;
 
@@ -282,6 +292,42 @@ class UpdateDownloader {
     };
   }
 
+  /// Deletes partial downloads that belong to a version the manifest no longer
+  /// offers, and returns how many bytes it freed.
+  ///
+  /// A partial is named after the hash of the asset it was fetching, so a
+  /// superseded version's partial can never be resumed and is only disk. It is
+  /// called after a download is proven, never during one, and it always keeps
+  /// [keep]'s own file.
+  Future<int> cleanStale(UpdateAsset keep) async {
+    final Directory folder = await directory();
+    if (!folder.existsSync()) {
+      return 0;
+    }
+    final String keepName = 'family-quiz-${keep.sha256.substring(0, 12)}.apk';
+    int freed = 0;
+    await for (final FileSystemEntity entity in folder.list(followLinks: false)) {
+      if (entity is! File) {
+        continue;
+      }
+      final String name = entity.uri.pathSegments.last;
+      if (!name.startsWith('family-quiz-') || !name.endsWith('.apk') || name == keepName) {
+        continue;
+      }
+      final int size = await entity.length();
+      try {
+        await entity.delete();
+        freed += size;
+      } on Object catch (error) {
+        debugPrint('update: could not remove $name ($error)');
+      }
+    }
+    if (freed > 0) {
+      debugPrint('update: freed ${_mb(freed)} MB of partial downloads');
+    }
+    return freed;
+  }
+
   /// Runs the download. Emits progress, then exactly one terminal state.
   ///
   /// A transfer that stops partway leaves its bytes on disk, and the next
@@ -321,6 +367,9 @@ class UpdateDownloader {
             // the partial is written over rather than appended to. It stays on
             // disk until the new copy is complete, and is only replaced at the
             // moment the write starts.
+            if (have > 0) {
+              yield UpdateDownloadProgress(received: 0, total: asset.bytes, restarted: true);
+            }
             have = 0;
           }
         } else {
@@ -343,6 +392,7 @@ class UpdateDownloader {
           received = have;
         }
         bool oversized = false;
+        int sinceFlush = 0;
         await for (final List<int> chunk in bytes) {
           received += chunk.length;
           if (received > total) {
@@ -354,6 +404,15 @@ class UpdateDownloader {
           }
           digest.add(chunk);
           sink.add(chunk);
+          // Flushed every 4 MB so a kill loses at most that much rather than
+          // everything since the stream started. A flush here empties the write
+          // buffer; it does not fsync, so it costs a syscall and not a disk
+          // round trip.
+          sinceFlush += chunk.length;
+          if (sinceFlush >= 4 * 1024 * 1024) {
+            await sink.flush();
+            sinceFlush = 0;
+          }
           yield UpdateDownloadProgress(received: received, total: total);
         }
         if (oversized) {

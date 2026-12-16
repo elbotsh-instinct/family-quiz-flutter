@@ -179,6 +179,42 @@ void main() {
     final List<int> written = await ready.file.readAsBytes();
     expect(sha256.convert(written).toString(), sha,
         reason: 'a restarted download is still a whole file');
+
+    // And it says so. A bar that falls back to zero in silence is what the
+    // broken updater looked like, and the person pressing the button cannot
+    // tell the two apart.
+    expect(
+      steps.whereType<UpdateDownloadProgress>().any((UpdateDownloadProgress p) => p.restarted),
+      isTrue,
+      reason: 'the restart from zero has to be visible, not silent',
+    );
+  });
+
+  test('a partial for a version the manifest no longer offers is deleted, the current one kept', () async {
+    final Uri url = Uri.parse('http://127.0.0.1:${server.port}/app-release.apk');
+    final UpdateAsset asset = UpdateAsset(url: url, sha256: sha, bytes: payload.length);
+    final File current = File('${folder.path}/family-quiz-${sha.substring(0, 12)}.apk');
+    final File stale = File('${folder.path}/family-quiz-aaaaaaaaaaaa.apk');
+    final File stale2 = File('${folder.path}/family-quiz-bbbbbbbbbbbb.apk');
+    final File other = File('${folder.path}/notes.txt');
+    await current.writeAsBytes(Uint8List(1000));
+    await stale.writeAsBytes(Uint8List(2000));
+    await stale2.writeAsBytes(Uint8List(3000));
+    await other.writeAsString('keep me');
+
+    final UpdateDownloader downloader = UpdateDownloader(
+      directory: () async => folder,
+      open: (Uri target) => const Stream<List<int>>.empty(),
+      openFrom: (Uri target, int from) async =>
+          const ApkRangeResponse(honoured: true, bytes: Stream<List<int>>.empty()),
+    );
+    final int freed = await downloader.cleanStale(asset);
+
+    expect(freed, 5000, reason: 'it reports what it removed');
+    expect(current.existsSync(), isTrue, reason: 'the file for the offered version is never removed');
+    expect(stale.existsSync(), isFalse);
+    expect(stale2.existsSync(), isFalse);
+    expect(other.existsSync(), isTrue, reason: 'nothing outside family-quiz-*.apk is touched');
   });
 }
 

@@ -56,17 +56,32 @@ class UpdateOffer extends UpdateView {
 }
 
 class UpdateDownloading extends UpdateView {
-  const UpdateDownloading({required this.received, required this.total, this.verifying = false});
+  const UpdateDownloading({
+    required this.received,
+    required this.total,
+    this.verifying = false,
+    this.restarted = false,
+  });
 
   final int received;
   final int total;
   final bool verifying;
+
+  /// The server would not continue from the bytes already on disk, so this
+  /// download starts again from the beginning. Said out loud: a bar that jumps
+  /// back to zero with no explanation is exactly what the old broken updater
+  /// looked like, and the person pressing the button cannot tell them apart.
+  final bool restarted;
 
   double get fraction => total == 0 ? 0 : received / total;
 
   @override
   String get message => verifying
       ? 'بنتأكد من الملف…'
+      : restarted
+      ? 'السيرفر مش راضي يكمّل التحميل، فبنبدأ من الأول · '
+            '${(received / (1024 * 1024)).toStringAsFixed(1)} من '
+            '${(total / (1024 * 1024)).toStringAsFixed(1)} ميجا'
       : 'بننزّل التحديث · ${(received / (1024 * 1024)).toStringAsFixed(1)} من '
             '${(total / (1024 * 1024)).toStringAsFixed(1)} ميجا';
 }
@@ -144,6 +159,11 @@ class UpdateController extends ChangeNotifier {
   StreamSubscription<UpdateDownload>? _subscription;
   bool _disposed = false;
 
+  /// Whether this download had to start again from zero because the server
+  /// would not continue it. Held for the whole attempt so the line stays put
+  /// instead of flickering back on the next progress event.
+  bool _restartedThisDownload = false;
+
   UpdateView get view => _view;
 
   bool get canDownload => _view is UpdateOffer;
@@ -205,6 +225,7 @@ class UpdateController extends ChangeNotifier {
     }
     final UpdateAsset asset = last.asset;
     final int total = asset.bytes;
+    _restartedThisDownload = false;
     _show(UpdateDownloading(received: 0, total: total));
     await _subscription?.cancel();
     final Completer<void> done = Completer<void>();
@@ -213,12 +234,34 @@ class UpdateController extends ChangeNotifier {
         .listen(
           (UpdateDownload step) {
             switch (step) {
-              case UpdateDownloadProgress(:final int received):
-                _show(UpdateDownloading(received: received, total: total));
+              case UpdateDownloadProgress(:final int received, :final bool restarted):
+                _show(
+                  UpdateDownloading(received: received, total: total, restarted: restarted),
+                );
+                if (restarted) {
+                  _restartedThisDownload = true;
+                }
               case UpdateDownloadVerifying():
-                _show(UpdateDownloading(received: total, total: total, verifying: true));
+                _show(
+                  UpdateDownloading(
+                    received: total,
+                    total: total,
+                    verifying: true,
+                    restarted: _restartedThisDownload,
+                  ),
+                );
               case UpdateReadyToInstall(:final AppVersion version):
                 _show(UpdateReady(version, file: step.file));
+                // The proven file is the only partial worth keeping: anything
+                // else in the folder belongs to a version the manifest no
+                // longer offers and can never be resumed.
+                unawaited(
+                  downloader.cleanStale(asset).then((int freed) {
+                    if (freed > 0) {
+                      debugPrint('update: removed ${(freed / (1024 * 1024)).toStringAsFixed(1)} MB of stale partials');
+                    }
+                  }),
+                );
               case UpdateDownloadFailed():
                 _show(UpdateFailed(step.message, corrupt: step.corrupt));
             }

@@ -220,6 +220,63 @@ void main() {
     _expectNoCompleteApk(folder, _payload.length);
   });
 
+  test('a server that will not continue says so instead of restarting in silence', () async {
+    // This server answers every request with 200 and the whole body, Range or
+    // no Range: the case where the app cannot resume. The bytes are still
+    // correct in the end, but a bar that falls back to zero without a word is
+    // what the broken updater looked like, so the line has to change.
+    server.routes['/app.apk'] = _Route(_payload);
+    final UpdateController subject = UpdateController(
+      current: AppVersion.parse('0.1.3'),
+      checker: UpdateChecker(
+        fetcher: _StaticFetcher(
+          _manifest(version: '0.1.4', url: server.url('/app.apk'), bytes: _payload),
+        ),
+        manifestUrl: Uri.parse('https://example.test/update.json'),
+        current: AppVersion.parse('0.1.3'),
+        abi: 'arm64-v8a',
+      ),
+      downloader: UpdateDownloader(
+        directory: () async => folder,
+        open: UpdateDownloader.httpOpener(),
+        openFrom: UpdateDownloader.httpOpenerFrom(),
+        attempts: 1,
+      ),
+      installer: _RecordingInstaller(),
+    );
+    addTearDown(subject.dispose);
+
+    // A partial from an earlier attempt, so there is something to continue.
+    final File partial = File(
+      '${folder.path}/family-quiz-${sha256.convert(_payload).toString().substring(0, 12)}.apk',
+    );
+    await partial.writeAsBytes(_payload.sublist(0, 1000));
+
+    // A partial left behind by a version the manifest no longer offers.
+    final File stale = File('${folder.path}/family-quiz-000000000000.apk');
+    await stale.writeAsBytes(List<int>.filled(2048, 3));
+
+    final List<String> seen = <String>[];
+    subject.addListener(() => seen.add(subject.view.message));
+
+    await subject.check();
+    await subject.download();
+    // The cleanup runs when the download is proven; give its future a turn.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(subject.view, isA<UpdateReady>(), reason: 'the file is still whole and proven');
+    expect(
+      stale.existsSync(),
+      isFalse,
+      reason: 'a partial for a version the manifest no longer offers is only disk',
+    );
+    expect(
+      seen.any((String line) => line.contains('مش راضي يكمّل')),
+      isTrue,
+      reason: 'the restart from zero was silent: $seen',
+    );
+  });
+
   test('a file of the right name and the wrong size is refused', () async {
     final List<int> short = _payload.sublist(0, 100);
     server.routes['/app.apk'] = _Route(short);
