@@ -5,6 +5,7 @@ import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
+import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_lozenge.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_medal_row.dart';
@@ -187,7 +188,14 @@ void main() {
       final Finder button = find.byKey(Key('lifeline.${lifeline.name}'));
       expect(button, findsOneWidget, reason: '${lifeline.name} is not on the glass');
       await tester.tap(button);
+      // The question screen never settles: it has a clock on it. Fixed pumps,
+      // long enough for the dialog to arrive and to leave.
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // A lifeline asks first: one tap under a thumb and there is one of each.
+      await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(fresh.isUsed(lifeline), isTrue, reason: '${lifeline.name} did not respond to a press');
     }
   });
