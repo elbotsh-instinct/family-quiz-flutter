@@ -15,7 +15,7 @@ abstract final class AppInfo {
   static const String version = String.fromEnvironment('APP_VERSION', defaultValue: '0.2.0');
 
   /// The build number pubspec.yaml declares after the `+`, e.g. `20`.
-  static const String build = String.fromEnvironment('APP_BUILD', defaultValue: '22');
+  static const String build = String.fromEnvironment('APP_BUILD', defaultValue: '24');
 
   static const String versionLabel = 'v$version';
 }
