@@ -14,22 +14,22 @@ library;
 
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/widgets/character_sprite.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_backdrop.dart';
-import 'package:family_quiz/features/quiz/widgets/quiz_launch_intro.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_medal_row.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_explain_stage.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_launch_intro.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_timer_ring.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
 import '../support/test_harness.dart';
+
+
 
 const Key _shot = Key('sweep.shot');
 
