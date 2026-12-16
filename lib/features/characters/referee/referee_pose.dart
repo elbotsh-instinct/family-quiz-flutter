@@ -40,7 +40,17 @@ enum RefereeReaction {
   defeat('خسارة'),
 
   /// The spare pose: chin in hand, eyes up, card behind his back.
-  thinking('تفكير');
+  thinking('تفكير'),
+
+  /// The clock ran out and nobody answered. Palms up, shoulders up, chin up:
+  /// the only reaction whose silhouette is open at both hands, which is what
+  /// separates it from [wrong] (head down, shoulders dropped) at 115 px.
+  timeout('انتهى الوقت'),
+
+  /// The other team took the points. One arm out and across the room, the card
+  /// already up in the other hand, the whole body leaning that way: the only
+  /// reaction that points away from the player.
+  steal('سرقة');
 
   const RefereeReaction(this.label);
 

@@ -66,7 +66,12 @@ class QuizBoardScreen extends StatelessWidget {
             // in tile height, not in rows: see [hostHeight] for the cap that
             // keeps every row on the screen.
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              // The stage row is as tall as the host, and the turn line was
+              // pinned to its floor, which left the whole region above the line
+              // empty: the row was holding space for a caption that had drifted
+              // to the bottom edge of it. The caption sits beside him now, in the
+              // middle of the stage it was reserving.
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 Expanded(
                   child: game.changing
@@ -90,11 +95,26 @@ class QuizBoardScreen extends StatelessWidget {
                           TextSpan(
                             children: <InlineSpan>[
                               const TextSpan(text: '${QuizStrings.turnOn} '),
-                              TextSpan(
-                                text: team.name,
-                                style: TextStyle(
-                                  color: game.turn == 0 ? AppColors.brass : AppColors.teal,
-                                  fontWeight: FontWeight.w800,
+                              // The highlighted name was drawn flush against the
+                              // words either side of it: «الأول» and «يختار» touched.
+                              // The web board draws the same span as a chip with
+                              // padding 1px 10px, radius 10 and a 7% white wash.
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.baseline,
+                                baseline: TextBaseline.alphabetic,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.cream.withValues(alpha: 0.07),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    team.name,
+                                    style: TextStyle(
+                                      color: game.turn == 0 ? AppColors.brass : AppColors.teal,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
                                 ),
                               ),
                               TextSpan(
@@ -129,7 +149,7 @@ class QuizBoardScreen extends StatelessWidget {
                     icon: const Icon(Icons.undo_rounded, color: AppColors.creamDim),
                   ),
                 ),
-                HostFigure(beat: CharacterBeat.waiting, height: hostHeight),
+                HostFigure(beat: CharacterBeat.waiting, reaction: game.hostReaction, height: hostHeight),
               ],
             ),
             const SizedBox(height: AppSpacing.xs),

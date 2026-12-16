@@ -150,8 +150,8 @@ abstract final class RefereeStances {
     lean: -2.2,
     lift: 2,
     squash: 1.02,
-    headPitch: -7,
-    headTilt: -2,
+    headPitch: -8,
+    headTilt: 4,
     nearShoulder: 46,
     nearElbow: 30,
     farShoulder: 166,
@@ -173,7 +173,7 @@ abstract final class RefereeStances {
     lean: 1.4,
     spineBend: 6,
     hipDrop: 7,
-    headPitch: 15,
+    headPitch: 18,
     headTurn: 5,
     headTilt: -3,
     nearShoulder: 68,
@@ -196,8 +196,8 @@ abstract final class RefereeStances {
     lean: 0,
     lift: 6,
     squash: 1.04,
-    headPitch: -10,
-    headTilt: 0,
+    headPitch: -13,
+    headTilt: 3,
     headTurn: 0,
     nearShoulder: 164,
     nearElbow: 16,
@@ -240,12 +240,62 @@ abstract final class RefereeStances {
     mouthSmile: -0.9,
   );
 
+  /// Nobody answered. Open at both hands, chin up, shoulders lifted: a shrug,
+  /// not a slump. Deliberately the opposite silhouette to [defeat] and [wrong],
+  /// which both fold downward.
+  static final RefereePose timeout = idle.copyWith(
+    lean: 0.4,
+    lift: 1,
+    spineBend: -1,
+    headPitch: -11,
+    headTilt: 7,
+    headTurn: -4,
+    nearShoulder: 58,
+    nearElbow: 26,
+    nearWrist: -22,
+    farShoulder: 56,
+    farElbow: 24,
+    farWrist: 22,
+    cardShow: 0.85,
+    cardAngle: -26,
+    browRaise: 0.8,
+    browAngle: 0.55,
+    eyeOpen: 1.05,
+    mouthSmile: -0.25,
+    mouthOpen: 0.08,
+    mouthWidth: 0.9,
+  );
+
+  /// The other team takes the points. He points across the room with the near
+  /// arm and lifts the card in the far hand, and the whole body leans after the
+  /// point. The only stance that sends a limb out to the side rather than up.
+  static final RefereePose steal = idle.copyWith(
+    lean: -4.2,
+    shift: -3,
+    spineBend: -2,
+    headTurn: -20,
+    headTilt: -6,
+    headPitch: 2,
+    nearShoulder: 104,
+    nearElbow: 8,
+    nearWrist: 0,
+    farShoulder: 74,
+    farElbow: 34,
+    cardShow: 1,
+    cardRed: 0,
+    cardAngle: 26,
+    browRaise: 0.45,
+    browAngle: -0.25,
+    mouthSmile: 0.55,
+    mouthOpen: 0.3,
+  );
+
   /// The spare pose: chin in hand, eyes up, card behind his back.
   static final RefereePose thinking = idle.copyWith(
     lean: 0.8,
     spineBend: 2,
     headPitch: -2,
-    headTilt: 4,
+    headTilt: 8,
     headTurn: 7,
     nearShoulder: 94,
     nearElbow: 210,
@@ -278,7 +328,76 @@ abstract final class RefereeClips {
         RefereeReaction.celebrate => celebrate,
         RefereeReaction.defeat => defeat,
         RefereeReaction.thinking => thinking,
+        RefereeReaction.timeout => timeout,
+        RefereeReaction.steal => steal,
       };
+
+  /// Time runs out. A glance up at the clock, then the shrug arrives: the hands
+  /// turn over in 120 ms and the shoulders lift with them, then one small
+  /// settle so the shrug has weight rather than being a switch.
+  static final RefereeClip timeout = RefereeClip(
+    reaction: RefereeReaction.timeout,
+    duration: const Duration(milliseconds: 1250),
+    stance: RefereeStances.timeout,
+    breathSeconds: 3.4,
+    keys: <RefereeKey>[
+      const RefereeKey(0, RefereeStances.idle),
+      RefereeKey(
+        0.087,
+        RefereeStances.idle.copyWith(headPitch: -9, eyeOpen: 1.15, browRaise: 0.7, lift: 0.5),
+        curve: Curves.easeOut,
+      ),
+      RefereeKey(
+        0.186,
+        RefereeStances.timeout.copyWith(lift: 3, nearShoulder: 50, farShoulder: 48, squash: 1.02),
+        curve: Curves.easeOutQuint,
+      ),
+      RefereeKey(
+        0.26,
+        RefereeStances.timeout.copyWith(lift: 1, nearShoulder: 62, farShoulder: 60),
+        curve: Curves.easeOutBack,
+      ),
+      RefereeKey(0.546, RefereeStances.timeout, curve: Curves.easeOut),
+      RefereeKey(1, RefereeStances.timeout, curve: Curves.easeOut),
+    ],
+  );
+
+  /// The steal. The near arm pulls back for 80 ms, then throws out to the side
+  /// and slightly past its target before it settles, and the head goes after
+  /// the point. The card is up before the arm lands, so the two read as one
+  /// statement rather than two gestures.
+  static final RefereeClip steal = RefereeClip(
+    reaction: RefereeReaction.steal,
+    duration: const Duration(milliseconds: 1450),
+    stance: RefereeStances.steal,
+    breathSeconds: 3.1,
+    keys: <RefereeKey>[
+      const RefereeKey(0, RefereeStances.idle),
+      RefereeKey(
+        0.05,
+        RefereeStances.idle.copyWith(
+          nearShoulder: 26,
+          nearElbow: 24,
+          headTurn: 4,
+          squash: 0.97,
+          hipDrop: 4,
+        ),
+        curve: Curves.easeOut,
+      ),
+      RefereeKey(
+        0.161,
+        RefereeStances.steal.copyWith(nearShoulder: 118, farShoulder: 80, lean: -5.6, cardAngle: 34),
+        curve: Curves.easeOutQuint,
+      ),
+      RefereeKey(
+        0.236,
+        RefereeStances.steal.copyWith(nearShoulder: 98, lean: -3.2),
+        curve: Curves.easeOut,
+      ),
+      RefereeKey(0.51, RefereeStances.steal, curve: Curves.easeOutBack),
+      RefereeKey(1, RefereeStances.steal, curve: Curves.easeOut),
+    ],
+  );
 
   /// No clip: the stance plus the breath layer, for ever.
   static const RefereeClip idle = RefereeClip(
@@ -297,13 +416,13 @@ abstract final class RefereeClips {
     keys: <RefereeKey>[
       const RefereeKey(0, RefereeStances.idle),
       // A small lift before the lean: he takes a breath to speak.
-      RefereeKey(0.16, RefereeStances.idle.copyWith(lift: 2, squash: 1.01), curve: Curves.easeOut),
+      RefereeKey(0.099, RefereeStances.idle.copyWith(lift: 2, squash: 1.01), curve: Curves.easeOut),
       RefereeKey(
-        0.42,
+        0.26,
         RefereeStances.listening.copyWith(lean: 3.4, nearShoulder: 58, browRaise: 0.42),
         curve: Curves.easeOutCubic,
       ),
-      RefereeKey(0.62, RefereeStances.listening, curve: Curves.easeOutBack),
+      RefereeKey(0.546, RefereeStances.listening, curve: Curves.easeOutBack),
       RefereeKey(1, RefereeStances.listening, curve: Curves.easeOut),
     ],
   );
@@ -338,7 +457,7 @@ abstract final class RefereeClips {
     keys: <RefereeKey>[
       const RefereeKey(0, RefereeStances.idle),
       RefereeKey(
-        0.10,
+        0.062,
         RefereeStances.idle.copyWith(
           squash: 0.94,
           hipDrop: 7,
@@ -351,17 +470,17 @@ abstract final class RefereeClips {
         curve: Curves.easeOut,
       ),
       RefereeKey(
-        0.26,
+        0.161,
         RefereeStances.correct.copyWith(farShoulder: 158, farElbow: 18, squash: 1.07, lift: 4),
         curve: Curves.easeOutQuint,
       ),
       RefereeKey(
-        0.36,
+        0.223,
         RefereeStances.correct.copyWith(farShoulder: 176, farElbow: 28, squash: 1.02),
         curve: Curves.easeOut,
       ),
-      RefereeKey(0.48, RefereeStances.correct.copyWith(farShoulder: 162), curve: Curves.easeOutBack),
-      RefereeKey(0.70, RefereeStances.correct, curve: Curves.easeOut),
+      RefereeKey(0.298, RefereeStances.correct.copyWith(farShoulder: 162), curve: Curves.easeOutBack),
+      RefereeKey(0.616, RefereeStances.correct, curve: Curves.easeOut),
       RefereeKey(1, RefereeStances.correct, curve: Curves.easeOut),
     ],
   );
@@ -376,15 +495,15 @@ abstract final class RefereeClips {
     keys: <RefereeKey>[
       const RefereeKey(0, RefereeStances.idle),
       RefereeKey(
-        0.07,
+        0.043,
         RefereeStances.idle.copyWith(eyeOpen: 1.25, mouthOpen: 0.3, browRaise: 0.8, lift: 2),
         curve: Curves.easeOut,
       ),
-      RefereeKey(0.16, RefereeStances.wrong.copyWith(headTurn: -7, cardRed: 1, cardAngle: -40), curve: Curves.easeInOut),
-      RefereeKey(0.25, RefereeStances.wrong.copyWith(headTurn: 8), curve: Curves.easeInOut),
-      RefereeKey(0.33, RefereeStances.wrong.copyWith(headTurn: -5), curve: Curves.easeInOut),
-      RefereeKey(0.42, RefereeStances.wrong.copyWith(headTurn: 3), curve: Curves.easeInOut),
-      RefereeKey(0.62, RefereeStances.wrong, curve: Curves.easeOutCubic),
+      RefereeKey(0.099, RefereeStances.wrong.copyWith(headTurn: -7, cardRed: 1, cardAngle: -40), curve: Curves.easeInOut),
+      RefereeKey(0.155, RefereeStances.wrong.copyWith(headTurn: 8), curve: Curves.easeInOut),
+      RefereeKey(0.205, RefereeStances.wrong.copyWith(headTurn: -5), curve: Curves.easeInOut),
+      RefereeKey(0.26, RefereeStances.wrong.copyWith(headTurn: 3), curve: Curves.easeInOut),
+      RefereeKey(0.546, RefereeStances.wrong, curve: Curves.easeOutCubic),
       RefereeKey(1, RefereeStances.wrong, curve: Curves.easeOut),
     ],
   );
@@ -399,7 +518,7 @@ abstract final class RefereeClips {
     keys: <RefereeKey>[
       const RefereeKey(0, RefereeStances.idle),
       RefereeKey(
-        0.12,
+        0.074,
         RefereeStances.idle.copyWith(
           squash: 0.88,
           hipDrop: 12,
@@ -412,18 +531,18 @@ abstract final class RefereeClips {
         curve: Curves.easeOut,
       ),
       RefereeKey(
-        0.26,
+        0.161,
         RefereeStances.celebrate.copyWith(lift: 26, squash: 1.09, nearShoulder: 172, farShoulder: 172),
         curve: Curves.easeOutQuint,
       ),
       RefereeKey(
-        0.38,
+        0.236,
         RefereeStances.celebrate.copyWith(lift: 0, squash: 0.9, nearShoulder: 156, farShoulder: 156),
         curve: Curves.easeIn,
       ),
-      RefereeKey(0.50, RefereeStances.celebrate.copyWith(lift: 9, squash: 1.05), curve: Curves.easeOut),
-      RefereeKey(0.60, RefereeStances.celebrate.copyWith(lift: 0, squash: 0.96), curve: Curves.easeIn),
-      RefereeKey(0.74, RefereeStances.celebrate, curve: Curves.easeOutBack),
+      RefereeKey(0.31, RefereeStances.celebrate.copyWith(lift: 9, squash: 1.05), curve: Curves.easeOut),
+      RefereeKey(0.528, RefereeStances.celebrate.copyWith(lift: 0, squash: 0.96), curve: Curves.easeIn),
+      RefereeKey(0.651, RefereeStances.celebrate, curve: Curves.easeOutBack),
       RefereeKey(1, RefereeStances.celebrate, curve: Curves.easeOut),
     ],
   );
@@ -439,16 +558,16 @@ abstract final class RefereeClips {
     keys: <RefereeKey>[
       const RefereeKey(0, RefereeStances.idle),
       RefereeKey(
-        0.10,
+        0.062,
         RefereeStances.idle.copyWith(eyeOpen: 1.2, browRaise: 0.7, lift: 1),
         curve: Curves.easeOut,
       ),
       RefereeKey(
-        0.34,
+        0.211,
         RefereeStances.defeat.copyWith(nearShoulder: 40, nearElbow: 110, headTurn: -12, headPitch: 8),
         curve: Curves.easeInOut,
       ),
-      RefereeKey(0.62, RefereeStances.defeat.copyWith(hipDrop: 12, spineBend: 11), curve: Curves.easeInOut),
+      RefereeKey(0.546, RefereeStances.defeat.copyWith(hipDrop: 12, spineBend: 11), curve: Curves.easeInOut),
       RefereeKey(0.82, RefereeStances.defeat, curve: Curves.easeOutCubic),
       RefereeKey(1, RefereeStances.defeat, curve: Curves.easeOut),
     ],

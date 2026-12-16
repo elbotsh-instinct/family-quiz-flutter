@@ -40,6 +40,12 @@ Future<void> loadTestFonts() async {
   // `pumpAndSettle` hang until it times out. Every screen he stands on is
   // pumped and settled by these tests, so the suite gets a still host; the
   // referee's own frame test turns motion back on for itself.
+  //
+  // THE RULE, because a lane paid three runs to learn it: `pumpAndSettle` is
+  // only legal where no host is visible or where this flag is off. Anywhere
+  // else it waits for a ticker that never stops - the setup screen included,
+  // which is the one people assume is safe because nothing on it "animates".
+  // Fixed pumps only, everywhere a host stands.
   RefereeFigure.motionEnabled = false;
   final String manifest = await rootBundle.loadString('FontManifest.json');
   final List<dynamic> families = jsonDecode(manifest) as List<dynamic>;
