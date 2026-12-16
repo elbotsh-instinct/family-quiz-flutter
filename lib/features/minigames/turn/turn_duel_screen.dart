@@ -752,6 +752,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // width rule uses 78% of the box: that is the number that keeps the
             // letter inside the card on both phone sizes.
             final double inkFit = innerW * (chain ? 0.78 : 0.78);
+            // The words are rendered at the reader's text scale, so the fit is
+            // computed in rendered pixels and divided back out: a plate that fits
+            // its band at 1.0 and overflows at 1.5 is a fixed height holding
+            // scaled text, which is a defect waiting for a user.
+            final double textScale = MediaQuery.textScalerOf(context).scale(1);
             final double size = <double>[
               painterFit,
               heightFit,
@@ -759,7 +764,8 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               // The glyph's ink is about 0.918 of its font size, so the ceiling
               // is expressed in the size the eye sees rather than the type size.
               glyphCeiling / 0.918,
-            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 300.0);
+            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 300.0) /
+                (textScale <= 0 ? 1 : textScale);
             final Widget prompt = Text(
               game.prompt,
               key: const Key('turn.prompt'),
