@@ -15,12 +15,18 @@ library;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:family_quiz/features/characters/character_beat.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/characters/widgets/character_sprite.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_medal_row.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_explain_stage.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_timer_ring.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../support/test_harness.dart';
 
 const Key _shot = Key('sweep.shot');
 
@@ -77,6 +83,74 @@ class _FrozenPainter extends CustomPainter {
 }
 
 void main() {
+  // The atlas decode never completes under the fake clock, so it happens once
+  // before the first pump, as docs/render-harness.md says: otherwise the first
+  // screen in the file that draws a character comes out empty.
+  setUpAll(() async {
+    await prepareTestApp();
+  });
+
+  testWidgets('quiz_explain_stage repaints when the beat moves', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Widget stage(double t) => QuizExplainStage(
+      seconds: t,
+      title: 'الشرح',
+      accent: const Color(0xFFB4791E),
+      sentence: 'الجواب الصح هو القاهرة.',
+      sentenceIndex: 0,
+    );
+
+    await tester.pumpWidget(_host(stage(0.2)));
+    await tester.pump();
+    final (Uint8List a, int w, int h) = await _capture(tester);
+    await tester.pumpWidget(_host(stage(3.6)));
+    await tester.pump();
+    final (Uint8List b, _, _) = await _capture(tester);
+
+    final int n = _changed(a, b);
+    debugPrint('quiz_explain_stage: beat 0.2s -> 3.6s changed $n of ${w * h} px '
+        '(${(n / (w * h) * 100).toStringAsFixed(2)}%)');
+    expect(n, greaterThan(0), reason: 'the stage kept its first frame when the beat moved');
+  });
+
+  testWidgets('character_sprite repaints when the beat changes', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final CharacterId id = CharacterId.values.firstWhere((CharacterId c) => c.hasAtlas,
+        orElse: () => CharacterId.values.first);
+    final CharacterBeat first = CharacterBeat.values.first;
+    final CharacterBeat second = CharacterBeat.values.last;
+
+    Widget sprite(CharacterBeat beat) => CharacterSprite(id: id, beat: beat, height: 200);
+
+    await tester.pumpWidget(_host(sprite(first)));
+    await tester.pump();
+    final (Uint8List a, int w, int h) = await _capture(tester);
+    await tester.pumpWidget(_host(sprite(second)));
+    await tester.pump();
+    final (Uint8List b, _, _) = await _capture(tester);
+
+    final int n = _changed(a, b);
+    // What the sprite DREW, before asking whether it redrew: a sprite with no
+    // atlas paints an empty box of the right size, and a diff of that is 0.00%
+    // for a reason that has nothing to do with stale paint.
+    int ink = 0;
+    for (int i = 0; i < a.length; i += 4) {
+      if ((a[i] - 0x1B).abs() > 8 || (a[i + 1] - 0x15).abs() > 8 || (a[i + 2] - 0x12).abs() > 8) {
+        ink++;
+      }
+    }
+    debugPrint('character_sprite: drew $ink of ${w * h} px, then '
+        '${first.name} -> ${second.name} changed $n (${(n / (w * h) * 100).toStringAsFixed(2)}%)');
+    expect(ink, greaterThan(0), reason: 'the sprite drew nothing, so a 0.00% change measures nothing');
+    expect(n, greaterThan(0), reason: 'the sprite kept its first cell when the beat changed');
+  });
+
   testWidgets('the sweep can fail: a painter that refuses to repaint measures zero', (
     WidgetTester tester,
   ) async {
