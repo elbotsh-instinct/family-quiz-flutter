@@ -17,5 +17,9 @@ abstract final class AppInfo {
   /// The build number pubspec.yaml declares after the `+`, e.g. `20`.
   static const String build = String.fromEnvironment('APP_BUILD', defaultValue: '24');
 
+  /// The same build number as an int, for the update comparison. Zero when the
+  /// string is not a number, which only a hand-edited build can produce.
+  static int get buildNumber => int.tryParse(build) ?? 0;
+
   static const String versionLabel = 'v$version';
 }

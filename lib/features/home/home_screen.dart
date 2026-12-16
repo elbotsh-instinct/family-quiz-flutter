@@ -16,11 +16,13 @@ import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/settings/settings_store.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/update/apk_identity.dart';
 import 'package:family_quiz/core/update/apk_installer.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
 import 'package:family_quiz/core/update/update_source.dart';
+import 'package:family_quiz/core/update/update_store.dart';
 import 'package:family_quiz/core/update/version.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
@@ -73,7 +75,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _entrance = AnimationController(
     vsync: this,
     duration: AppMotion.entrance,
@@ -94,10 +97,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final AppVersion current = AppVersion.parse(AppInfo.version);
     return UpdateController(
       current: current,
+      currentBuild: AppInfo.buildNumber,
+      // What survives a launch: the last check and the install Android was
+      // handed. Without it the row cannot tell "the installer opened" from
+      // "the update happened".
+      store: UpdateStore.resolved(
+        () async {
+          final Directory base = await getApplicationSupportDirectory();
+          return File('${base.path}/updates/state.json');
+        },
+      ),
+      // Asked before anything is handed to Android: package id, versionCode and
+      // the signing certificate, which the hash cannot prove.
+      verifier: const PlatformApkVerifier(),
       checker: UpdateChecker(
         fetcher: const HttpClientContentFetcher(),
         manifestUrl: Uri.parse(kUpdateManifestUrl),
         current: current,
+        currentBuild: AppInfo.buildNumber,
         abi: currentAbiName(),
       ),
       downloader: UpdateDownloader(
@@ -163,12 +180,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     _entrance.forward();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_startUp());
     unawaited(_startContent());
     // A newer build is looked for on every launch, quietly: it says something
     // only if there is an update to offer. Waiting for someone to press
     // "check" would make the app update only for people who remember to ask.
-    unawaited(_updates.checkQuietly());
+    // The install that was handed to Android last session is proven here, before
+    // any check: a launch on the new build is the only proof there is.
+    unawaited(_updates.confirmPendingInstall().then((_) => _updates.checkQuietly()));
   }
 
   /// A newer pack is fetched quietly at launch. Nothing is said on the home
@@ -333,7 +353,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   @override
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from Android's settings is the moment the permission the row
+    // asked for may have been granted, so the row re-reads it instead of still
+    // asking for something that is already allowed.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_updates.onResumed());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _entrance.dispose();
     if (widget.updates == null) {
       _updates.dispose();

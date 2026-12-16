@@ -46,7 +46,10 @@ class UpdateAsset {
 ///
 /// ```json
 /// {
-///   "version": "0.1.3",
+///   "version": "0.2.1",
+///   "build": 25,
+///   "publishedAt": "2026-12-20T18:04:00Z",
+///   "notes": "شاشة تحديثات جديدة، وإصلاح التحميل اللي كان بيقف",
 ///   "apks": {
 ///     "arm64-v8a":   {"url": "…", "sha256": "…", "bytes": 24991045},
 ///     "armeabi-v7a": {"url": "…", "sha256": "…", "bytes": 22724717},
@@ -55,12 +58,39 @@ class UpdateAsset {
 ///   }
 /// }
 /// ```
+///
+/// `build` is the Android `versionCode`, and it is not decoration: a name can go
+/// up while the code goes down, and Android answers that pair with
+/// INSTALL_FAILED_VERSION_DOWNGRADE after the whole APK has been downloaded. The
+/// comparison is `(version, build)`, never the name alone.
 @immutable
 class UpdateManifest {
-  const UpdateManifest({required this.version, required this.apks});
+  const UpdateManifest({
+    required this.version,
+    required this.build,
+    required this.apks,
+    this.publishedAt,
+    this.notes,
+    this.hasBuild = true,
+  });
 
   final AppVersion version;
+
+  /// The Android `versionCode` this release was built with.
+  final int build;
+
   final Map<String, UpdateAsset> apks;
+
+  /// When the release was published, when the manifest says so.
+  final DateTime? publishedAt;
+
+  /// What is new, in the release's own words. Shown in the update panel.
+  final String? notes;
+
+  /// False when the manifest carried no `build` at all. Kept so a diagnostic can
+  /// say why an offer was refused instead of guessing, and so a manifest written
+  /// before this field existed still parses.
+  final bool hasBuild;
 
   static const String universal = 'universal';
 
@@ -74,6 +104,28 @@ class UpdateManifest {
       }
     }
     return apks[universal];
+  }
+
+  /// Whether this manifest is a build the phone does not have yet.
+  ///
+  /// The build number is the authority, because it is what Android checks.
+  ///
+  /// Android refuses an APK whose `versionCode` is not greater than the installed
+  /// one, whatever its name says: INSTALL_FAILED_VERSION_DOWNGRADE arrives after
+  /// the whole download. So a manifest is an update when its build is greater,
+  /// and a manifest whose build is older or equal is refused here, before a byte
+  /// is fetched - even when its name is newer, which is the pair that cost a
+  /// 24 MB download that could never install.
+  ///
+  /// A manifest with no `build` at all can only be compared by name. That is the
+  /// old format; the release pipeline always writes a build now, and a name-only
+  /// manifest is accepted only because refusing it outright would strand the
+  /// first update after this change.
+  bool isNewerThan({required AppVersion current, required int currentBuild}) {
+    if (hasBuild) {
+      return build > currentBuild;
+    }
+    return version.compareTo(current) > 0;
   }
 
   static UpdateManifest parse(String json, {String origin = 'update.json'}) {
@@ -96,6 +148,28 @@ class UpdateManifest {
     } on FormatException {
       throw UpdateManifestException('$origin version "$version" is not X.Y.Z', origin: origin);
     }
+    // A build that is present but unreadable is a broken manifest, not a zero:
+    // silently reading "22a" as 0 would make the next real release look newer
+    // than it is.
+    final Object? build = decoded['build'];
+    int buildNumber = 0;
+    bool hasBuild = false;
+    if (build != null) {
+      if (build is! int || build < 0) {
+        throw UpdateManifestException('$origin build is not a whole number', origin: origin);
+      }
+      buildNumber = build;
+      hasBuild = true;
+    }
+    final Object? published = decoded['publishedAt'];
+    DateTime? publishedAt;
+    if (published is String) {
+      publishedAt = DateTime.tryParse(published)?.toUtc();
+    }
+    final Object? notes = decoded['notes'];
+    final String? trimmedNotes = notes is String && notes.trim().isNotEmpty
+        ? notes.trim()
+        : null;
     final Object? apks = decoded['apks'];
     if (apks is! Map<String, Object?>) {
       throw UpdateManifestException('$origin has no apks object', origin: origin);
@@ -105,6 +179,10 @@ class UpdateManifest {
     }
     return UpdateManifest(
       version: parsed,
+      build: buildNumber,
+      hasBuild: hasBuild,
+      publishedAt: publishedAt,
+      notes: trimmedNotes,
       apks: <String, UpdateAsset>{
         for (final MapEntry<String, Object?> entry in apks.entries)
           entry.key: UpdateAsset.parse(entry.value, where: '$origin apks.${entry.key}'),
