@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.16 — each game in its own colour, and a shorter wait at the start
+
+- The games stop sharing one gold. Every game has had its own accent colour since the rooms went in and no screen painted it: أتوبيس is blue, سؤال السرعة is a red, أتوبيس's paper is blue-grey, الذكر بالدور is a mauve, أطول سلسلة an amber, مين أنا an olive, الطريق a green, صح أو غلط a teal. The topic word, the name chips, the clock ring, the chips and the start button now take the game's own colour, so two games side by side no longer look like the same screen in a different tint.
+- The clock still turns red in the last seconds of every game, whatever the game's colour is. Time running out is a fact about the clock, not about the room.
+- المزايدة tells the judge whose turn it is on every phone. The line used to vanish on a short screen, where the lit panel told the two players and told the person holding the phone nothing; the number gives up a little height to pay for it, and the column fits a 320 screen.
+- The start is three seconds instead of five and a bit. No beat is dropped, they are scaled, so the game gets to the table faster without losing the intro.
+- The repository has a licence at last: MIT, his name on it, so the code is legally reusable rather than public and unlicensed.
+- App 0.1.16+17, same release key as 0.1.15.
+
 ## 0.1.15 — the round stops disappearing under a thumb
 
 - A back gesture asks before it takes a round. On the board or on a question, back now says what is at
