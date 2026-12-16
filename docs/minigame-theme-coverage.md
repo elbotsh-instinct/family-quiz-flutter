@@ -3,58 +3,61 @@
 Written so a later reading of the theme work does not turn it into more than it
 was. Each line is what is on the glass, not what was intended.
 
-## The play screens
+## The theme is already in scope on every play screen
 
-A play screen runs inside its game's theme only if it wraps itself in a
-`MiniThemeScope`. Two do:
+`MiniIntroReplay` (intro/intro_beats.dart) wraps its child in
+`MiniThemeScope(theme: kMiniThemes[identity.id]!)` and paints the game's space
+behind it. Every mini-game screen returns `MiniIntroReplay`, so every play screen
+is already inside its own theme: its plates take the game's corner and edge, its
+background is the game's room, and `MiniThemeScope.maybeOf` inside those screens
+never returns null.
 
-- **الطريق** (`road/road_screen.dart`): inside `kMiniThemes['road']`. The pieces
-  walk at the road's own step and curve instead of the app's default, and the
-  question sits on a card instead of the theme's pill.
-  Its **type is unchanged on the glass**. The delta also set the prompt's weight
-  from the theme's type scale, and the road goldens came back byte-identical:
-  the road theme's weight is already what the prompt was painting. What the road
-  got from this work is motion and the card, not a type axis.
-- **صح أو غلط بالسرعة** (`tf/tf_screen.dart`): inside `kMiniThemes['tf']`. The
-  statement is set at the desk theme's weight, and the verdict lands on the
-  desk's beat instead of fading in.
+That means a delta that "wraps the screen in its theme" wraps it in the theme it
+was already inside. It is harmless and it changes no pixels. The changes that
+show are the hunks that read something new from the theme: a weight, a beat, a
+radius that a widget was hardcoding.
 
-  Its type axis is **partial**: it takes the theme's weight but **not** the
-  theme's 44 for the statement's ceiling. At 44 a one-line statement at 412
-  leaves the card a third empty, because the plate's padding and the reserved
-  verdict line do not shrink with the type, and the plate-fill check reads that
-  as a plate nobody filled (29% against a 25% limit). The ceiling stays where
-  the screen's own room puts it.
+## What each screen actually reads from its theme
 
-The other six play screens (**سؤال السرعة**, **المزايدة**, **أتوبيس**,
-**أطول سلسلة**, **مين أنا**, **الذكر بالدور**) do **not** run inside their
-theme. Their plates fall back to the app's defaults. سؤال السرعة reads one
-number from its theme, the hero height of the answer band, and nothing else.
-
-## The intros and the spaces
-
-The eight intros do run inside their theme, through `MiniSpaceLayer`, which
-paints the room and installs the `MiniThemeScope`. The play screens above are a
-separate case and are listed on their own.
-
-## What that means for a claim
-
-"Each game sits in its own room" is true of the intros and of the two screens
-above. It is not yet true of the six play screens listed as not themed, and the
-road's and صح أو غلط's type axes are partial in the two ways written here.
+- **الطريق**: motion (the racer's step and curve) and a card instead of the
+  theme's pill for the question. Its **type is unchanged on the glass**: the
+  prompt's weight was set from the theme's scale, and the road's weight is
+  already what the prompt was painting, so the goldens came back byte-identical.
+- **صح أو غلط بالسرعة**: the statement's weight (the desk's w700 against the
+  app's w800, a real change), and the verdict landing at the desk's beat. Its
+  type axis is **partial**: it does **not** take the theme's 44 for the
+  statement's ceiling. At 44 a one-line statement at 412 leaves the card a third
+  empty, because the plate's padding and the reserved verdict line do not shrink
+  with the type, and the plate-fill check reads that as a plate nobody filled
+  (29% against a 25% limit).
+- **المزايدة**: the number lands at the auction's beat, and the topic takes the
+  auction's weight. The weight is w800, which is what the app's headline style
+  already paints, so the only change here is motion, and a settled golden cannot
+  show it: the bid goldens are byte-identical and that is correct.
+- **أتوبيس**: the letter's frame and the seven category chips now take the
+  paper's corner and edge instead of a hardcoded pill, and the letter lands at
+  the paper's beat. This one moved the play golden by 2.6%.
+- **سؤال السرعة**, **مين أنا**, **الذكر بالدور**: the theme is in scope for their
+  plates and their room, but these screens read nothing else from it. سؤال السرعة
+  reads one number, the hero height of the answer band.
 
 ## Two things the checks do not see on أتوبيس
 
-**The ruled paper is painted by the space, not by a plate.** `MiniSpacePainter._paper`
-draws it, so `expectPlatesFilled` does not measure it: on the play state the check
-reports one plate, the letter's, at 0% empty band, and that number says nothing
-about the paper above it. The paper is the room and it is deliberate: the two teams
-write on real paper and the app only scores, which is why the play state has no
-field to type into. Nobody should read the 0% as "this screen has no holes", and
-nobody should paint answers onto the page to fill it.
+**The ruled paper is painted by the space, not by a plate.** `MiniSpacePainter`
+draws it, so `expectPlatesFilled` does not measure it: on the play state the
+check reports one plate, the letter's, at 0% empty band, and that number says
+nothing about the paper above it. The paper is the room and it is deliberate: the
+two teams write on real paper and the app only scores, which is why the play
+state has no field to type into.
 
-**The clock is behind a toggle.** `BusGame.timed` is `false` by default
-(`bus_game.dart`), the toggle is «عدّاد ٦٠ ثانية» in the rules card, and when it is
-on, `bus_screen.dart` draws a `MiniClock` at 64 in the header during play. The
-play capture has no clock because the golden's game leaves it off. It is built and
-it is not missing.
+**The clock is behind a toggle.** `BusGame.timed` is `false` by default, the
+toggle is «عدّاد ٦٠ ثانية» in the rules card, and when it is on the screen draws a
+`MiniClock` at 64 in the header during play. The play capture has no clock
+because the golden's game leaves it off. It is built and it is not missing.
+
+## What that means for a claim
+
+"Each game sits in its own room" is true of every play screen, because the space
+and the theme scope come from `MiniIntroReplay`. What is not yet true is that
+every screen uses its theme's type and motion: three of the seven read nothing
+but the corner, and صح أو غلط's type axis is partial in the way written above.
