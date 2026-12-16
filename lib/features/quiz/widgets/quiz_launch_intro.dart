@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 /// opens the app many times a night and five seconds of ceremony on every one of
 /// them stops being ceremony:
 ///
-///  * [QuizLaunchIntro.full] - 5.2 s, the first game of the session. The wheel
+///  * [QuizLaunchIntro.full] - 3.0 s, the first game of the session. The wheel
 ///    draws and names the four families, the twenty-one categories rise into
 ///    their real 6/5/6/4 rows in their own colours, the tea glass fills, the
 ///    title stamps in and draws its rule, and the tea settles.
@@ -57,7 +57,7 @@ class QuizLaunchIntro extends StatefulWidget {
   /// The row count the family chose, which the tea glass fills to.
   final int rows;
 
-  /// Wheel and tea only, 2.4 s instead of 5.2 s.
+  /// Wheel and tea only, 2.4 s instead of 3.0 s.
   final bool short;
 
   /// From the settings store. No sound at all when this is on.
@@ -66,7 +66,13 @@ class QuizLaunchIntro extends StatefulWidget {
   final VoidCallback onDone;
 
   /// The full sequence, for the first game of a session.
-  static const Duration full = Duration(milliseconds: 5200);
+  ///
+  /// 3.0 s, not 5.2: the sequence is the door into the game, and five seconds of
+  /// door on the first game of every session is time the family spends watching
+  /// instead of playing. The beats keep their order and their fractions of the
+  /// run, so nothing is dropped; they are all played faster. A tap still skips
+  /// it outright, and the test pins the number so it cannot drift back up.
+  static const Duration full = Duration(milliseconds: 3000);
 
   /// Wheel and tea only, for a repeat game in the same session.
   static const Duration brief = Duration(milliseconds: 2400);
