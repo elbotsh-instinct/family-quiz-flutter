@@ -4,7 +4,9 @@ library;
 import 'dart:math';
 
 import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/bank/bank_loader.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/bank/bank_source.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
@@ -17,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/frame_assertions.dart';
 import '../../support/test_harness.dart';
 import '../quiz/quiz_frame.dart';
+import 'road_pinned_bank.dart';
 
 /// «الطريق» at 412x915, the size the app is drawn against: the dial, a question,
 /// a wrong verdict, a picture question and the finish card.
@@ -29,7 +32,9 @@ void main() {
 
   setUpAll(() async {
     state = await prepareTestApp();
-    bank = state.bank!;
+    // Pinned, not the live bank: a golden that reads the live bank tests the
+    // bank. The picture payload moved four of these by changing the deal.
+    bank = await BankLoader.load(StringBankSource(roadPinnedBankJson(), label: 'road-pinned'));
     // The tokens are real cast sprites, and a sprite only reads an atlas the
     // screen preloaded; inside a test that has to happen here.
     await CharacterAtlasCache.instance.preload(<CharacterId>[
