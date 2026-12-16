@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 import 'package:family_quiz/features/characters/referee/referee_figure.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
-import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_board_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_question_screen.dart';
 import 'package:flutter/rendering.dart';
@@ -35,7 +34,6 @@ import 'quiz_frame.dart';
 ///
 /// Frames are written to /tmp/reaction-board so the numbers can be checked
 /// against the pictures.
-const String _out = '/tmp/reaction-board';
 const Key _shot = Key('reaction.board');
 
 Future<Uint8List> _rgba(WidgetTester tester) async {

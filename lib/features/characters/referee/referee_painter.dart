@@ -46,6 +46,12 @@ class RefereePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Below about 340 px of cell his head is under 45 px, and an expression at
+    // that size has to be drawn differently rather than smaller: the brows
+    // travel further and the mouth becomes a shape with weight. Keyed to the
+    // size on screen, not to the `small` drawing, because the board uses the
+    // full drawing at a size where a 2.4 px line is still a rumour.
+    _emphatic = small || size.height < 340;
     final double sx = size.width / design.width;
     final double sy = size.height / design.height;
     canvas.save();
@@ -387,6 +393,7 @@ class _Rig {
     _arm(canvas, rig.shoulderFar, rig.elbowFar, rig.wristFar, rig.handFar, -1, p.cardShow > 0.02);
     _shoulderPad(canvas, rig.shoulderFar, rig.elbowFar);
     _head(canvas, rig, small);
+    _emphatic = false;
   }
 
   /// Every mass as one flat ink shape: the black-fill test.
@@ -677,16 +684,25 @@ class _Rig {
     return _blob(rig.head, 46, 48, waist: 0.9, top: 1.0, bottom: 1.0);
   }
 
+  bool _emphatic = false;
+
   void _head(Canvas canvas, _Rig rig, bool small) {
+    final bool emphatic = _emphatic;
     final RefereePose p = rig.pose;
     final Offset h = rig.head;
     const _Clay flesh = _Clay(RefereePainter.skin, RefereePainter.skinShade);
     const _Clay grey = _Clay(RefereePainter.hair, RefereePainter.hairShade, rim: Color(0x22FFFFFF), rimWidth: 1.4);
 
+    // The head turns and tilts about the neck, not about its own centre: a
+    // tilt pivoting on the face swings the chin sideways like a door. headTilt
+    // was declared, lerped and never drawn until now, and headPitch moved the
+    // head without ever turning it, so the one gesture that survives a 28 px
+    // head - the whole silhouette tipping - did nothing.
+    final Offset neck = h + const Offset(0, 44);
     canvas.save();
-    canvas.translate(h.dx, h.dy);
-    canvas.rotate(p.headTurn * math.pi / 180 * 0.22);
-    canvas.translate(-h.dx, -h.dy);
+    canvas.translate(neck.dx, neck.dy);
+    canvas.rotate((p.headPitch + p.headTilt + p.headTurn * 0.22) * math.pi / 180);
+    canvas.translate(-neck.dx, -neck.dy);
 
     _clay(canvas, _blob(h + const Offset(-44, 4), 7, 9, waist: 0.8), flesh, depth: 0.8);
     _clay(canvas, _blob(h + const Offset(44, 4), 7, 9, waist: 0.8), flesh, depth: 0.8);
@@ -725,14 +741,14 @@ class _Rig {
 
     // Brows: at this size they are two strokes, and they are still the whole
     // expression. Thick enough to survive 112 px, thin enough not to be noise.
-    final double browY = h.dy - 22 - p.browRaise * 4;
-    final double tilt = p.browAngle * 5.5;
+    final double browY = h.dy - 22 - p.browRaise * (emphatic ? 7 : 4);
+    final double tilt = p.browAngle * (emphatic ? 8 : 5.5);
     for (final double side in <double>[-1, 1]) {
       final Path brow = _tapered(
         Offset(h.dx + side * 23, browY + (side > 0 ? tilt : -tilt * 0.2)),
-        3.4,
+        emphatic ? 4.8 : 3.4,
         Offset(h.dx + side * 8, browY + (side > 0 ? -tilt * 0.4 : tilt * 0.5)),
-        2.6,
+        emphatic ? 3.8 : 2.6,
       );
       // Soft, low contrast, and sitting in the face rather than on it: the cast
       // has no drawn brows at all, so his have to be a suggestion to stay in the
@@ -793,18 +809,25 @@ class _Rig {
       );
     }
 
-    _mouth(canvas, h, p);
+    _mouth(canvas, h, p, small: _emphatic);
     canvas.restore();
   }
 
-  void _mouth(Canvas canvas, Offset h, RefereePose p) {
+  void _mouth(Canvas canvas, Offset h, RefereePose p, {bool small = false}) {
     final Offset c = h + const Offset(0, 36);
-    final double w = 10 * p.mouthWidth;
+    // At the board's size a 2.4 px line is a rumour: below 340 px of cell the
+    // mouth is drawn as a shape with weight, because a shape survives being
+    // small and a line does not.
+    final double w = (small ? 12 : 10) * p.mouthWidth;
     // No red interior and no teeth. The cast has no readable mouth at all, so
     // his is one soft dark shape with a lit lower lip: enough to open for a
     // shout, quiet enough to sit in the same line-up.
     if (p.mouthOpen > 0.08) {
-      final Rect m = Rect.fromCenter(center: c, width: w * 1.25, height: 3 + 13 * p.mouthOpen);
+      final Rect m = Rect.fromCenter(
+        center: c,
+        width: w * (small ? 1.4 : 1.25),
+        height: (small ? 5 : 3) + (small ? 16 : 13) * p.mouthOpen,
+      );
       canvas.drawOval(m, Paint()..color = const Color(0xFF5A3A31));
       canvas.drawOval(
         Rect.fromCenter(center: Offset(c.dx, m.bottom - 1.5), width: m.width * 0.86, height: 4),
@@ -816,7 +839,7 @@ class _Rig {
     final Paint lip = Paint()
       ..color = const Color(0xFF7A4B3E).withValues(alpha: 0.85)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
+      ..strokeWidth = small ? 3.8 : 2.4
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(
       Path()
