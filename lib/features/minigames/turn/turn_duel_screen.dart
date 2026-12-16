@@ -158,6 +158,12 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
 
   void _restart() {
     _clock?.cancel();
+    // The round being replaced is this screen's own: leaving it undisposed
+    // leaks the notifier and everything it holds for as long as the screen
+    // lives. A game handed in by a test is not ours to dispose.
+    if (_ownsGame) {
+      _game?.dispose();
+    }
     setState(() {
       _ownsGame = true;
       _game = _newGame()..start();

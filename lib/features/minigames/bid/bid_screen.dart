@@ -139,6 +139,12 @@ class _BidScreenState extends State<BidScreen> {
 
   void _restart() {
     _clock?.cancel();
+    // The round being replaced is this screen's own: leaving it undisposed
+    // leaks the notifier and everything it holds for as long as the screen
+    // lives. A game handed in by a test is not ours to dispose.
+    if (_ownsGame) {
+      _game?.dispose();
+    }
     setState(() {
       _ticked.clear();
       _ownsGame = true;

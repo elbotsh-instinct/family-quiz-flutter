@@ -143,6 +143,13 @@ class TurnDuelGame extends ChangeNotifier {
     count--;
     turn = 1 - turn;
     _said[turn]--;
+    if (kind == TurnDuelKind.chain) {
+      // The letter is where the ladder has climbed to, so a word taken back
+      // takes the ladder back with it. Otherwise the next word is asked for one
+      // letter too late while the score says the round is where it was.
+      _ladder = (_ladder - 1 + kArabicAlphabet.length) % kArabicAlphabet.length;
+      prompt = kArabicAlphabet[_ladder];
+    }
     notifyListeners();
   }
 

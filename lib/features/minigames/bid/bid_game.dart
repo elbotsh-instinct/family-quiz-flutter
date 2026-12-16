@@ -104,9 +104,18 @@ class BidGame extends ChangeNotifier {
     if (amount <= 0) {
       return;
     }
+    // At the ceiling there is nothing left to raise: the only move is to stop
+    // and name the number. Letting the raise through would hand the turn over
+    // and write a line in the log for a number that did not move.
+    if (atCeiling) {
+      return;
+    }
     final int next = bid + amount;
-    bid = next > maxBid ? maxBid : next;
-    raises.add(BidRaise(player: player, amount: amount));
+    final int landed = (next > maxBid ? maxBid : next) - bid;
+    bid += landed;
+    // The log says what the raise actually moved, so it adds up to the number on
+    // the table even when the ceiling clipped it.
+    raises.add(BidRaise(player: player, amount: landed));
     turn = 1 - turn;
     notifyListeners();
   }
