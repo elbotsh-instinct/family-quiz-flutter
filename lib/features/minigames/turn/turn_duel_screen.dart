@@ -10,6 +10,7 @@ import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_text_scale.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
@@ -151,6 +152,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     setState(() {
       _intro = false;
     });
+    if (_startAfterIntro) {
+      _startAfterIntro = false;
+      _runClock();
+    }
   }
 
   void _restart() {
@@ -218,14 +223,25 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     );
   }
 
+  /// Whether the turn clock waits for the arrival to finish. The clock belongs
+  /// to the round, so it starts on the board the round is played on, not on the
+  /// frames the board is still taking its places in - the same hand-over tf and
+  /// bid make between their ready step and their board.
+  bool _startAfterIntro = false;
+
   void _begin() {
     final TurnDuelGame? game = _game;
     if (game == null) {
       return;
     }
     game.start();
+    // The table arrives too: the ready card is the round's first screen, and the
+    // play board takes its own places rather than appearing whole.
+    setState(() {
+      _intro = true;
+      _startAfterIntro = true;
+    });
     unawaited(SoundService.instance.play(SoundCue.tap));
-    _runClock();
   }
 
   void _runClock() {
@@ -309,11 +325,16 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       onReplay: () => setState(() => _intro = true),
       // The board arrives: no scene in front of the play screen, its own pieces
       // taking their places. The motion is the game's own - the chain links in.
-      child: MiniEntrance(
-        gameId: _themeId,
-        enabled: _intro,
-        onDone: _introDone,
-        child: _buildInner(context),
+      // This board is the one that cannot hold 1.3 (see mini_text_scale.dart for
+      // the measurement and what would let the cap go).
+      child: miniTextScaled(
+        boardId: 'turn',
+        child: MiniEntrance(
+          gameId: _themeId,
+          enabled: _intro,
+          onDone: _introDone,
+          child: _buildInner(context),
+        ),
       ),
     );
   }
@@ -443,7 +464,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                 children: <Widget>[
                   for (int i = 0; i < game.players.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: _namePlate(game.players[i], i)),
+                    Expanded(
+                      child: MiniEnterItem(index: 1 + i, child: _namePlate(game.players[i], i)),
+                    ),
                   ],
                 ],
               ),
@@ -579,25 +602,47 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // inside it. Split, they carried the largest single band of
                   // background on the screen (68.8 dp at 412) between two things
                   // that belong together.
-                  MiniEnterItem(
-                    index: 0,
-                    child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      clock,
-                      SizedBox(height: gap),
-                      prompt,
-                    ],
-                  ),
-                  ),
+                  // «الذكر بالدور» has no ladder, so the room the ladder takes on
+                  // «السلسلة» used to be a band at the top of the screen: a region
+                  // holding space for something that never arrives on this board.
+                  // The category takes it and grows into it. A short phone has no
+                  // room to give, so there the header keeps its own height.
+                  if (chain || tight)
+                    MiniEnterItem(
+                      index: 0,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          clock,
+                          SizedBox(height: gap),
+                          prompt,
+                        ],
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: MiniEnterItem(
+                        index: 0,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            clock,
+                            SizedBox(height: gap),
+                            Expanded(child: prompt),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (chain) ...<Widget>[
                     SizedBox(height: gap),
                     // The ladder is the one block that may take the room the
                     // other five leave: it is the same idea as the letter (words
                     // that begin with it), it has no tools in it, and its rungs
                     // grow with the band so its fill stays honest.
-                    Expanded(child: _letterLadder(game, compact: tight)),
+                    Expanded(
+                      child: MiniEnterItem(index: 1, child: _letterLadder(game, compact: tight)),
+                    ),
                   ],
                   SizedBox(height: gap),
                   MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),
@@ -653,9 +698,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       width: width,
       child: MiniPlate(
         fill: false,
-        label: chain
-            ? MinigamesStrings.chainPromptLabel
-            : MinigamesStrings.maraPromptLabel,
+        // The caption is chrome. Above 1.2 scale it goes, so the room it took
+        // goes to the words it was describing: removing redundant text to make
+        // room for larger text is the one kind of "less" that helps the reader it
+        // is meant to help.
+        label: MediaQuery.textScalerOf(context).scale(1) > 1.2
+            ? null
+            : (chain
+                ? MinigamesStrings.chainPromptLabel
+                : MinigamesStrings.maraPromptLabel),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
           vertical: AppSpacing.sm,
@@ -676,7 +727,18 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // The letter is width-bound, not height-bound, so the ceiling that
             // matters is the width one below; this share only has to stop a
             // short phone from giving the words a band they cannot fill.
-            final double share = chain ? 0.45 : 0.34;
+            // A category is the whole stimulus on this board, so it may take the
+            // band: at a quarter of it the words sat at the top of a plate twice
+            // their height, which is a void inside a box rather than a margin.
+            // A short phone has no band to grow into - the plate there is as tall
+            // as its words - so it keeps the older, smaller share.
+            final bool shortPhone = MediaQuery.sizeOf(context).height < 620;
+            // With the caption and the turn line gone above 1.2 scale, the words
+            // may take the room the chrome left behind. Sized for a plate that
+            // still carried them, the category left a slack band under itself -
+            // the same defect as the top of the screen, one level down.
+            final bool chromeHidden = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+            final double share = chain ? 0.45 : (shortPhone ? 0.34 : (chromeHidden ? 0.80 : 0.62));
             final double textRoom = chain
                 ? (bandH * 0.80).clamp(20.0, room * share)
                 : (bandH - turnSize - AppSpacing.md).clamp(20.0, room * share);
@@ -697,15 +759,24 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               base,
               innerW * 0.86,
               textRoom,
-              maxLines: chain ? 1 : 3,
+              // With the chrome gone the category may use a fourth line: it is the
+              // only thing on the plate, and the room it was given is real.
+              maxLines: chain ? 1 : (MediaQuery.textScalerOf(context).scale(1) > 1.2 ? 4 : 3),
               min: 18,
               max: 300,
             );
-            final double heightFit = chain ? bandH * 0.95 : bandH * 0.24;
+            final double heightFit = chain
+                ? bandH * 0.95
+                : bandH * (shortPhone ? 0.24 : (chromeHidden ? 0.78 : 0.52));
             // The ink of «ص» / «ع» is about 1.25× the glyph's advance, so the
             // width rule uses 78% of the box: that is the number that keeps the
             // letter inside the card on both phone sizes.
             final double inkFit = innerW * (chain ? 0.78 : 0.78);
+            // The words are rendered at the reader's text scale, so the fit is
+            // computed in rendered pixels and divided back out: a plate that fits
+            // its band at 1.0 and overflows at 1.5 is a fixed height holding
+            // scaled text, which is a defect waiting for a user.
+            final double textScale = MediaQuery.textScalerOf(context).scale(1);
             final double size = <double>[
               painterFit,
               heightFit,
@@ -713,7 +784,8 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               // The glyph's ink is about 0.918 of its font size, so the ceiling
               // is expressed in the size the eye sees rather than the type size.
               glyphCeiling / 0.918,
-            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 300.0);
+            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 300.0) /
+                (textScale <= 0 ? 1 : textScale);
             final Widget prompt = Text(
               game.prompt,
               key: const Key('turn.prompt'),
@@ -731,19 +803,24 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             }
             // The category plate carries the turn as well: the plate is what the
             // two players look at, and the turn belongs on it.
+            // Whose turn it is also lives on the lit half, named and coloured, so
+            // above 1.2 scale the plate keeps only the category.
+            final bool showTurn = MediaQuery.textScalerOf(context).scale(1) <= 1.2;
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
                 Center(child: prompt),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  MinigamesStrings.maraTurnLabel(game.count + 1),
-                  textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.displaySmall?.copyWith(
-                    fontSize: turnSize,
-                    color: AppColors.cream,
+                if (showTurn) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    MinigamesStrings.maraTurnLabel(game.count + 1),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.textTheme.displaySmall?.copyWith(
+                      fontSize: turnSize,
+                      color: AppColors.cream,
+                    ),
                   ),
-                ),
+                ],
               ],
             );
           },

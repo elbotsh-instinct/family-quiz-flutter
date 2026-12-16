@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:family_quiz/core/audio/narration.dart';
 import 'package:flutter/scheduler.dart';
@@ -360,29 +361,175 @@ class MiniEnterItem extends StatelessWidget {
       animation: scope.progress,
       builder: (BuildContext context, Widget? inner) {
         final double now = scope.progress.value * spec.totalMs;
-        final double start = index * spec.staggerMs;
-        final double span = spec.totalMs - start;
-        final double raw = span <= 0 ? 1 : ((now - start) / span).clamp(0.0, 1.0);
-        final double t = spec.curve.transform(raw);
-        if (t >= 1) {
-          return inner!;
+        switch (spec.motion) {
+          // «أتوبيس»: the sheet is dealt. Each piece waits for the one before it
+          // to be laid down, and lands with a turn that overshoots and settles -
+          // the only motion here where the pieces do not overlap at all.
+          case MiniMotion.deal:
+            final double start = index * spec.staggerMs;
+            final double span = (spec.staggerMs * 2.4).clamp(320.0, spec.totalMs);
+            final double raw = span <= 0 ? 1 : ((now - start) / span).clamp(0.0, 1.0);
+            if (raw >= 1) {
+              return inner!;
+            }
+            final double t = Curves.easeOutCubic.transform(raw);
+            // The turn overshoots past its resting angle and comes back: a card
+            // put down by hand, not a card that slides.
+            final double angle = spec.spin * (1 - Curves.easeOutBack.transform(raw));
+            final double pop = 1 + 0.05 * math.sin(math.pi * raw) * lift;
+            return Transform.translate(
+              offset: Offset(spec.from.dx * (1 - t) * lift, spec.from.dy * (1 - t) * lift),
+              child: Transform.rotate(
+                angle: angle,
+                child: Transform.scale(
+                  scale: (1 + (spec.fromScale - 1) * (1 - t)) * pop,
+                  child: inner!,
+                ),
+              ),
+            );
+
+          // «صح/غلط»: the studio wipes. Nothing moves - the board is uncovered by
+          // an edge travelling across it, and the leading edge carries a light
+          // line. The only motion of the seven with no per-piece transform at all.
+          case MiniMotion.wipe:
+            final double raw = (now / spec.totalMs).clamp(0.0, 1.0);
+            if (raw >= 1) {
+              return inner!;
+            }
+            final double t = spec.curve.transform(raw);
+            return _WipeReveal(progress: t, fromStart: spec.from.dx <= 0, child: inner!);
+
+          // «السلسلة»: the links latch one after another, each one waiting longer
+          // than the one before it, so the row builds up at an increasing beat
+          // instead of a steady one.
+          case MiniMotion.chain:
+            final double start = (math.pow(2, index) - 1) * spec.staggerMs;
+            final double span = (spec.staggerMs * 2.2).clamp(300.0, spec.totalMs);
+            final double raw = span <= 0 ? 1 : ((now - start) / span).clamp(0.0, 1.0);
+            if (raw >= 1) {
+              return inner!;
+            }
+            final double t = Curves.easeOutQuint.transform(raw);
+            // A latch: it arrives from the side, overshoots its slot by a little
+            // and snaps back as it takes hold.
+            final double slide = spec.from.dx * (1 - Curves.easeOutBack.transform(raw));
+            final double latch = 1 + 0.06 * math.sin(math.pi * raw) * lift;
+            return Transform.translate(
+              offset: Offset(slide, spec.from.dy * (1 - t)),
+              child: Transform.scale(
+                scale: (spec.fromScale + (1 - spec.fromScale) * t) * latch,
+                child: Opacity(opacity: spec.fromOpacity + (1 - spec.fromOpacity) * t, child: inner!),
+              ),
+            );
+
+          // «مزاد»: the lot rises. Every piece starts climbing on the first
+          // frame - a lot on a table is already there - and the higher rows take
+          // longer to come to rest, so the board settles from the bottom up. Each
+          // one overshoots above its slot and comes back down onto it: a stamp,
+          // not a slide. No piece ever starts invisible; the board is never blank.
+          case MiniMotion.rise:
+            final double span = (spec.totalMs - index * spec.staggerMs).clamp(300.0, spec.totalMs);
+            final double raw = span <= 0 ? 1 : (now / span).clamp(0.0, 1.0);
+            if (raw >= 1) {
+              return inner!;
+            }
+            final double t = Curves.easeOutBack.transform(raw);
+            return Transform.translate(
+              offset: Offset(spec.from.dx * (1 - t) * lift, spec.from.dy * (1 - t) * lift),
+              child: Transform.scale(
+                scale: (spec.fromScale + (1 - spec.fromScale) * math.min(1, raw)) *
+                    (1 + 0.015 * math.sin(math.pi * raw) * lift),
+                child: Opacity(
+                  opacity: math.min(1, 0.55 + raw * 1.6),
+                  child: inner!,
+                ),
+              ),
+            );
+
+          default:
+            final double start = index * spec.staggerMs;
+            final double span = spec.totalMs - start;
+            final double raw = span <= 0 ? 1 : ((now - start) / span).clamp(0.0, 1.0);
+            final double t = spec.curve.transform(raw);
+            if (t >= 1) {
+              return inner!;
+            }
+            final Offset offset =
+                Offset(spec.from.dx * (1 - t) * lift, spec.from.dy * (1 - t) * lift);
+            final double scale = 1 + (spec.fromScale - 1) * (1 - t) * lift;
+            final double opacity = spec.fromOpacity + (1 - spec.fromOpacity) * t;
+            Widget out = inner!;
+            if (opacity < 1) {
+              out = Opacity(opacity: opacity, child: out);
+            }
+            if (spec.spin != 0) {
+              out = Transform.rotate(angle: spec.spin * (1 - t) * lift, child: out);
+            }
+            return Transform.translate(
+              offset: offset,
+              child: Transform.scale(scale: scale, child: out),
+            );
         }
-        final Offset offset = Offset(spec.from.dx * (1 - t) * lift, spec.from.dy * (1 - t) * lift);
-        final double scale = 1 + (spec.fromScale - 1) * (1 - t) * lift;
-        final double opacity = spec.fromOpacity + (1 - spec.fromOpacity) * t;
-        Widget out = inner!;
-        if (opacity < 1) {
-          out = Opacity(opacity: opacity, child: out);
-        }
-        if (spec.spin != 0) {
-          out = Transform.rotate(angle: spec.spin * (1 - t) * lift, child: out);
-        }
-        return Transform.translate(
-          offset: offset,
-          child: Transform.scale(scale: scale, child: out),
-        );
       },
       child: child,
     );
   }
+}
+
+/// A wipe: the board is uncovered by an edge travelling across it.
+///
+/// Nothing in the child moves. The clip does, and the edge it leaves behind is a
+/// light line that fades as it reaches the far side - the studio's own reveal,
+/// and the only one of the seven that changes no transform at all.
+class _WipeReveal extends StatelessWidget {
+  const _WipeReveal({required this.progress, required this.fromStart, required this.child});
+
+  final double progress;
+  final bool fromStart;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double w = constraints.maxWidth;
+        final double edge = w * progress;
+        return ClipRect(
+          clipper: _EdgeClipper(edge: edge, fromStart: fromStart),
+          child: Stack(
+            children: <Widget>[
+              child,
+              Positioned(
+                top: 0,
+                bottom: 0,
+                left: fromStart ? edge - 1 : null,
+                right: fromStart ? null : edge - 1,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 2,
+                    color: const Color(0xFFFFF3D6).withValues(alpha: 0.55 * (1 - progress)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _EdgeClipper extends CustomClipper<Rect> {
+  const _EdgeClipper({required this.edge, required this.fromStart});
+
+  final double edge;
+  final bool fromStart;
+
+  @override
+  Rect getClip(Size size) => fromStart
+      ? Rect.fromLTWH(0, 0, edge, size.height)
+      : Rect.fromLTWH(size.width - edge, 0, edge, size.height);
+
+  @override
+  bool shouldReclip(_EdgeClipper old) => old.edge != edge || old.fromStart != fromStart;
 }

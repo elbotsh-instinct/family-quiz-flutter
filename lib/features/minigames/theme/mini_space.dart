@@ -160,9 +160,9 @@ class MiniSpacePainter extends CustomPainter {
     _fill(canvas, Rect.fromLTWH(0, floor, size.width, size.height - floor),
         theme.material.withValues(alpha: 0.45));
     canvas.drawLine(Offset(0, floor), Offset(size.width, floor), _ink(0.18, width: 2));
-    // The wall clock's shadow: a ring high on the wall, no hands.
-    canvas.drawCircle(Offset(size.width * 0.5, size.height * 0.10), size.width * 0.13,
-        _ink(0.06, width: 10));
+    // The wall clock's shadow used to hang here: a ring high on the wall with no
+    // hands. It was decoration pretending to be the game's mark, and behind a
+    // card that hugs its words it read as a stray circle in an empty band.
   }
 
   /// A picture rail, a brass floor edge and a lectern under the camera.

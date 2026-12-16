@@ -494,7 +494,17 @@ class MiniFacing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return far ? RotatedBox(quarterTurns: 2, child: child) : child;
+    // The flip is gone, everywhere: [far] is kept so the four screens that ask
+    // for it still compile, and it no longer turns anything. A row of two chips
+    // read «لاعب ١» upright beside «لاعب ٢» rotated, which reads as broken to
+    // everyone including the far player; a back control got flipped because the
+    // rule was applied by position rather than by whose control it is; and
+    // everything shared on these screens - the title, the rules, the score - is
+    // one-sided, so a screen cannot be two-sided for its controls alone.
+    //
+    // A player knows which control is theirs from the name, the colour and a
+    // fixed position. None of those need turning.
+    return child;
   }
 }
 

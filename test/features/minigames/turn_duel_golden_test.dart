@@ -94,6 +94,21 @@ void main() {
     await shoot(tester, game, TurnDuelKind.mara, 'mara_play_android');
   });
 
+  testWidgets('mara in play at 1.3 text scale', (WidgetTester tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await useViewport(tester, const Size(412, 915));
+    // The reader who set larger type: the plate drops its caption and turn line
+    // and the category grows into the room they left. This case exists so the
+    // plate guard - not an eye - decides whether the words fill the plate.
+    final TurnDuelGame game = newGame(
+      TurnDuelKind.mara,
+      prompts: const <String>['حاجات بتتاكل في الفطار'],
+    )..start();
+    game.say();
+    await shoot(tester, game, TurnDuelKind.mara, 'mara_play_scale13_android');
+  });
+
   testWidgets('mara ready', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
     final TurnDuelGame game = newGame(

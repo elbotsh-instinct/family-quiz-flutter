@@ -218,12 +218,17 @@ class _TfScreenState extends State<TfScreen> {
             // plus the room «شوف الشرح» needs above it. Reserving 18 for it was
             // reserving one short line, and the player rows paid the difference
             // with an 18 px overflow at 320.
-            final double rulesHeight = constraints.maxWidth < 360 ? 74 : 49;
+            // The reserved band is text, so it is reserved at the reader's scale:
+            // the same fixed heights that were right at 1.0 left the two players'
+            // rows 15 px short at 1.5.
+            final double scale = MediaQuery.textScalerOf(context).scale(1);
+            final double rulesHeight = (constraints.maxWidth < 360 ? 74 : 49) * scale;
             // A player's row needs the name and the score stacked plus its
             // padding, and the tap buttons inside it need their own height: 92 is
             // the floor at which the row stops overflowing on a 320dp phone.
             const double tapFloor = 92;
-            final double reserved = rulesHeight + AppSpacing.md * 3 + AppSpacing.sm + tapFloor * 2;
+            final double reserved =
+                rulesHeight + AppSpacing.md * 3 + AppSpacing.sm + tapFloor * 2 * scale;
             final double boardMax = (constraints.maxHeight - reserved).clamp(
               90.0,
               constraints.maxHeight,
@@ -240,11 +245,14 @@ class _TfScreenState extends State<TfScreen> {
                 children: <Widget>[
                   // The Arabic body font needs more than 1.5 em of line box, and
                   // the top padding is the room «شوف الشرح» needs at this edge.
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xl),
-                    child: Text(
-                      MinigamesStrings.tfRules(game.total),
-                      style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
+                  MiniEnterItem(
+                    index: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.xl),
+                      child: Text(
+                        MinigamesStrings.tfRules(game.total),
+                        style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -255,7 +263,7 @@ class _TfScreenState extends State<TfScreen> {
                   const SizedBox(height: AppSpacing.md),
                   for (int i = 0; i < game.players.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(height: AppSpacing.sm),
-                    Expanded(child: _playerRow(game, i)),
+                    Expanded(child: MiniEnterItem(index: 2 + i, child: _playerRow(game, i))),
                   ],
                 ],
               ),
@@ -381,7 +389,14 @@ class _TfScreenState extends State<TfScreen> {
               Text(
                 miniDisplay(game.statement.text),
                 textAlign: TextAlign.center,
-                style: style.copyWith(fontSize: size),
+                // Every size on this screen is fitted to a box in style pixels
+                // and then drawn at the reader's text scale. Dividing the fit back
+                // out means the words sized to the box are the words that land in
+                // it: without this the statement overflowed its card by 703 px at
+                // 1.5 scale.
+                style: style.copyWith(
+                  fontSize: size / MediaQuery.textScalerOf(context).scale(1),
+                ),
               ),
               // The verdict keeps its line whether or not there is one: the
               // statement plate used to grow the moment a player tapped, and the
@@ -520,8 +535,12 @@ class _TfScreenState extends State<TfScreen> {
                 // leaves the space beside it empty, and that space belongs to the
                 // player whose row it is.
                 final double h = constraints.maxHeight;
-                final double nameSize = (h * 0.18).clamp(18.0, 40.0);
-                final double scoreSize = (h * 0.36).clamp(24.0, 80.0);
+                // Same rule as the statement: a size fitted to the row in style
+                // pixels, divided back out so the reader's scale does not make it
+                // taller than the row it was fitted to.
+                final double rowScale = MediaQuery.textScalerOf(context).scale(1);
+                final double nameSize = (h * 0.18).clamp(18.0, 40.0) / rowScale;
+                final double scoreSize = (h * 0.36).clamp(24.0, 80.0) / rowScale;
                 return Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
