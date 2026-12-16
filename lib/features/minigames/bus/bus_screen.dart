@@ -9,6 +9,7 @@ import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -205,11 +206,17 @@ class _BusScreenState extends State<BusScreen> {
         onDone: _introDone,
       );
     }
-    return MiniIntroReplay(
-      identity: identity,
-      visible: _game == null || _game!.phase != BusPhase.play,
-      onReplay: () => setState(() => _intro = true),
-      child: _buildInner(context),
+    // The sheet runs inside its own theme: the paper's corners and thin ink
+    // build every plate on the screen, the letter takes the paper's weight, and
+    // the letter lands on the paper's own beat.
+    return MiniThemeScope(
+      theme: kMiniThemes['bus']!,
+      child: MiniIntroReplay(
+        identity: identity,
+        visible: _game == null || _game!.phase != BusPhase.play,
+        onReplay: () => setState(() => _intro = true),
+        child: _buildInner(context),
+      ),
     );
   }
 
@@ -345,21 +352,35 @@ class _BusScreenState extends State<BusScreen> {
                             min: AppTypeSize.clock,
                             max: AppTypeSize.scoreBoard * 3,
                           );
-                          return DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppColors.brass.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(AppRadius.xl),
-                              border: Border.all(color: AppColors.brass, width: 1.5),
-                            ),
-                            child: Center(
-                              child: Text(
-                                game.letter,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                style: AppTypography.textTheme.displayLarge?.copyWith(
-                                  fontSize: size,
-                                  height: 1,
-                                  color: AppColors.brassSoft,
+                          // The letter is the sheet's own mark, so it is built
+                          // by the paper's shape language rather than a pill:
+                          // a nearly square corner and a thin edge, and it
+                          // lands at the paper's beat instead of appearing.
+                          final MiniTheme? theme = MiniThemeScope.maybeOf(context);
+                          final double corner = theme?.shapes.radius ?? AppRadius.xl;
+                          final double edge = theme?.shapes.border ?? 1.5;
+                          return AnimatedSwitcher(
+                            duration: theme?.motion.step ?? const Duration(milliseconds: 150),
+                            switchInCurve: theme?.motion.arrive ?? Curves.easeOutQuad,
+                            switchOutCurve: theme?.motion.leave ?? Curves.easeInQuad,
+                            child: DecoratedBox(
+                              key: ValueKey<String>(game.letter),
+                              decoration: BoxDecoration(
+                                color: AppColors.brass.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(corner),
+                                border: Border.all(color: AppColors.brass, width: edge),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  game.letter,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  style: AppTypography.textTheme.displayLarge?.copyWith(
+                                    fontSize: size,
+                                    height: 1,
+                                    fontWeight: theme?.type.heroWeight,
+                                    color: AppColors.brassSoft,
+                                  ),
                                 ),
                               ),
                             ),
@@ -397,12 +418,20 @@ class _BusScreenState extends State<BusScreen> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
       decoration: BoxDecoration(
         color: AppColors.surfaceHigh,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: AppColors.hairlineStrong),
+        // A written label on the sheet, not a pill: the paper's corner and the
+        // paper's edge weight, so the seven boxes read as part of the same sheet.
+        borderRadius: BorderRadius.circular(kMiniThemes['bus']!.shapes.radius),
+        border: Border.all(
+          color: AppColors.hairlineStrong,
+          width: kMiniThemes['bus']!.shapes.border,
+        ),
       ),
       child: Text(
         category,
-        style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.creamDim),
+        style: AppTypography.textTheme.titleMedium?.copyWith(
+          fontSize: kMiniThemes['bus']!.type.body,
+          color: AppColors.creamDim,
+        ),
       ),
     );
   }

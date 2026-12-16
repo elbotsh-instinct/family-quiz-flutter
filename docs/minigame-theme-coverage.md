@@ -42,3 +42,19 @@ separate case and are listed on their own.
 "Each game sits in its own room" is true of the intros and of the two screens
 above. It is not yet true of the six play screens listed as not themed, and the
 road's and صح أو غلط's type axes are partial in the two ways written here.
+
+## Two things the checks do not see on أتوبيس
+
+**The ruled paper is painted by the space, not by a plate.** `MiniSpacePainter._paper`
+draws it, so `expectPlatesFilled` does not measure it: on the play state the check
+reports one plate, the letter's, at 0% empty band, and that number says nothing
+about the paper above it. The paper is the room and it is deliberate: the two teams
+write on real paper and the app only scores, which is why the play state has no
+field to type into. Nobody should read the 0% as "this screen has no holes", and
+nobody should paint answers onto the page to fill it.
+
+**The clock is behind a toggle.** `BusGame.timed` is `false` by default
+(`bus_game.dart`), the toggle is «عدّاد ٦٠ ثانية» in the rules card, and when it is
+on, `bus_screen.dart` draws a `MiniClock` at 64 in the header during play. The
+play capture has no clock because the golden's game leaves it off. It is built and
+it is not missing.

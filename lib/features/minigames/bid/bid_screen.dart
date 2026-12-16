@@ -14,6 +14,7 @@ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -206,11 +207,17 @@ class _BidScreenState extends State<BidScreen> {
         onDone: _introDone,
       );
     }
-    return MiniIntroReplay(
-      identity: identity,
-      visible: _game == null || _game!.phase != BidPhase.bidding,
-      onReplay: () => setState(() => _intro = true),
-      child: _buildInner(context),
+    // The room runs inside its own theme: the auction's brass-framed corners
+    // build every plate, its type weight sets the topic, and the number lands
+    // at the auction's beat, a stamp that overshoots and settles.
+    return MiniThemeScope(
+      theme: kMiniThemes['bid']!,
+      child: MiniIntroReplay(
+        identity: identity,
+        visible: _game == null || _game!.phase != BidPhase.bidding,
+        onReplay: () => setState(() => _intro = true),
+        child: _buildInner(context),
+      ),
     );
   }
 
@@ -312,9 +319,16 @@ class _BidScreenState extends State<BidScreen> {
           ),
           SizedBox(
             height: cap,
-            // scaleDown, never up: a long number shrinks to fit the width, and a
-            // short one is still drawn at the cap.
-            child: FittedBox(
+            // The number is the paddle going up: it lands at the auction's own
+            // beat, which overshoots and settles, instead of swapping in place.
+            child: AnimatedSwitcher(
+              duration: kMiniThemes['bid']!.motion.step,
+              switchInCurve: kMiniThemes['bid']!.motion.arrive,
+              switchOutCurve: kMiniThemes['bid']!.motion.leave,
+              // scaleDown, never up: a long number shrinks to fit the width, and
+              // a short one is still drawn at the cap.
+              child: FittedBox(
+              key: ValueKey<String>(arNum(game.bid)),
               fit: BoxFit.scaleDown,
               child: Text(
                 arNum(game.bid),
@@ -325,6 +339,7 @@ class _BidScreenState extends State<BidScreen> {
                   height: 1,
                   color: AppColors.brassSoft,
                 ),
+              ),
               ),
             ),
           ),
@@ -372,6 +387,7 @@ class _BidScreenState extends State<BidScreen> {
           style: AppTypography.textTheme.headlineMedium?.copyWith(
             fontSize: 72,
             height: 1.1,
+            fontWeight: kMiniThemes['bid']!.type.heroWeight,
             color: AppColors.brassSoft,
           ),
         ),
