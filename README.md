@@ -20,9 +20,10 @@ It runs `flutter analyze`, then the whole suite with the goldens included, then
 prints a line you can read:
 
 ```
-suite: 1087 passed, 0 failed, 1 skipped, 1088 total
-golden cases that actually ran: 202
-OK: 1088 tests, none failed, 202 goldens drawn
+core          194 passed   0 failed   0 skipped    0 goldens  of  194
+...
+TOTAL         669 passed   0 failed   0 skipped   76 goldens  of  669
+VERDICT      OK: 669 tests, none failed, 76 goldens drawn
 ```
 
 Three things make that line worth trusting, and they are the reason not to run
@@ -36,6 +37,11 @@ Three things make that line worth trusting, and they are the reason not to run
   nothing was drawn is the failure mode this exists to catch.
 - The script fails when anything is skipped except `live`, which talks to the
   published site over the network. A new skip cannot arrive quietly.
+
+The rule, not a detail: **a partial run is never a pass.** `./tool/verify.sh
+--only <chunk>` prints `VERDICT PARTIAL` and exits non-zero, so a chunk run
+cannot be quoted as proof of the tree. The same holds for the golden count: if
+it ever prints zero, the command fails rather than reporting a green.
 
 Goldens are rendered at the Flutter version pinned in `.fvmrc` (3.50.3). A run
 on another version may draw different pixels; that is a version difference to
