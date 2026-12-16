@@ -24,7 +24,7 @@ void main() {
 
   setUp(() async {
     rangesSeen.clear();
-    payload = Uint8List.fromList(List<int>.generate(2 * 1024 * 1024, (int i) => (i * 31) % 251));
+    payload = Uint8List.fromList(List<int>.generate(8 * 1024 * 1024, (int i) => (i * 31) % 251));
     sha = sha256.convert(payload).toString();
     folder = await Directory.systemTemp.createTemp('update-resume');
 
@@ -62,8 +62,14 @@ void main() {
     final UpdateAsset asset = UpdateAsset(url: url, sha256: sha, bytes: payload.length);
     const int cutAt = 1024 * 1024;
 
-    // The first attempt: it reads half the file and the connection dies, which
-    // is what the downloader sees on a phone that loses signal.
+    // The first attempt: it reads part of the file and the connection dies,
+    // which is what the downloader sees on a phone that loses signal.
+    //
+    // The payload is 8 MB against a 1 MB cut on purpose. At 2 MB the server
+    // delivered the whole file in fewer chunks than the cut needed, so the
+    // "dropped" attempt left a COMPLETE file on disk - and the retry then asked
+    // for `bytes=<length>-`, which a real server answers 416. That is the bug
+    // this fixture now avoids reproducing by accident.
     Stream<List<int>> drops(Uri target) async* {
       final HttpClient client = HttpClient();
       final HttpClientRequest request = await client.getUrl(target);
@@ -215,6 +221,41 @@ void main() {
     expect(stale.existsSync(), isFalse);
     expect(stale2.existsSync(), isFalse);
     expect(other.existsSync(), isTrue, reason: 'nothing outside family-quiz-*.apk is touched');
+  });
+
+  test('a complete file on disk is hashed, not re-requested', () async {
+    // The 416 case: the app was killed after the last write and before the hash
+    // check, so the file on disk IS the whole APK. Asking for `bytes=<length>-`
+    // is a request for zero bytes past the end, which a real server answers 416
+    // - and that ended the update as a failure with a complete file on the
+    // phone and no way out except clearing app data.
+    final Directory folder = await Directory.systemTemp.createTemp('upd416');
+    addTearDown(() => folder.delete(recursive: true));
+    final File target = File('${folder.path}/family-quiz-${sha.substring(0, 12)}.apk');
+    await target.writeAsBytes(payload);
+    final UpdateAsset asset = UpdateAsset(
+      url: Uri.parse('http://127.0.0.1:1/never-asked'),
+      sha256: sha,
+      bytes: payload.length,
+    );
+    int networkCalls = 0;
+    final UpdateDownloader downloader = UpdateDownloader(
+      directory: () async => folder,
+      open: (Uri _) {
+        networkCalls += 1;
+        throw StateError('the network was asked for a file that is already complete');
+      },
+      openFrom: (Uri uri, int from) async {
+        networkCalls += 1;
+        throw StateError('the network was asked for a file that is already complete');
+      },
+    );
+    final List<UpdateDownload> steps =
+        await downloader.download(asset, version: AppVersion.parse('0.1.11')).toList();
+    final UpdateReadyToInstall ready = steps.whereType<UpdateReadyToInstall>().single;
+    expect(await ready.file.readAsBytes(), payload);
+    expect(networkCalls, 0, reason: 'a complete file must not touch the network');
+    expect(steps.whereType<UpdateDownloadFailed>(), isEmpty);
   });
 }
 

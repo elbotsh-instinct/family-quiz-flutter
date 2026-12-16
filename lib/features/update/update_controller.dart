@@ -266,7 +266,15 @@ class UpdateController extends ChangeNotifier {
                 _show(UpdateFailed(step.message, corrupt: step.corrupt));
             }
           },
-          onError: (Object error) => _show(UpdateFailed('$error')),
+          // The technical cause is for the log, not for the player: a
+          // SocketException or a TimeoutException in English on a screen that
+          // is otherwise entirely Arabic reads as the app breaking.
+          onError: (Object error) {
+            debugPrint('update download failed: $error');
+            _show(const UpdateFailed(
+              'التحميل وقف. جرّب تاني، ولو وقف تاني استنى شوية وارجع.',
+            ));
+          },
           onDone: () {
             if (!done.isCompleted) {
               done.complete();
@@ -302,7 +310,12 @@ class UpdateController extends ChangeNotifier {
         }),
       );
     } on Object catch (error) {
-      _show(UpdateInstallFailed('التركيب مش راضي يبدأ: $error', file: file, version: version));
+      debugPrint('update install refused: $error');
+      _show(UpdateInstallFailed(
+        'التركيب مش راضي يبدأ. جرّب تفتح التطبيق تاني.',
+        file: file,
+        version: version,
+      ));
     }
   }
 
