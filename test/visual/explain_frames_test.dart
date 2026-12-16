@@ -150,6 +150,33 @@ void main() {
       await expectNoEmptyBand(tester, bare, framed, share: 0.14, region: stageBox);
     }
 
+    // The control, because a scan is a measurement and a measurement that cannot
+    // fail is not one. This renders a frame that is deliberately almost empty -
+    // one block at the top and nothing under it - against the same reference, and
+    // requires the scan to say so. My first reference painted the room gradient
+    // without the room layer and read 0.0% of 867 rows on six different moments;
+    // a control of this shape is what would have caught it.
+    {
+      final Widget almostEmpty = _frame(
+        const SizedBox(
+          height: 80,
+          child: ColoredBox(color: AppColors.brassSoft),
+        ),
+      );
+      await tester.pumpWidget(almostEmpty);
+      await tester.pump();
+      final Rect box = tester.getRect(find.byType(SizedBox).last);
+      Object? caught;
+      try {
+        await expectNoEmptyBand(tester, bare, almostEmpty, share: 0.14, region: box);
+      } on TestFailure catch (error) {
+        caught = error;
+      }
+      caught ??= tester.takeException();
+      expect(caught, isA<TestFailure>(),
+          reason: 'a frame with one block and 700 rows of nothing passed the band scan');
+    }
+
     // The assertion the mask structurally cannot make. An opaque caption card
     // over a tile reads as filled to the band scan - it did, at 13.1%, while the
     // board's last row ran 38 px underneath it - so nothing in the mask can tell
