@@ -447,11 +447,26 @@ void main() {
 
   testWidgets('a card that continues below the fold says so', (WidgetTester tester) async {
     await useViewport(tester, const Size(320, 568));
-    final QuizGame game = openWhere(
-      newGame(seed: 12),
-      (QuizCurrent current) =>
-          current.question.choices.length >= 3 && (current.question.prompt ?? '').length > 60,
-    );
+    // Which questions a seed deals depends on what is in the bank, so the test
+    // asks for the question it needs rather than for a seed: it walks seeds until
+    // one of them deals a board holding a long question. Hard-coding seed 12 held
+    // until the bank moved to v524, where that board's longest prompt is under 60
+    // characters - a test that failed on a bank copy for a reason that had
+    // nothing to do with the fold.
+    QuizGame? found;
+    for (int seed = 1; seed <= 40 && found == null; seed++) {
+      try {
+        found = openWhere(
+          newGame(seed: seed),
+          (QuizCurrent current) =>
+              current.question.choices.length >= 3 && (current.question.prompt ?? '').length > 60,
+        );
+      } on TestFailure {
+        continue;
+      }
+    }
+    expect(found, isNotNull, reason: 'no seed in 1..40 dealt a board with a long question');
+    final QuizGame game = found!;
     game.useChoices();
     game.useHint();
 
