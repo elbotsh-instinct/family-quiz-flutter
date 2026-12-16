@@ -64,6 +64,11 @@ class _RoadScreenState extends State<RoadScreen> {
 
   /// Set when a tier had no question left to deal, so the dial can say so.
   String? _tierNote;
+
+  /// The question's countdown. The race is the pressure here, so the clock is
+  /// one per question and it stops the moment the answer is in.
+  Timer? _clock;
+  int _left = RoadGame.questionSeconds;
   List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
   @override
@@ -109,6 +114,7 @@ class _RoadScreenState extends State<RoadScreen> {
   @override
   void dispose() {
     _beat?.cancel();
+    _clock?.cancel();
     if (_ownsGame) {
       _game?.dispose();
     }
@@ -170,6 +176,7 @@ class _RoadScreenState extends State<RoadScreen> {
     if (game.chooseTier(tier)) {
       setState(() => _tierNote = null);
       unawaited(SoundService.instance.play(SoundCue.tap));
+      _runClock();
       return;
     }
     // The deck had nothing left at this tier. A button that swallows the tap
@@ -177,13 +184,44 @@ class _RoadScreenState extends State<RoadScreen> {
     setState(() => _tierNote = MinigamesStrings.roadNoTier);
   }
 
+  /// The clock for the question on the table, restarted for each one.
+  void _runClock() {
+    _clock?.cancel();
+    setState(() => _left = RoadGame.questionSeconds);
+    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      final RoadGame? game = _game;
+      if (game == null || !mounted || game.phase != RoadPhase.question) {
+        timer.cancel();
+        return;
+      }
+      if (_left > 1) {
+        setState(() => _left--);
+        return;
+      }
+      timer.cancel();
+      _clock = null;
+      setState(() => _left = 0);
+      game.timeUp();
+      MiniSound.fire(MiniCue.roadBack);
+      _afterAnswer(game, right: false);
+    });
+  }
+
   void _answer(String choice) {
     final RoadGame? game = _game;
     if (game == null || game.phase != RoadPhase.question) {
       return;
     }
+    _clock?.cancel();
+    _clock = null;
     final bool right = game.answer(choice);
     MiniSound.fire(right ? MiniCue.roadStep : MiniCue.roadBack);
+    _afterAnswer(game, right: right);
+  }
+
+  /// What follows an answer or a timeout: the win, or the beat that lets the
+  /// table read the verdict before the turn passes.
+  void _afterAnswer(RoadGame game, {required bool right}) {
     _beat?.cancel();
     if (game.phase == RoadPhase.finished) {
       _beat = Timer(const Duration(milliseconds: 700), () {
@@ -513,7 +551,12 @@ class _RoadScreenState extends State<RoadScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _whoIsOn(game),
+        Row(
+          children: <Widget>[
+            Expanded(child: _whoIsOn(game)),
+            MiniClock(left: _left, total: RoadGame.questionSeconds, size: 44),
+          ],
+        ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           MinigamesStrings.roadTag(tier.label, rule.steps, question.category),

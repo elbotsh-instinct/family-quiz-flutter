@@ -141,4 +141,36 @@ void main() {
       game.settle();
     }
   });
+
+  // The clock the screen runs is only worth having if running out costs
+  // something. It costs what a wrong answer costs, through the same code, so a
+  // timeout and a wrong tap cannot drift apart.
+  test('الوقت لما يخلص بيكلّف زي الإجابة الغلط', () {
+    final RoadGame game = newGame();
+    final RoadRacer first = game.racers[0];
+    // Somewhere on the road, so the step back is visible: at zero it clamps.
+    first.at = 5;
+    game.chooseTier(Tier.medium);
+    final int wrongBefore = first.wrong;
+
+    game.timeUp();
+
+    expect(game.phase, RoadPhase.revealed);
+    expect(first.at, 5 - kRoadRules[Tier.medium]!.back);
+    expect(first.wrong, wrongBefore + 1);
+    expect(game.chosen, isNull, reason: 'محدش اختار، فالخانة ما تتعلّمش');
+    expect(game.wasRight, isFalse);
+    expect(game.asked, 1);
+  });
+
+  test('الوقت ما بيأثرش على دور مش سؤاله', () {
+    final RoadGame game = newGame();
+    expect(game.phase, RoadPhase.tier);
+
+    game.timeUp();
+
+    expect(game.phase, RoadPhase.tier, reason: 'مفيش سؤال على الطاولة، فمفيش وقت يخلص');
+    expect(game.asked, 0);
+    expect(game.racers.every((RoadRacer r) => r.at == 0), isTrue);
+  });
 }

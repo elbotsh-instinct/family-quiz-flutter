@@ -146,6 +146,12 @@ class RoadGame extends ChangeNotifier {
     return true;
   }
 
+  /// How long a question stays on the table. The race is the pressure here, not
+  /// the clock, so this is longer than سؤال السرعة's: a question read out loud
+  /// to a table needs room to be read. One constant, so the number is a
+  /// decision that can be read rather than a duration buried in a screen.
+  static const int questionSeconds = 30;
+
   /// Answers the question on the table. Returns whether the answer was right, so
   /// the caller can pick a sound. A second tap on the same question is ignored.
   bool answer(String choice) {
@@ -154,8 +160,27 @@ class RoadGame extends ChangeNotifier {
     if (phase != RoadPhase.question || live == null || tier == null) {
       return false;
     }
-    final RoadTierRule rule = kRoadRules[tier]!;
     final bool right = choice == live.answer;
+    _score(right: right, tier: tier, choice: choice);
+    return right;
+  }
+
+  /// The clock ran out. The turn is spent the way a wrong answer is spent: a
+  /// question that times out and costs nothing is a question nobody has to
+  /// answer, and a clock with no consequence is decoration.
+  void timeUp() {
+    final Question? live = question;
+    final Tier? tier = dealtTier;
+    if (phase != RoadPhase.question || live == null || tier == null) {
+      return;
+    }
+    _score(right: false, tier: tier, choice: null);
+  }
+
+  /// One place for what an answer does to the track, so an answer and a timeout
+  /// cannot drift apart.
+  void _score({required bool right, required Tier tier, required String? choice}) {
+    final RoadTierRule rule = kRoadRules[tier]!;
     chosen = choice;
     wasRight = right;
     asked++;
@@ -177,7 +202,6 @@ class RoadGame extends ChangeNotifier {
       phase = RoadPhase.revealed;
     }
     notifyListeners();
-    return right;
   }
 
   /// Closes the verdict and hands the turn over. The screen calls this after the
