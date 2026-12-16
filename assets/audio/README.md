@@ -52,7 +52,7 @@ one cue in code, not the whole set.
 
 | cue | fires when | length | made from |
 |---|---|---|---|
-| applause | the money is banked: the room erupts | 6.32 s | recorded CC0 |
+| applause | the money is banked: the room erupts | 3.00 s | recorded CC0, first 3 s of it, faded out |
 | crowd_murmur | the audience lifeline opens, and while its bars fill | 9.80 s | recorded CC0, looped |
 | crowd_settle | the poll's bars have filled and the room settles | 1.60 s | synthesised clip set |
 | phone_ring | the phone-a-friend lifeline: the friend's phone rings | 2.60 s | synthesised |

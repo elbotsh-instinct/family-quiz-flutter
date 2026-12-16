@@ -16,3 +16,7 @@ Changes made here: stereo 48 kHz -> mono 24 kHz, peak normalised to -1.5 dBFS.
 
 Changes made for this app: peak normalised to -8 dBFS and kept mono 24 kHz
 16-bit PCM, to sit inside the level band every cue in this folder holds to.
+
+Changes made for this app: the first 3 seconds are used, with an 0.8 s fade out at
+the end; the untrimmed recording is kept at tools/audio/source/applause_real.wav so
+the beat can be lengthened again without finding the source a second time.

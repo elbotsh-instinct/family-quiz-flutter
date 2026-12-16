@@ -188,11 +188,11 @@
    "cue": "applause",
    "asset": "audio/applause.wav",
    "game": "مسابقات المليونير",
-   "fires_when": "the money is banked: the room erupts",
+   "fires_when": "the money is banked: the room erupts (first 3 s of the recording, faded)",
    "kind": "recorded CC0",
    "licence": "LICENCE-applause.txt",
-   "seconds": 6.32,
-   "bytes": 303438
+   "seconds": 3.0,
+   "bytes": 144078
   },
   {
    "cue": "crowd_murmur",
