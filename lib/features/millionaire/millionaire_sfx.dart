@@ -81,15 +81,15 @@ class MillionaireSoundSfx implements MillionaireSfx {
 
   /// Which sound the show plays for each of its beats.
   static const Map<MillionaireCue, SoundCue> cues = <MillionaireCue, SoundCue>{
-    MillionaireCue.questionIn: SoundCue.fxPageTurn,
+    MillionaireCue.questionIn: SoundCue.question,
     MillionaireCue.pick: SoundCue.tap,
-    MillionaireCue.lock: SoundCue.fxThud,
-    MillionaireCue.reveal: SoundCue.fxFlip,
+    MillionaireCue.lock: SoundCue.lock,
+    MillionaireCue.reveal: SoundCue.reveal,
     MillionaireCue.right: SoundCue.correct,
-    MillionaireCue.wrong: SoundCue.stingWrong,
-    MillionaireCue.climb: SoundCue.fxClick,
-    MillionaireCue.bank: SoundCue.applause,
-    MillionaireCue.lifeline: SoundCue.fxPress,
+    MillionaireCue.wrong: SoundCue.fall,
+    MillionaireCue.climb: SoundCue.climb,
+    MillionaireCue.bank: SoundCue.finale,
+    MillionaireCue.lifeline: SoundCue.help,
     MillionaireCue.crowdMurmur: SoundCue.crowdMurmur,
     MillionaireCue.crowdSettle: SoundCue.crowdSettle,
     MillionaireCue.phoneRing: SoundCue.phoneRing,

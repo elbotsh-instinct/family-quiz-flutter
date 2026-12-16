@@ -2,6 +2,7 @@ import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
+import 'package:family_quiz/core/widgets/round_review.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/referee/referee_pose.dart';
@@ -56,9 +57,21 @@ class QuizResultScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            TextButton(
-              onPressed: game.backToSetup,
-              child: Text(QuizStrings.backToSetup, style: AppTypography.textTheme.bodyMedium),
+            Row(
+              children: <Widget>[
+                Expanded(child: RoundReview(entries: _review())),
+                Expanded(
+                  child: TextButton(
+                    onPressed: game.backToSetup,
+                    child: FittedBox(
+                      child: Text(
+                        QuizStrings.backToSetup,
+                        style: AppTypography.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -184,6 +197,22 @@ class QuizResultScreen extends StatelessWidget {
       ),
     );
   }
+
+  List<ReviewEntry> _review() => <ReviewEntry>[
+    for (final QuizLogEntry entry in game.log)
+      ReviewEntry(
+        heading: '${entry.category}  ·  ${game.team(entry.team).name}',
+        detail: <String>[
+          if (entry.player.isNotEmpty) entry.player,
+          '${arabicDigits('${entry.seconds}')} ث',
+          if (entry.stealTeam case final int team)
+            '${game.team(team).name} خطف ${arabicDigits('${entry.stealPoints}')} نقطة'
+          else
+            '${arabicDigits('${entry.points}')} نقطة',
+        ].join('  ·  '),
+        success: entry.correct,
+      ),
+  ];
 
   Widget _tieButton(BuildContext context, int index) {
     final QuizTeam team = game.team(index);

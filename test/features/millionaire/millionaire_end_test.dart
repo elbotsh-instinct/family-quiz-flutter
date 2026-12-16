@@ -229,7 +229,7 @@ void main() {
     expect(exit, 1);
   });
 
-  testWidgets('the end of a run asks for its own sound', (WidgetTester tester) async {
+  testWidgets('payout plays once and a loss never repeats the reveal', (WidgetTester tester) async {
     final _Recorder walkedSfx = _Recorder();
     await show(tester, walked(), sfx: walkedSfx);
     expect(walkedSfx.cues, <MillionaireCue>[MillionaireCue.bank]);
@@ -239,7 +239,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     final _Recorder lostSfx = _Recorder();
     await show(tester, fell(), sfx: lostSfx);
-    expect(lostSfx.cues, <MillionaireCue>[MillionaireCue.wrong]);
+    expect(lostSfx.cues, isEmpty);
   });
 
   testWidgets('a short phone fits all three endings without overflowing', (

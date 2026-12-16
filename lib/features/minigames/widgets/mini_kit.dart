@@ -1,5 +1,6 @@
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,10 +88,17 @@ class MiniPlate extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: surface ?? AppColors.surfaceRaised.withValues(alpha: 0.92),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: <Color>[
+            surface ?? Color.lerp(AppColors.surfaceRaised, theme?.accent ?? AppColors.brass, .15)!,
+            surface ?? (theme == null || theme.light ? AppColors.surface : theme.ground),
+          ],
+        ),
         borderRadius: BorderRadius.circular(corner),
         border: Border.all(
-          color: border ?? AppColors.brassDeep.withValues(alpha: 0.55),
+          color: border ?? (theme?.accent ?? AppColors.brassDeep).withValues(alpha: .54),
           width: edge,
         ),
         boxShadow: theme == null
@@ -103,7 +111,12 @@ class MiniPlate extends StatelessWidget {
                 ),
               ],
       ),
-      child: content,
+      child: GameMotion(
+        event: label,
+        onMount: false,
+        duration: theme?.motion.step ?? AppMotion.base,
+        child: content,
+      ),
     );
   }
 }
@@ -135,12 +148,15 @@ class MiniClock extends StatelessWidget {
     // The ring is the game's own colour, read at build time below the scope; a
     // clock in its last seconds is red on every screen, because that is a fact
     // about time rather than about the room.
-    final Color colour =
-        urgent ? AppColors.danger : (MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass);
+    final Color colour = urgent
+        ? AppColors.danger
+        : (MiniThemeScope.maybeOf(context)?.accent ?? AppColors.brass);
     final double fraction = total <= 0 ? 0 : (left / total).clamp(0.0, 1.0);
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 1, end: fraction),
-      duration: const Duration(milliseconds: 900),
+      tween: Tween<double>(begin: fraction, end: fraction),
+      duration: gameMotionEnabled(context) && left > 0
+          ? const Duration(milliseconds: 360)
+          : Duration.zero,
       curve: Curves.linear,
       builder: (BuildContext context, double value, Widget? child) {
         return SizedBox.square(
@@ -160,11 +176,16 @@ class MiniClock extends StatelessWidget {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
-                    arNum(left),
-                    style: AppTypography.textTheme.displayLarge?.copyWith(
-                      fontSize: size / 2.6,
-                      color: urgent ? AppColors.danger : AppColors.cream,
+                  GameMotion(
+                    event: urgent ? left : null,
+                    beat: MotionBeat.pulse,
+                    onMount: false,
+                    child: Text(
+                      arNum(left),
+                      style: AppTypography.textTheme.displayLarge?.copyWith(
+                        fontSize: size / 2.6,
+                        color: urgent ? AppColors.danger : AppColors.cream,
+                      ),
                     ),
                   ),
                   if (label != null)
@@ -218,13 +239,16 @@ class MiniChip extends StatelessWidget {
         ? Radius.circular(theme.shapes.radius)
         : const Radius.circular(AppRadius.pill);
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md * scale, vertical: AppSpacing.sm * scale),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.md * scale,
+        vertical: AppSpacing.sm * scale,
+      ),
       decoration: BoxDecoration(
         color: onLight
             ? (accent ? accentInk : AppColors.cream.withValues(alpha: 0.55))
             : (accent
-                ? accentInk.withValues(alpha: 0.14)
-                : AppColors.surface.withValues(alpha: 0.7)),
+                  ? accentInk.withValues(alpha: 0.14)
+                  : AppColors.surface.withValues(alpha: 0.7)),
         borderRadius: BorderRadius.all(corner),
         border: Border.all(
           color: onLight
@@ -287,11 +311,15 @@ class MiniChain extends StatelessWidget {
               // at the reading edge, and the chain grows away from it.
               for (int i = shown - 1; i >= 0; i--) ...<Widget>[
                 if (i != shown - 1) const SizedBox(width: gap),
-                _chip(
-                  index: first + i + 1,
-                  newest: i == shown - 1,
-                  age: shown - i - 1,
-                  accent: accent,
+                GameMotion(
+                  event: first + i,
+                  beat: MotionBeat.land,
+                  child: _chip(
+                    index: first + i + 1,
+                    newest: i == shown - 1,
+                    age: shown - i - 1,
+                    accent: accent,
+                  ),
                 ),
               ],
             ],
@@ -371,7 +399,7 @@ class MiniAction extends StatelessWidget {
         color: danger
             ? AppColors.danger.withValues(alpha: 0.16)
             : primary
-            ? accent.withValues(alpha: 0.18)
+            ? Color.lerp(accent, AppColors.cream, .25)
             : AppColors.surfaceHigh,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -388,7 +416,11 @@ class MiniAction extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (icon != null) ...<Widget>[
-                  Icon(icon, size: 20 * scale, color: colour),
+                  Icon(
+                    icon,
+                    size: 20 * scale,
+                    color: primary && !danger ? AppColors.ink : AppColors.cream,
+                  ),
                   SizedBox(width: AppSpacing.xs * scale),
                 ],
                 // A label is allowed to shrink: «كرّر / غلط» with its icon is
@@ -406,7 +438,7 @@ class MiniAction extends StatelessWidget {
                       color: danger
                           ? AppColors.cream
                           : primary
-                          ? accent
+                          ? AppColors.ink
                           : AppColors.creamDim,
                       fontSize: (AppTypography.textTheme.titleMedium?.fontSize ?? 16) * scale,
                     ),
@@ -430,6 +462,7 @@ class MiniToken extends StatelessWidget {
   const MiniToken({super.key, required this.size, this.colour});
 
   final double size;
+
   /// A piece's colour. Null means the game's own colour, read at build time
   /// below the theme scope; a caller that needs a player's colour passes one, as
   /// the road does for its two racers.
@@ -658,7 +691,10 @@ double fitWrappedSize(
   for (int i = 0; i < 14; i++) {
     final double mid = (low + high) / 2;
     final TextPainter painter = TextPainter(
-      text: TextSpan(text: text, style: style.copyWith(fontSize: mid)),
+      text: TextSpan(
+        text: text,
+        style: style.copyWith(fontSize: mid),
+      ),
       textDirection: TextDirection.rtl,
       textAlign: TextAlign.center,
       maxLines: maxLines,

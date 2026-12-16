@@ -1,8 +1,9 @@
-
 import 'dart:async';
+
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
@@ -44,12 +45,13 @@ class _WhoScreenState extends State<WhoScreen> {
   double get _corner => _theme.shapes.radius;
   Color get _accent => _theme.accent;
   WhoGame? _game;
-  Timer? _clock;
+  GameTimer? _clock;
   int _left = 60;
 
   /// False until the two team names are in, so a turn never starts on a default
   /// nobody chose.
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
@@ -106,7 +108,7 @@ class _WhoScreenState extends State<WhoScreen> {
 
   void _runClock() {
     _clock?.cancel();
-    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _clock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       final WhoGame? game = _game;
       if (game == null || !mounted || game.phase != WhoPhase.play) {
         timer.cancel();
@@ -153,7 +155,7 @@ class _WhoScreenState extends State<WhoScreen> {
       return;
     }
     game.gotIt();
-    unawaited(SoundService.instance.play(SoundCue.tap));
+    MiniSound.fire(MiniCue.whoCorrect);
   }
 
   void _skip() {
@@ -235,9 +237,7 @@ class _WhoScreenState extends State<WhoScreen> {
                 children: <Widget>[
                   Text(
                     MinigamesStrings.whoTurn(game.teams[game.turn]),
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
-                      color: _accent,
-                    ),
+                    style: AppTypography.textTheme.titleMedium?.copyWith(color: _accent),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   // Both counts, always. The game is a comparison, and a team that
@@ -279,10 +279,7 @@ class _WhoScreenState extends State<WhoScreen> {
       builder: (BuildContext context) => Material(
         type: MaterialType.transparency,
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: _rulesPlate(game),
-          ),
+          child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: _rulesPlate(game)),
         ),
       ),
     );
@@ -342,9 +339,7 @@ class _WhoScreenState extends State<WhoScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   MinigamesStrings.rulesPointer,
-                  style: AppTypography.textTheme.bodySmall?.copyWith(
-                    color: AppColors.creamDim,
-                  ),
+                  style: AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.creamDim),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Align(
@@ -375,9 +370,7 @@ class _WhoScreenState extends State<WhoScreen> {
                 Text(
                   game.teams[game.turn],
                   textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.displayMedium?.copyWith(
-                    color: _accent,
-                  ),
+                  style: AppTypography.textTheme.displayMedium?.copyWith(color: _accent),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
@@ -544,9 +537,7 @@ class _WhoScreenState extends State<WhoScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: onTurn
-            ? _accent.withValues(alpha: 0.14)
-            : AppColors.surface.withValues(alpha: 0.7),
+        color: onTurn ? _accent.withValues(alpha: 0.14) : AppColors.surface.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(_corner),
         border: Border.all(color: onTurn ? _accent : AppColors.hairlineStrong),
       ),

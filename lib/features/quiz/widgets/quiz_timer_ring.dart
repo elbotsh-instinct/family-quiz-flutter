@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,24 +59,38 @@ class QuizTimerRing extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.center,
                     children: <Widget>[
-                      CustomPaint(
-                        size: Size.square(size),
-                        painter: _RingPainter(fraction: fraction, color: color),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: fraction, end: fraction),
+                        duration: gameMotionEnabled(context) && running && seconds > 0
+                            ? AppMotion.base
+                            : Duration.zero,
+                        builder: (BuildContext context, double value, Widget? child) => CustomPaint(
+                          size: Size.square(size),
+                          painter: _RingPainter(fraction: value, color: color),
+                        ),
                       ),
-                      Text(
-                        arabicDigits('$seconds'),
-                        style: AppTypography.textTheme.titleLarge?.copyWith(
-                          fontSize: size * 0.34,
-                          height: 1,
-                          color: urgent ? AppColors.danger : AppColors.cream,
-                          fontWeight: FontWeight.w800,
+                      GameMotion(
+                        event: urgent ? seconds : null,
+                        beat: MotionBeat.pulse,
+                        onMount: false,
+                        child: Text(
+                          arabicDigits('$seconds'),
+                          style: AppTypography.textTheme.titleLarge?.copyWith(
+                            fontSize: size * 0.34,
+                            height: 1,
+                            color: urgent ? AppColors.danger : AppColors.cream,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       if (!showControls && !running)
-                        Icon(
-                          Icons.pause_rounded,
-                          size: size * 0.26,
-                          color: AppColors.brass.withValues(alpha: 0.9),
+                        Positioned(
+                          bottom: size * .08,
+                          child: Icon(
+                            Icons.pause_rounded,
+                            size: size * 0.16,
+                            color: AppColors.brass.withValues(alpha: 0.9),
+                          ),
                         ),
                     ],
                   ),

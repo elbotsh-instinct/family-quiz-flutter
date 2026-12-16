@@ -1,3 +1,4 @@
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_palette.dart';
@@ -63,13 +64,18 @@ class MillionaireMedalRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: _Medal(
-                key: Key('lifeline.${lifeline.name}'),
-                disc: disc,
-                label: labelOf(lifeline),
-                mark: markOf(lifeline),
-                used: isUsed(lifeline),
-                onTap: enabled && !isUsed(lifeline) ? () => onUse(lifeline) : null,
+              child: GameMotion(
+                event: isUsed(lifeline),
+                beat: MotionBeat.pulse,
+                onMount: false,
+                child: _Medal(
+                  key: Key('lifeline.${lifeline.name}'),
+                  disc: disc,
+                  label: labelOf(lifeline),
+                  mark: markOf(lifeline),
+                  used: isUsed(lifeline),
+                  onTap: enabled && !isUsed(lifeline) ? () => onUse(lifeline) : null,
+                ),
               ),
             ),
           ),

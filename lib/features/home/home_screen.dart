@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/routes.dart';
 import 'package:family_quiz/core/app_info.dart';
@@ -356,7 +355,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // phone the three modes take the spare height and the single Spacer between
     // the name row and the modes stays a gap instead of a hole; on a short phone
     // the cards keep their own height and the screen scrolls.
-    final double cardHeight = MediaQuery.sizeOf(context).height >= 700 ? 170 : 0;
+    final Size viewport = MediaQuery.sizeOf(context);
+    final double cardHeight = viewport.height < 700
+        ? 0
+        : ((viewport.height - (_resume == null ? 330 : 476)) / modes.length.clamp(1, 10)).clamp(
+            118.0,
+            198.0,
+          );
+    final double gutter = viewport.width > 760 ? (viewport.width - 720) / 2 : AppSpacing.gutter;
 
     return Scaffold(
       backgroundColor: AppColors.ink,
@@ -366,12 +372,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           scrollable: true,
           content: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.gutter,
-                AppSpacing.lg,
-                AppSpacing.gutter,
-                AppSpacing.xl,
-              ),
+              padding: EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, AppSpacing.xl),
               // The frame's band scrolls here, so it hands a minimum height
               // rather than a tight one; IntrinsicHeight is what lets the
               // column's Spacer see a bounded height inside it.

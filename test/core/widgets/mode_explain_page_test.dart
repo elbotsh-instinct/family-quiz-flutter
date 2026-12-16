@@ -21,6 +21,25 @@ void main() {
     Narration.isMuted = () => SettingsController.instance.value.muted;
   });
 
+  testWidgets('pause holds the caption and replay returns to the first beat', (
+    WidgetTester tester,
+  ) async {
+    Narration.isMuted = () => true;
+    await tester.pumpWidget(page());
+    await tester.pump();
+    await tester.tap(find.byTooltip('وقّف الشرح'));
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.text('جملة واحدة.'), findsOneWidget);
+    await tester.tap(find.byTooltip('كمّل الشرح'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('جملة تانية.'), findsOneWidget);
+    await tester.tap(find.byTooltip('من الأول'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('جملة واحدة.'), findsOneWidget);
+  });
+
   testWidgets('التسجيل هو اللي بيحدد طول الشرح', (WidgetTester tester) async {
     final _FakeNarrator fake = _FakeNarrator(length: const Duration(seconds: 12));
     Narration.newNarrator = () => fake;

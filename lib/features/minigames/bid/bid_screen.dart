@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
@@ -41,9 +42,7 @@ class _BidScreenState extends State<BidScreen> {
   /// The two seats the family picked, so the tokens wear the characters they
   /// chose rather than a fixed pair.
   Future<void> _loadCast() async {
-    final List<CharacterId> cast = await readSeatCast(
-      widget.seatStore ?? FileSeatStore(),
-    );
+    final List<CharacterId> cast = await readSeatCast(widget.seatStore ?? FileSeatStore());
     if (!mounted) {
       return;
     }
@@ -57,16 +56,14 @@ class _BidScreenState extends State<BidScreen> {
   /// disposed notifier.
   bool _ownsGame = false;
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
   bool _prepared = false;
-  List<String> _names = <String>[
-    MinigamesStrings.playerOne,
-    MinigamesStrings.playerTwo,
-  ];
+  List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
-  Timer? _clock;
+  GameTimer? _clock;
   int _left = 60;
 
   /// The names the judge has ticked off during the sixty seconds. The verdict
@@ -174,7 +171,7 @@ class _BidScreenState extends State<BidScreen> {
   void _runClock(BidGame game) {
     _clock?.cancel();
     setState(() => _left = game.seconds);
-    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _clock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -198,9 +195,7 @@ class _BidScreenState extends State<BidScreen> {
     _clock?.cancel();
     _clock = null;
     game.judge(success);
-    unawaited(
-      SoundService.instance.play(success ? SoundCue.correct : SoundCue.wrong),
-    );
+    unawaited(SoundService.instance.play(success ? SoundCue.correct : SoundCue.wrong));
     if (game.phase == BidPhase.finished) {
       MiniSound.fire(MiniCue.gameWin);
     }
@@ -221,13 +216,13 @@ class _BidScreenState extends State<BidScreen> {
           _intro = true;
         }),
         // The board arrives: no scene in front of the play screen, its own pieces
-      // taking their places.
-      child: MiniEntrance(
-        gameId: 'bid',
-        enabled: _intro,
-        onDone: _introDone,
-        child: _buildInner(context),
-      ),
+        // taking their places.
+        child: MiniEntrance(
+          gameId: 'bid',
+          enabled: _intro,
+          onDone: _introDone,
+          child: _buildInner(context),
+        ),
       ),
     );
   }
@@ -261,46 +256,46 @@ class _BidScreenState extends State<BidScreen> {
               child: MiniEnterItem(
                 index: 0,
                 child: MiniPlate(
-                label: MinigamesStrings.bidReadyLabel,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    // The paragraph moved behind «القواعد», the way «السلسلة»,
-                    // «أتوبيس» and «مين أنا» do it: what stays is his one-line
-                    // description, where the rules are, and the button that starts
-                    // the auction. The pass and the hand-over live in the plate.
-                    Text(
-                      MinigamesStrings.bidDesc,
-                      style: AppTypography.textTheme.bodyLarge?.copyWith(
-                        fontSize: AppTypeSize.reading,
-                        color: AppColors.cream,
-                        height: 1.55,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      MinigamesStrings.rulesPointer,
-                      style: AppTypography.textTheme.bodySmall?.copyWith(
-                        color: AppColors.creamDim,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    MiniEnterItem(index: 1, child: _beginButton()),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        onPressed: _showRules,
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                          minimumSize: const Size(44, 40),
+                  label: MinigamesStrings.bidReadyLabel,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      // The paragraph moved behind «القواعد», the way «السلسلة»,
+                      // «أتوبيس» and «مين أنا» do it: what stays is his one-line
+                      // description, where the rules are, and the button that starts
+                      // the auction. The pass and the hand-over live in the plate.
+                      Text(
+                        MinigamesStrings.bidDesc,
+                        style: AppTypography.textTheme.bodyLarge?.copyWith(
+                          fontSize: AppTypeSize.reading,
+                          color: AppColors.cream,
+                          height: 1.55,
                         ),
-                        child: const Text(MinigamesStrings.turnRulesButton),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        MinigamesStrings.rulesPointer,
+                        style: AppTypography.textTheme.bodySmall?.copyWith(
+                          color: AppColors.creamDim,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      MiniEnterItem(index: 1, child: _beginButton()),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: _showRules,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                            minimumSize: const Size(44, 40),
+                          ),
+                          child: const Text(MinigamesStrings.turnRulesButton),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               ),
             ),
           );
@@ -338,8 +333,8 @@ class _BidScreenState extends State<BidScreen> {
     // On a short phone the number gives 17 of its height back to the turn
     // instruction, which is the line a player cannot do without. The slot still
     // reserves one digit height, so the plate does not resize as the bid climbs.
-    final double cap = (screen.width / 412 * 190).clamp(120.0, 190.0) -
-        (screen.height >= 700 ? 0 : 17);
+    final double cap =
+        (screen.width / 412 * 190).clamp(120.0, 190.0) - (screen.height >= 700 ? 0 : 17);
     // On a short phone the plate keeps the number and the two facts a bidder
     // needs; whose turn it is is already lit on his own half.
     final bool roomForAll = screen.height >= 700;
@@ -385,18 +380,18 @@ class _BidScreenState extends State<BidScreen> {
               // scaleDown, never up: a long number shrinks to fit the width, and
               // a short one is still drawn at the cap.
               child: FittedBox(
-              key: ValueKey<String>(arNum(game.bid)),
-              fit: BoxFit.scaleDown,
-              child: Text(
-                arNum(game.bid),
-                key: const Key('bid.number'),
-                maxLines: 1,
-                style: AppTypography.textTheme.displayLarge?.copyWith(
-                  fontSize: cap,
-                  height: 1,
-                  color: AppColors.brassSoft,
+                key: ValueKey<String>(arNum(game.bid)),
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  arNum(game.bid),
+                  key: const Key('bid.number'),
+                  maxLines: 1,
+                  style: AppTypography.textTheme.displayLarge?.copyWith(
+                    fontSize: cap,
+                    height: 1,
+                    color: AppColors.brassSoft,
+                  ),
                 ),
-              ),
               ),
             ),
           ),
@@ -410,9 +405,7 @@ class _BidScreenState extends State<BidScreen> {
               // Never dropped, at any width. The lit panel tells the two players
               // whose turn it is and tells the judge nothing, and the judge is
               // the one holding the phone.
-              MiniChip(
-                label: MinigamesStrings.bidTurn(game.players[game.turn].name),
-              ),
+              MiniChip(label: MinigamesStrings.bidTurn(game.players[game.turn].name)),
               // The ceiling sits with the number it caps, so it is on the table
               // before anyone raises past it.
               MiniChip(label: MinigamesStrings.bidCeiling(game.maxBid)),
@@ -429,10 +422,7 @@ class _BidScreenState extends State<BidScreen> {
     return MiniPlate(
       fill: true,
       label: MinigamesStrings.bidTopicLabel,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       // The topic fills the plate it was given: the words are the object the
       // table is bidding over, so they grow into the room instead of sitting as
       // one line in a box with a band above and below it.
@@ -462,25 +452,18 @@ class _BidScreenState extends State<BidScreen> {
         // A row is about 39 tall with its hairline; the label, the padding and
         // the «+N قبل كده» line take the rest of the plate.
         const double rowHeight = 39;
-        final int slots = ((constraints.maxHeight - 59) / rowHeight)
-            .floor()
-            .clamp(1, 6);
+        final int slots = ((constraints.maxHeight - 59) / rowHeight).floor().clamp(1, 6);
         // A list of six is the most the plate ever draws; the rest are counted.
         final List<BidRaise> shown = game.raises.reversed.take(slots).toList();
         final int hidden = game.raises.length - shown.length;
         return MiniPlate(
           label: MinigamesStrings.bidRaiseChain,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           child: game.raises.isEmpty
               ? Text(
                   MinigamesStrings.bidNoRaises,
                   textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.titleMedium?.copyWith(
-                    color: AppColors.creamMuted,
-                  ),
+                  style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.creamMuted),
                 )
               : Column(
                   mainAxisSize: MainAxisSize.min,
@@ -488,8 +471,7 @@ class _BidScreenState extends State<BidScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     for (int i = 0; i < shown.length; i++) ...<Widget>[
-                      if (i > 0)
-                        Container(height: 1, color: AppColors.hairline),
+                      if (i > 0) Container(height: 1, color: AppColors.hairline),
                       _raiseRow(game, shown[i], i),
                     ],
                     if (hidden > 0) ...<Widget>[
@@ -519,10 +501,7 @@ class _BidScreenState extends State<BidScreen> {
     final bool latest = game.raises.isNotEmpty && game.raises.last == raise;
     return Padding(
       key: Key('bid.raise.$index'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -568,17 +547,13 @@ class _BidScreenState extends State<BidScreen> {
               const SizedBox(height: AppSpacing.sm),
               LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints room) {
-                  final int rows = game.raises.isEmpty
-                      ? 1
-                      : game.raises.length.clamp(1, 6);
+                  final int rows = game.raises.isEmpty ? 1 : game.raises.length.clamp(1, 6);
                   // The same row height the list itself uses.
                   final double wanted = 59 + rows * 39.0;
                   // A ceiling, not a height: the plate hugs its rows and the
                   // ceiling only stops a six-row list from eating the band.
                   return ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: wanted.clamp(98.0, room.maxHeight),
-                    ),
+                    constraints: BoxConstraints(maxHeight: wanted.clamp(98.0, room.maxHeight)),
                     child: MiniEnterItem(index: 2, child: _raisePlate(game)),
                   );
                 },
@@ -616,11 +591,7 @@ class _BidScreenState extends State<BidScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Text(
-                    MinigamesStrings.bidPlayLine(
-                      miniDisplay(bidder.name),
-                      game.bid,
-                      game.topic,
-                    ),
+                    MinigamesStrings.bidPlayLine(miniDisplay(bidder.name), game.bid, game.topic),
                     textAlign: TextAlign.center,
                     style: AppTypography.textTheme.titleLarge,
                   ),
@@ -641,12 +612,11 @@ class _BidScreenState extends State<BidScreen> {
                             Text(
                               arNum(_ticked.length),
                               key: const Key('bid.checklist.done'),
-                              style: AppTypography.textTheme.titleMedium
-                                  ?.copyWith(
-                                    color: _ticked.length >= game.bid
-                                        ? AppColors.success
-                                        : AppColors.brass,
-                                  ),
+                              style: AppTypography.textTheme.titleMedium?.copyWith(
+                                color: _ticked.length >= game.bid
+                                    ? AppColors.success
+                                    : AppColors.brass,
+                              ),
                             ),
                             Text(
                               ' ${MinigamesStrings.bidChecklistOf} ',
@@ -655,8 +625,9 @@ class _BidScreenState extends State<BidScreen> {
                             Text(
                               arNum(kBidChecklists[game.topic]!.length),
                               key: const Key('bid.checklist.total'),
-                              style: AppTypography.textTheme.titleMedium
-                                  ?.copyWith(color: AppColors.creamMuted),
+                              style: AppTypography.textTheme.titleMedium?.copyWith(
+                                color: AppColors.creamMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -670,11 +641,7 @@ class _BidScreenState extends State<BidScreen> {
                       // half-cut row: 34 is one chip with its gap.
                       constraints: BoxConstraints(
                         maxHeight:
-                            (((MediaQuery.sizeOf(context).height * 0.22).clamp(
-                                      96.0,
-                                      168.0,
-                                    )) /
-                                    34)
+                            (((MediaQuery.sizeOf(context).height * 0.22).clamp(96.0, 168.0)) / 34)
                                 .floor() *
                             34,
                       ),
@@ -684,9 +651,7 @@ class _BidScreenState extends State<BidScreen> {
                           spacing: AppSpacing.xs,
                           runSpacing: AppSpacing.xs,
                           children: <Widget>[
-                            for (final String item
-                                in kBidChecklists[game.topic]!)
-                              _checkChip(item),
+                            for (final String item in kBidChecklists[game.topic]!) _checkChip(item),
                           ],
                         ),
                       ),
@@ -712,10 +677,7 @@ class _BidScreenState extends State<BidScreen> {
                     // The clock and its hint are one group inside a plate, sized
                     // from the space they have, so nothing between them and the
                     // buttons is bare background.
-                    final double size = (constraints.maxHeight * 0.72).clamp(
-                      150.0,
-                      420.0,
-                    );
+                    final double size = (constraints.maxHeight * 0.72).clamp(150.0, 420.0);
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
@@ -769,16 +731,9 @@ class _BidScreenState extends State<BidScreen> {
             const SizedBox(height: AppSpacing.md),
             Row(
               children: <Widget>[
-                Expanded(
-                  child: _primaryButton(MinigamesStrings.roadAgain, _restart),
-                ),
+                Expanded(child: _primaryButton(MinigamesStrings.roadAgain, _restart)),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _plainButton(
-                    MinigamesStrings.backToMenu,
-                    widget.onExit,
-                  ),
-                ),
+                Expanded(child: _plainButton(MinigamesStrings.backToMenu, widget.onExit)),
               ],
             ),
           ],
@@ -826,9 +781,7 @@ class _BidScreenState extends State<BidScreen> {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 MinigamesStrings.bidWaiting,
-                style: AppTypography.textTheme.bodySmall?.copyWith(
-                  color: AppColors.creamMuted,
-                ),
+                style: AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.creamMuted),
               ),
             ],
             if (onTurn) ...<Widget>[
@@ -842,17 +795,12 @@ class _BidScreenState extends State<BidScreen> {
                         // A raise that would pass the ceiling is not offered: the
                         // ceiling ends the bidding, it is not a number the buttons
                         // can jump over.
-                        game.bid + amount > game.maxBid
-                            ? null
-                            : () => _raise(index, amount),
+                        game.bid + amount > game.maxBid ? null : () => _raise(index, amount),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
                   ],
-                  Expanded(
-                    flex: 2,
-                    child: _stopButton(game.bid > 0, () => _stop(index)),
-                  ),
+                  Expanded(flex: 2, child: _stopButton(game.bid > 0, () => _stop(index))),
                 ],
               ),
             ],
@@ -876,10 +824,7 @@ class _BidScreenState extends State<BidScreen> {
       builder: (BuildContext context) => Material(
         type: MaterialType.transparency,
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: _rulesPlate(game),
-          ),
+          child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: _rulesPlate(game)),
         ),
       ),
     );
@@ -930,9 +875,7 @@ class _BidScreenState extends State<BidScreen> {
           alignment: Alignment.center,
           child: Text(
             MinigamesStrings.bidStart,
-            style: AppTypography.textTheme.titleLarge?.copyWith(
-              color: AppColors.brassSoft,
-            ),
+            style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.brassSoft),
           ),
         ),
       ),
@@ -943,14 +886,10 @@ class _BidScreenState extends State<BidScreen> {
   Widget _checkChip(String item) {
     final bool done = _ticked.contains(item);
     return Material(
-      color: done
-          ? AppColors.success.withValues(alpha: 0.18)
-          : AppColors.surfaceHigh,
+      color: done ? AppColors.success.withValues(alpha: 0.18) : AppColors.surfaceHigh,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        side: BorderSide(
-          color: done ? AppColors.success : AppColors.hairlineStrong,
-        ),
+        side: BorderSide(color: done ? AppColors.success : AppColors.hairlineStrong),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -963,10 +902,7 @@ class _BidScreenState extends State<BidScreen> {
           unawaited(SoundService.instance.play(SoundCue.tick));
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -1005,9 +941,7 @@ class _BidScreenState extends State<BidScreen> {
           alignment: Alignment.center,
           child: Text(
             MinigamesStrings.bidRaise(amount),
-            style: AppTypography.textTheme.titleLarge?.copyWith(
-              color: AppColors.cream,
-            ),
+            style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.cream),
           ),
         ),
       ),
@@ -1033,9 +967,7 @@ class _BidScreenState extends State<BidScreen> {
               MinigamesStrings.bidStop,
               maxLines: 1,
               softWrap: false,
-              style: AppTypography.textTheme.titleMedium?.copyWith(
-                color: AppColors.brassSoft,
-              ),
+              style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brassSoft),
             ),
           ),
         ),
@@ -1043,12 +975,7 @@ class _BidScreenState extends State<BidScreen> {
     );
   }
 
-  Widget _judgeButton(
-    String label,
-    IconData icon,
-    Color colour,
-    VoidCallback onTap,
-  ) {
+  Widget _judgeButton(String label, IconData icon, Color colour, VoidCallback onTap) {
     return Material(
       color: colour.withValues(alpha: 0.16),
       shape: RoundedRectangleBorder(
@@ -1080,7 +1007,11 @@ class _BidScreenState extends State<BidScreen> {
     final BidPlayer bidder = game.players[game.bidder ?? 0];
     final String line = (game.named ?? false)
         ? MinigamesStrings.bidResultWin(miniDisplay(bidder.name), game.bid)
-        : MinigamesStrings.bidResultLose(miniDisplay(bidder.name), game.bid, miniDisplay(winner.name));
+        : MinigamesStrings.bidResultLose(
+            miniDisplay(bidder.name),
+            game.bid,
+            miniDisplay(winner.name),
+          );
     // A result is a slip, not a wall: the card is the size of what it says and
     // sits in the middle of the band, with the buttons under it in the thumb's
     // reach. Filling the band put two lines in a bordered box the height of the
@@ -1094,17 +1025,13 @@ class _BidScreenState extends State<BidScreen> {
             Text(
               MinigamesStrings.buzzWinner(miniDisplay(winner.name)),
               textAlign: TextAlign.center,
-              style: AppTypography.textTheme.displayLarge?.copyWith(
-                color: AppColors.brassSoft,
-              ),
+              style: AppTypography.textTheme.displayLarge?.copyWith(color: AppColors.brassSoft),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
               line,
               textAlign: TextAlign.center,
-              style: AppTypography.textTheme.titleLarge?.copyWith(
-                color: AppColors.cream,
-              ),
+              style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.cream),
             ),
           ],
         ),
@@ -1130,9 +1057,7 @@ class _BidScreenState extends State<BidScreen> {
           alignment: Alignment.center,
           child: Text(
             label,
-            style: AppTypography.textTheme.titleMedium?.copyWith(
-              color: AppColors.brassSoft,
-            ),
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.brassSoft),
           ),
         ),
       ),
@@ -1154,9 +1079,7 @@ class _BidScreenState extends State<BidScreen> {
           alignment: Alignment.center,
           child: Text(
             label,
-            style: AppTypography.textTheme.titleMedium?.copyWith(
-              color: AppColors.creamDim,
-            ),
+            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.creamDim),
           ),
         ),
       ),
