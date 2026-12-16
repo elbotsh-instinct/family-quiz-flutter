@@ -41,6 +41,10 @@ class MillionaireQuestionScreen extends StatefulWidget {
 
 class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     with TickerProviderStateMixin {
+  /// The point of the answer plates. The outline uses the same one the plate is
+  /// clipped with, or the frame and the shape drift apart again.
+  static const double _answerPoint = 22;
+
   late final AnimationController _dim = AnimationController(
     vsync: this,
     duration: MillionaireTiming.dim,
@@ -954,11 +958,14 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
             child: IgnorePointer(
               child: Opacity(
                 opacity: _friendOutlineOpacity(),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: MillionairePalette.amber, width: 2),
-                  ),
+                // The plate's own shape, not a rounded rectangle around it. The
+                // rect was correct when the plates were rectangles; they became
+                // lozenges with pointed ends and the frame did not follow, so the
+                // strongest edge in the frame belonged to a shape the plate does
+                // not have. The path comes from LozengeShape, the same geometry
+                // the plate is clipped and bevelled with, so the two cannot drift.
+                child: const CustomPaint(
+                  painter: _FriendPlateOutline(point: _answerPoint),
                 ),
               ),
             ),
@@ -1485,4 +1492,30 @@ class _HostSay extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// The friend's suggestion, drawn on the plate's own path.
+///
+/// The pulse animates the caller's Opacity, so this painter only has to draw the
+/// shape: same stroke width as the rectangle it replaced, same amber, same
+/// timing and strength.
+class _FriendPlateOutline extends CustomPainter {
+  const _FriendPlateOutline({required this.point});
+
+  final double point;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      LozengeShape(point: point).getClip(size),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = MillionairePalette.amber,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FriendPlateOutline old) => old.point != point;
 }

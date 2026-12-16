@@ -1,7 +1,18 @@
+# Tags, and what each one costs a run.
+#
+# `golden` used to be skipped here, so `flutter test` ran zero golden cases and
+# reported green. That is the worst shape a guard can take: a suite that says
+# the screens are right while never drawing one. Goldens now run with everything
+# else, so the default run is the whole suite and there is nothing to remember
+# to pass. The images are the app's own drawing at a pinned Flutter version
+# (.fvmrc), so they belong in the default run rather than behind a flag.
+#
+# `live` still skips: it talks to the published site over the network, and a
+# suite that fails when the network does is a suite people learn to ignore.
+# `tool/verify.sh` is the one command that runs the rest.
 tags:
   golden:
-    description: Golden-image tests; run them deliberately with the golden tag.
-    skip: "golden: run it deliberately with `flutter test --run-skipped -t golden`"
+    description: Golden-image tests; part of the default run.
   live:
     description: Talks to the published site; never part of the default run.
     skip: "live: run it deliberately with `flutter test --run-skipped -t live`"
