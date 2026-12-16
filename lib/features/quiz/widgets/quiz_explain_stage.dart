@@ -165,6 +165,14 @@ const int _heroRow = 3;
 const int _stealColumn = 1;
 const int _choicesColumn = 2;
 
+/// The rise the card makes as it arrives, and the margin it must keep over the
+/// content it holds. The rise has to stay smaller than the margin or the card
+/// slides out from under the tile it was built for; the assert inside the
+/// question panel is what keeps the next person from raising one without the
+/// other.
+const double _cardRise = 10;
+const double _cardMargin = 14;
+
 class QuizExplainStage extends StatelessWidget {
   const QuizExplainStage({
     super.key,
@@ -260,6 +268,14 @@ class QuizExplainStage extends StatelessWidget {
                     fit: StackFit.expand,
                     children: <Widget>[
                       _columns(g),
+                      // Which state the board is in, for a gate that has to tell
+                      // "a card's entrance over a board at full presence" from
+                      // "an empty card over a board that has stepped back".
+                      SizedBox.shrink(
+                        key: g.recede >= 0.5
+                            ? const Key('quiz.explain.board.receded')
+                            : const Key('quiz.explain.board.resting'),
+                      ),
                       _board(g),
                       _veil(g),
                       // The scoreboard stays lit while the card is open: it is
@@ -511,7 +527,10 @@ class QuizExplainStage extends StatelessWidget {
                   // The board steps back while a tile is out of it, and again
                   // while the answers are open.
                   dim: 0.34 *
-                      _during(QuizExplainBeats.wrong - 0.55, QuizExplainBeats.settle, edge: 0.45),
+                      math.max(
+                        _during(QuizExplainBeats.wrong - 0.05, QuizExplainBeats.choices - 0.15, edge: 0.45),
+                        _during(QuizExplainBeats.plates + 0.05, QuizExplainBeats.settle, edge: 0.45),
+                      ),
                 ),
               ),
             ),
@@ -544,24 +563,99 @@ class QuizExplainStage extends StatelessWidget {
     // The card exists while something is on it, and not between the two tiles:
     // an empty card in the middle of the frame is a plate doing nothing, and the
     // first tile has left the frame by the time the second one is lifted.
-    final double first = _at(QuizExplainBeats.wrong - 0.6, QuizExplainBeats.wrong - 0.1, curve: AppMotion.emphasized) *
-        (1 - _at(QuizExplainBeats.half + 0.55, QuizExplainBeats.half + 0.95));
-    final double second = _at(QuizExplainBeats.choices - 0.45, QuizExplainBeats.choices - 0.1, curve: AppMotion.emphasized);
+    // The card arrives with the tile that lands on it, not a tenth of a second
+    // before: opening at wrong-0.6 while the tile lifts from wrong-0.5 put an
+    // empty card on the frame for 0.1 s, which the focus-window guard catches as
+    // 0% of the card holding anything.
+    // The card's life is the tile's life. Its exit used to be `half + 0.55`
+    // (12.73) while the first tile's exit was `choices - 0.45` (13.79), so for
+    // 1.06 s the piece showed a tile sliding away with no card behind it - the
+    // card's own exit translate carried it 48 px down and off, and the tile stood
+    // alone. Two exits for one subject will always be on screen without its
+    // container for the difference between them.
+    // A container is never on screen without its content. The card used to open
+    // at `wrong - 0.5`, the moment the tile started to fly, so for a second the
+    // frame held an open card with nothing in it while the tile was still in the
+    // air. It now opens where the tile's lift finishes (`wrong - 0.05` is 9.89:
+    // the lift runs wrong-0.5 .. wrong-0.05) and fades in over 0.15 s: the tile lands, and the card materialises around it. Same
+    // rule as the exit, which now leaves with the tile: one subject, one clock,
+    // both ends.
+    final double first = _at(QuizExplainBeats.wrong - 0.05, QuizExplainBeats.wrong + 0.10, curve: AppMotion.emphasized) *
+        (1 - _at(QuizExplainBeats.choices - 0.45, QuizExplainBeats.choices - 0.15));
+    // The card arrives with what it holds, not before. It used to open at
+    // «والاختيارات» - a second and a half before the first answer plate flips
+    // up - and since it has no children of its own it sat there as an empty
+    // card: 29% of the frame with nothing in it for 2.0 s, the only real void in
+    // the clip. Gating it on the plates means the card and its content arrive
+    // together, which is what the comment above always claimed.
+    final double second = _at(QuizExplainBeats.plates + 0.05, QuizExplainBeats.plates + 0.30, curve: AppMotion.emphasized);
     final double appear = math.max(first, second);
     if (appear <= 0) {
       return const SizedBox.shrink();
     }
-    final double answers = _at(QuizExplainBeats.choices - 0.45, QuizExplainBeats.choices - 0.1);
+    // The card hugs what it holds. With the tile in it that is the tile; once
+    // the tile has left and only the four answer plates are on it, the card
+    // shrinks to the plates and the label above them. It used to keep the full
+    // tile-sized height to the end of the clip, so for the last second and a
+    // half a player saw a big box with a row of buttons at the bottom of it.
+    final bool platesPhase = seconds >= QuizExplainBeats.choices;
+    // In the tile phase the card's top hugs the tile too. It used to sit at
+    // `panelTop`, 50 s above the tile's own top, holding a band of card that
+    // carried nothing until the medal arrived - 46% of the card was air, which
+    // the focus-window guard measures as a fill of 54.2%.
+    assert(
+      _cardRise < _cardMargin,
+      'the card rise ($_cardRise) must be smaller than the margin it keeps over '
+      'its content ($_cardMargin), or the card slides out from under the tile it '
+      'holds at one end of its life',
+    );
+    final double cardTop =
+        platesPhase ? g.platesTop - 44 * g.s : g.focusRect.top - _cardMargin * g.s;
+    // The bottom edge lands on a grid boundary. Sized to the plates alone it
+    // fell across the middle of the next row of tiles, so a sliver of a cell and
+    // half a category name showed under the card's edge - a large empty box
+    // traded for a cut-off row, which is the more obvious defect of the two. The
+    // card now runs to the next row boundary, so every row behind it is either
+    // fully covered or fully visible and nothing is sliced.
+    double cardBottom = platesPhase ? g.platesTop + 84 * g.s : g.focusRect.bottom + 12 * g.s;
+    if (platesPhase) {
+      for (int row = 0; row < 4; row++) {
+        final double top = g.gridTop + row * (g.rowH + g.gap);
+        if (top >= cardBottom - 1) {
+          cardBottom = top;
+          break;
+        }
+      }
+    }
+    // The card is a plate, not a slab. On the family's tablet the frame is 1.6:1
+    // and the piece is portrait-shaped, so a card running gutter to gutter was
+    // 1256 px wide and 180 tall - a letterbox strip with a tile floating in it.
+    // Capping the width against its own height leaves the portrait frame
+    // untouched (it is already narrower than the cap) and centres the plate on
+    // the wide one.
+    final double cardH = cardBottom - cardTop;
+    // The card hugs what it holds, in width as well as height. While the tile is
+    // the only thing on it, a card at the frame's full width is a wide dark strip
+    // with one object in it and air on both sides - the same defect the height
+    // had before it was gated on the plates. Once the four answer plates are on
+    // it, it needs the width they need.
+    final double cardW = platesPhase
+        ? math.min(g.w - g.gutter * 2, cardH * 3.2)
+        : math.min(g.w - g.gutter * 2, g.focusRect.width + 56 * g.s);
     return Positioned(
-      left: g.gutter,
-      right: g.gutter,
-      top: g.panelTop,
-      height: g.panelHFor(answers),
+      left: (g.w - cardW) / 2,
+      width: cardW,
+      top: cardTop,
+      height: cardH,
       child: Opacity(
         opacity: appear,
         child: Transform.translate(
-          offset: Offset(0, 46 * g.s * (1 - appear)),
+          offset: Offset(0, _cardRise * g.s * (1 - appear)),
           child: Container(
+            // Named so a guard can measure the card itself and not only the
+            // frame it sits in: on a focus beat the composition gives the frame
+            // to the plate, and what has to be full is the plate.
+            key: const Key('quiz.explain.card'),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -625,6 +719,7 @@ class QuizExplainStage extends StatelessWidget {
           child: Opacity(
             opacity: (lift * (1 - away)).clamp(0.0, 1.0),
             child: _FocusTile(
+              key: const Key('quiz.explain.focus'),
               s: g.s,
               roll: roll,
               from: arabicDigits(first ? '20' : '30'),
@@ -814,6 +909,9 @@ class _Geometry {
   double get headerTop => boardTop - 28 * s;
   double get headerH => 22 * s;
   double get boardTop => teamTop + hostH + 36 * s;
+  /// The first row of tiles. Ported with the card fix: the card's bottom edge
+  /// lands on this grid so it never slices a row in half.
+  double get gridTop => boardTop + headerH + gap;
   double get labelW => 92 * s;
 
   /// The board takes the middle of the frame; the caption owns the bottom.
@@ -1275,6 +1373,7 @@ class _Cell extends StatelessWidget {
 /// The tile the shot is about: bigger, brighter, carrying a number that rolls.
 class _FocusTile extends StatelessWidget {
   const _FocusTile({
+    super.key,
     required this.s,
     required this.roll,
     required this.from,
