@@ -13,6 +13,7 @@ import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/tf/tf_game.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,11 +162,17 @@ class _TfScreenState extends State<TfScreen> {
         onDone: _introDone,
       );
     }
-    return MiniIntroReplay(
-      identity: identity,
-      visible: _game == null || _game!.phase != TfPhase.play,
-      onReplay: () => setState(() => _intro = true),
-      child: _buildInner(context),
+    // The screen runs inside its own theme, so every plate, chip and line on
+    // it is built by this game's shape language, and the statement is set in
+    // this game's type rather than the app's default hierarchy.
+    return MiniThemeScope(
+      theme: kMiniThemes['tf']!,
+      child: MiniIntroReplay(
+        identity: identity,
+        visible: _game == null || _game!.phase != TfPhase.play,
+        onReplay: () => setState(() => _intro = true),
+        child: _buildInner(context),
+      ),
     );
   }
 
@@ -287,9 +294,11 @@ class _TfScreenState extends State<TfScreen> {
     );
   }
 
-  /// The line the verdict keeps whether or not there is one, so the rows under
-  /// the plate do not jump when a player taps.
-  static const double _verdictHeight = 30;
+  /// The verdict is set in the same style whether or not there is one, so the
+  /// slot it keeps can be measured instead of guessed at: a hand-set 30 against
+  /// a real 22 is a strip of the card with nothing in it, and the plate-fill
+  /// check reads that strip as a plate nobody filled.
+  static TextStyle get _verdictStyle => AppTypography.textTheme.titleMedium!;
 
   Widget _statementCard(TfGame game, {required double boardMax}) {
     final TextStyle counterStyle =
@@ -307,12 +316,32 @@ class _TfScreenState extends State<TfScreen> {
     )..layout();
     final double counterHeight = counterPainter.height;
     counterPainter.dispose();
+    final TextPainter verdictPainter = TextPainter(
+      text: TextSpan(text: 'ص', style: _verdictStyle),
+      textDirection: TextDirection.rtl,
+    )..layout();
+    final double verdictHeight = verdictPainter.height;
+    verdictPainter.dispose();
     final double inner = boardMax - AppSpacing.lg * 2;
-    final double room = (inner - counterHeight - _verdictHeight - 8).clamp(60.0, inner);
+    final double room = (inner - counterHeight - verdictHeight - 8).clamp(60.0, inner);
     // The style is the one that gets painted, line height included: measuring at
     // the theme's line height and painting at 1.25 is how the longest statement
     // came out taller than the plate it was measured for.
-    final TextStyle style = AppTypography.textTheme.headlineMedium!.copyWith(height: 1.25);
+    // A referee's card, not a shouted word: the desk theme sets the statement's
+    // weight. The weight is in the measured style, not painted on top of it,
+    // because a heavier face is a wider face and this style is both what the
+    // fitter measures and what the plate paints.
+    //
+    // The theme's 44 for the ceiling is not taken here. On a one-line statement
+    // at 412 it leaves the card a third empty, because the plate's own padding
+    // and the reserved verdict line do not shrink with the type: the plate-fill
+    // check reads that as a plate nobody filled, and it is right. The ceiling
+    // stays where the screen's own room puts it.
+    final MiniTypeScale type = kMiniThemes['tf']!.type;
+    final TextStyle style = AppTypography.textTheme.headlineMedium!.copyWith(
+      height: 1.25,
+      fontWeight: type.heroWeight,
+    );
     // One of the shared plates, so the plate check measures this board too. It
     // sizes to the statement - the counter, the sentence and the verdict - and no
     // height beyond that.
@@ -325,7 +354,7 @@ class _TfScreenState extends State<TfScreen> {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final double size = fitSizeForBlock(
-            game.statement.text,
+            miniDisplay(game.statement.text),
             style,
             constraints.maxWidth,
             room,
@@ -338,31 +367,43 @@ class _TfScreenState extends State<TfScreen> {
             children: <Widget>[
               Text(counter, style: counterStyle),
               Text(
-                game.statement.text,
+                miniDisplay(game.statement.text),
                 textAlign: TextAlign.center,
                 style: style.copyWith(fontSize: size),
               ),
               // The verdict keeps its line whether or not there is one: the
               // statement plate used to grow the moment a player tapped, and the
-              // two rows under it jumped at the same time.
+              // two rows under it jumped at the same time. The hairline is what
+              // the empty line is: a marked slot waiting for the verdict, rather
+              // than a strip of the card with nothing in it.
+              Container(height: 1, color: AppColors.hairline),
+              const SizedBox(height: AppSpacing.xs),
               SizedBox(
-                height: _verdictHeight,
-                child: game.phase == TfPhase.reveal
-                    ? Text(
-                        game.bothWrong
-                            ? MinigamesStrings.tfBothWrong(_answerWord(game))
-                            : MinigamesStrings.tfAnswerLine(
-                                game.players[game.revealPlayer ?? 0].name,
-                                _answerWord(game),
-                              ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.textTheme.titleMedium?.copyWith(
-                          color: game.bothWrong ? AppColors.danger : AppColors.success,
-                        ),
-                      )
-                    : null,
+                height: verdictHeight,
+                // The verdict is stamped onto the desk at this theme's beat: the
+                // referee's card lands rather than fading in on the app's
+                // default motion. The empty line keeps its height either way.
+                child: AnimatedSwitcher(
+                  duration: kMiniThemes['tf']!.motion.step,
+                  switchInCurve: kMiniThemes['tf']!.motion.arrive,
+                  switchOutCurve: kMiniThemes['tf']!.motion.leave,
+                  child: game.phase == TfPhase.reveal
+                      ? Text(
+                          game.bothWrong
+                              ? MinigamesStrings.tfBothWrong(_answerWord(game))
+                              : MinigamesStrings.tfAnswerLine(
+                                  game.players[game.revealPlayer ?? 0].name,
+                                  _answerWord(game),
+                                ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _verdictStyle.copyWith(
+                            color: game.bothWrong ? AppColors.danger : AppColors.success,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
               ),
             ],
           );
@@ -447,7 +488,9 @@ class _TfScreenState extends State<TfScreen> {
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.6),
+        // Nearly opaque, like the plates: at 60% the row's surface ended on a
+        // visible edge, and the name sitting near that edge read as cut off.
+        color: AppColors.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AppColors.hairline),
       ),

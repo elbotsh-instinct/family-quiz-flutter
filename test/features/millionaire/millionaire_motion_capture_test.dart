@@ -7,6 +7,7 @@ import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
+import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_end_screen.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_lozenge.dart';
@@ -234,10 +235,17 @@ void main() {
       if (!audience && t >= _audienceAt) {
         await tester.tap(find.byKey(const Key('lifeline.audience')));
         await tester.pump();
+        // A lifeline asks first. The confirm is answered inside the same frame,
+        // so the capture's timeline does not move: a dialog left open would be
+        // the thing on the glass for the rest of the frames.
+        await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
+        await tester.pump();
         audience = true;
       }
       if (!fifty && t >= _fiftyAt) {
         await tester.tap(find.byKey(const Key('lifeline.fiftyFifty')));
+        await tester.pump();
+        await tester.tap(find.text(MillionaireStrings.lfConfirmUse));
         await tester.pump();
         fifty = true;
       }

@@ -1,0 +1,66 @@
+diff a/lib/features/minigames/tf/tf_screen.dart b/lib/features/minigames/tf/tf_screen.dart	(rejected hunks)
+@@ -14,6 +14,7 @@
+ import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+ import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
++import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// «صح أو غلط بالسرعة» on screen: ten statements, both players on the same one.
+@@ -306,19 +313,26 @@
+           Builder(
+             builder: (BuildContext context) {
+               final TextStyle style = AppTypography.textTheme.headlineMedium!;
++              // A referee's card, not a shouted word: the desk theme's own
++              // hierarchy caps the statement and sets its weight.
++              final MiniTypeScale type = kMiniThemes['tf']!.type;
+               final double room = (boardMax - 72).clamp(60.0, boardMax);
+               final double size = fitSizeForBlock(
+-                game.statement.text,
++                miniDisplay(game.statement.text),
+                 style,
+                 MediaQuery.sizeOf(context).width - AppSpacing.gutter * 2 - AppSpacing.lg * 2,
+                 room,
+                 min: AppTypeSize.statement,
+-                max: AppTypeSize.countdown,
++                max: type.hero,
+               );
+               return Text(
+-                game.statement.text,
++                miniDisplay(game.statement.text),
+                 textAlign: TextAlign.center,
+-                style: style.copyWith(fontSize: size, height: 1.25),
++                style: style.copyWith(
++                  fontSize: size,
++                  height: 1.25,
++                  fontWeight: type.heroWeight,
++                ),
+               );
+             },
+           ),
+@@ -327,7 +341,14 @@
+           // it jumped at the same time.
+           SizedBox(
+             height: 30,
+-            child: game.phase == TfPhase.reveal
++            // The verdict is stamped onto the desk at this theme's beat: the
++            // referee's card lands (a quart out, 180ms) instead of fading in on
++            // the app's default motion.
++            child: AnimatedSwitcher(
++              duration: kMiniThemes['tf']!.motion.step,
++              switchInCurve: kMiniThemes['tf']!.motion.arrive,
++              switchOutCurve: kMiniThemes['tf']!.motion.leave,
++              child: game.phase == TfPhase.reveal
+                 ? Text(
+                     game.bothWrong
+                         ? MinigamesStrings.tfBothWrong(_answerWord(game))
+@@ -342,7 +363,8 @@
+                       color: game.bothWrong ? AppColors.danger : AppColors.success,
+                     ),
+                   )
+-                : null,
++                : const SizedBox.shrink(),
++            ),
+           ),
+         ],
+       ),

@@ -1,0 +1,9 @@
+diff a/lib/features/minigames/road/road_screen.dart b/lib/features/minigames/road/road_screen.dart	(rejected hunks)
+@@ -16,6 +16,7 @@
+ import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
+ import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
++import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ /// «الطريق» on screen: the track, the dial and the question card.

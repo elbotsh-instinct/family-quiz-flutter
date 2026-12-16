@@ -15,6 +15,7 @@ import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -248,11 +249,17 @@ class _RoadScreenState extends State<RoadScreen> {
         onDone: _introDone,
       );
     }
-    return MiniIntroReplay(
-      identity: identity,
-      visible: _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
-      onReplay: () => setState(() => _intro = true),
-      child: _buildInner(context),
+    // The screen runs inside its own theme: the road's shape language builds
+    // its plates, its type sets the question, and its beat is how the pieces
+    // move down the lane.
+    return MiniThemeScope(
+      theme: kMiniThemes['road']!,
+      child: MiniIntroReplay(
+        identity: identity,
+        visible: _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
+        onReplay: () => setState(() => _intro = true),
+        child: _buildInner(context),
+      ),
     );
   }
 
@@ -445,8 +452,11 @@ class _RoadScreenState extends State<RoadScreen> {
                 ),
               ),
             AnimatedPositioned(
-              duration: AppMotion.base,
-              curve: AppMotion.standard,
+              // A walk, not a snap: the piece moves at the road's own beat,
+              // which is slower than the app's default and eases out of the
+              // step rather than into it.
+              duration: MiniThemeScope.maybeOf(context)?.motion.step ?? AppMotion.base,
+              curve: MiniThemeScope.maybeOf(context)?.motion.arrive ?? AppMotion.standard,
               left: xOf(racer.at),
               top: lineTop - tokenHeight,
               child: SizedBox(
@@ -578,6 +588,7 @@ class _RoadScreenState extends State<RoadScreen> {
               textAlign: TextAlign.center,
               style: AppTypography.textTheme.headlineMedium?.copyWith(
                 fontSize: AppTypeSize.questionLarge,
+                fontWeight: kMiniThemes['road']!.type.heroWeight,
                 height: 1.4,
               ),
             ),
