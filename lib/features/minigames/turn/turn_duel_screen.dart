@@ -10,6 +10,7 @@ import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
+import 'package:family_quiz/features/minigames/intro/mini_text_scale.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
@@ -324,17 +325,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       onReplay: () => setState(() => _intro = true),
       // The board arrives: no scene in front of the play screen, its own pieces
       // taking their places. The motion is the game's own - the chain links in.
-      // This board has a fixed budget of blocks and a lot of text, and above 1.25
-      // scale it cannot hold both: measured at 412x915 with the longest category in
-      // the bank, 1.25 fits with no exception and 1.3 overflows the play column.
-      // So the board caps the reader's text scale at 1.25 - the highest value
-      // measured clean - and nothing else on this screen or any other screen is
-      // capped. It costs the reader who needs 1.5 the extra size they asked for,
-      // and it is here because the alternative is a board that draws past its own
-      // bottom edge. Revisit when the column shares its flex between the header and
-      // the two halves.
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.25,
+      // This board is the one that cannot hold 1.3 (see mini_text_scale.dart for
+      // the measurement and what would let the cap go).
+      child: miniTextScaled(
+        boardId: 'turn',
         child: MiniEntrance(
           gameId: _themeId,
           enabled: _intro,
