@@ -14,13 +14,13 @@ abstract final class AppInfo {
   /// The version pubspec.yaml declares, e.g. `0.1.18`.
   static const String version = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '0.1.21',
+    defaultValue: '0.1.22',
   );
 
   /// The build number pubspec.yaml declares after the `+`, e.g. `20`.
   static const String build = String.fromEnvironment(
     'APP_BUILD',
-    defaultValue: '22',
+    defaultValue: '23',
   );
 
   static const String versionLabel = 'v$version';
