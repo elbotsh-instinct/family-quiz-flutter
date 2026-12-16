@@ -51,6 +51,11 @@ def refs_of(bank):
 
 def convert(source, target):
     os.makedirs(os.path.dirname(target), exist_ok=True)
+    # A source that is already the format we ship is copied, not re-encoded: a
+    # round trip through the encoder costs quality for nothing.
+    if source.lower().endswith('.webp'):
+        shutil.copyfile(source, target)
+        return
     subprocess.run(
         ['magick', source, '-resize', '%dx>' % WIDTH, '-quality', '82', target],
         check=True, capture_output=True,
