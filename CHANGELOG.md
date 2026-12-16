@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.19 — the board arrives, and the update stops lying to you
+
+- The update no longer restarts in silence. If the server refuses to continue a
+  download it used to start again from zero with no word about it; now the row
+  says «السيرفر مش راضي يكمّل التحميل، فبنبدأ من الأول» and carries on. Leftover
+  half-downloads that belong to a version that is no longer on offer are cleared
+  away instead of sitting on the phone taking up space, and a download that is
+  cut short loses at most four megabytes of what it had written.
+- Every mini-game now opens on its own board instead of on a scene you have to
+  sit through. The board is playable from the first frame and the spoken
+  explanation starts on that same frame and talks over it, so nothing is spent
+  waiting for the voice to finish before you can touch anything.
+- One badge, two states: while it is talking the badge is silent, and when it is
+  done it reads «شوف الشرح» and plays the motion and the voice together again.
+- The badge no longer sits on top of the game's title. It was drawn through it on
+  four of the seven games; it now sits in the corner and nothing is behind it.
+- The band above the board holds its words. On أتوبيس the two lines of the
+  instructions were being drawn through each other, «شوف الشرح» was drawn
+  through the headers, and the rules paragraph on كلمة مقلوبة was given less room
+  than it needs on a small phone. All three are laid out properly at both sizes.
+- مسابقات المليونير's explainer is the refined one: the marker slides rather
+  than steps, the band no longer crosses an amount on its way past, and the
+  referee's face changes between the landing and the withdrawal.
+
 ## 0.1.18 — the Millionaire makes its sound, and 33 more pictures
 
 - مسابقات المليونير has sound for the first time. When the money is banked the
