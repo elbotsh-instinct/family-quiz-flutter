@@ -4,6 +4,7 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
+import 'package:family_quiz/features/characters/referee/referee_pose.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
 import 'package:family_quiz/features/millionaire/millionaire_money.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
@@ -228,8 +229,13 @@ class MillionaireExplainStage extends StatelessWidget {
       return kMillionaireRungCount.toDouble();
     }
     if (seconds < MillionaireExplainBeats.fall) {
+      // Ease in and out, not the emphasized curve: an easeOut carries about five
+      // times the average velocity in its first frame, which is right for
+      // something arriving with force and wrong for something being placed. The
+      // slide was running six times faster than the fall it sets up. Only the
+      // fall accelerates; everything else starts and ends at rest.
       final double slide =
-          _at(MillionaireExplainBeats.hold, MillionaireExplainBeats.fall, curve: AppMotion.emphasized);
+          _at(MillionaireExplainBeats.hold, MillionaireExplainBeats.fall, curve: Curves.easeInOutCubic);
       return kMillionaireRungCount - (kMillionaireRungCount - MillionaireExplainBeats.fallFrom) * slide;
     }
     final double t = _at(MillionaireExplainBeats.fall, MillionaireExplainBeats.landed, curve: Curves.easeInCubic);
@@ -430,25 +436,42 @@ class MillionaireExplainStage extends StatelessWidget {
     final double row = ((railH - 10) / kMillionaireRungCount).clamp(18.0, 44.0);
     final double top = 6 * s + (railH - row * kMillionaireRungCount) / 2;
     final double y = top + (kMillionaireRungCount - _light) * row;
+    // Full height on a rung, half height between two: at full height in transit
+    // its top edge crossed the bottom of one amount and its bottom edge the top
+    // of the next, so neither was current and the pointer stopped pointing.
+    final double offRung = (_light - _light.roundToDouble()).abs() * 2;
+    final double bandH = row * (1 - 0.5 * offRung);
     return Positioned(
       left: 0,
-      top: y,
+      top: y + (row - bandH) / 2,
       width: 100 * s,
-      height: row,
+      height: bandH,
       child: IgnorePointer(
         child: Opacity(
           opacity: on,
           child: Container(
             margin: EdgeInsets.symmetric(horizontal: 3 * s),
             decoration: BoxDecoration(
-              // Translucent on purpose: the amount is painted by the rail
-              // underneath, and an opaque band hid the number it was lighting.
-              color: MillionairePalette.amber.withValues(alpha: 0.40),
+              // A wash, not a filled band: the fill is a vertical gradient that
+              // has faded out by the time it reaches either edge, so the band
+              // has no horizontal line to draw through an amount as it passes -
+              // at half height a crisp edge sat across the top of the number it
+              // was leaving, and it read as a rendering fault rather than as
+              // light. The colour stays low enough that the haven amounts, which
+              // are gold, keep being gold: gold on amber is the lowest contrast
+              // pair in the rail and a heavier fill made them look like one
+              // object. Nothing here touches the rail's own colours.
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: MillionairePalette.amberLit.withValues(alpha: 0.85)),
-              boxShadow: <BoxShadow>[
-                BoxShadow(color: MillionairePalette.amber.withValues(alpha: 0.45), blurRadius: 18 * s),
-              ],
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  MillionairePalette.amber.withValues(alpha: 0),
+                  MillionairePalette.amber.withValues(alpha: 0.26),
+                  MillionairePalette.amber.withValues(alpha: 0),
+                ],
+                stops: const <double>[0, 0.5, 1],
+              ),
             ),
           ),
         ),
@@ -528,7 +551,16 @@ class MillionaireExplainStage extends StatelessWidget {
       height: box.height,
       child: Opacity(
         opacity: enter,
-        child: HostFigure(beat: _hostBeat, height: height),
+        child: HostFigure(
+          beat: _hostBeat,
+          height: height,
+          // The explainer's clock is `seconds`, so the reaction is pinned to it
+          // rather than to a ticker: the same frame is the same picture every
+          // time, which is what the frames and the recording are built on.
+          motion: false,
+          reaction: _hostReaction,
+          progress: _hostProgress,
+        ),
       ),
     );
   }
@@ -562,6 +594,47 @@ class MillionaireExplainStage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// The two moments that are not a beat. The night ending is not a beat, and a
+  /// host who answers losing the run with the same shrug he gives a wrong answer
+  /// has said nothing: [RefereeReaction.defeat] is the only reaction that leaves
+  /// his face, and [RefereeReaction.celebrate] is bigger than [RefereeReaction.correct] on every
+  /// axis. Everything before the landing still comes from the beat.
+  ///
+  /// Do not make these two poses symmetrical. The arms are the whole read: at a
+  /// phone's size the mouth and the brows blur into a general expression, and
+  /// what tells a viewer he lost the run rather than kept the money is that one
+  /// arm is folded at the landing and both are overhead at the withdrawal. The
+  /// silhouette has to differ, not just the face. A later pass that tidies these
+  /// into one gesture loses the only cue that survives the small screen.
+  RefereeReaction? get _hostReaction {
+    if (seconds >= MillionaireExplainBeats.withdraw) {
+      return RefereeReaction.celebrate;
+    }
+    if (seconds >= MillionaireExplainBeats.landed) {
+      return RefereeReaction.defeat;
+    }
+    return null;
+  }
+
+  /// Where the reaction's own clip is, from the beat it belongs to, so the arms
+  /// move with the piece instead of on a ticker of their own.
+  double? get _hostProgress {
+    const double clip = 0.9;
+    if (seconds >= MillionaireExplainBeats.withdraw) {
+      return ((seconds - MillionaireExplainBeats.withdraw) / clip).clamp(0.0, 1.0);
+    }
+    if (seconds >= MillionaireExplainBeats.landed) {
+      return ((seconds - MillionaireExplainBeats.landed) / clip).clamp(0.0, 1.0);
+    }
+    if (seconds >= MillionaireExplainBeats.fall) {
+      return ((seconds - MillionaireExplainBeats.fall) / clip).clamp(0.0, 1.0);
+    }
+    if (seconds >= MillionaireExplainBeats.million) {
+      return ((seconds - MillionaireExplainBeats.million) / clip).clamp(0.0, 1.0);
+    }
+    return (seconds / clip).clamp(0.0, 1.0);
   }
 
   /// What he is doing: waiting through the climb and the lifelines, hyped when
