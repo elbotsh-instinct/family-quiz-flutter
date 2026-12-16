@@ -485,7 +485,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // A short phone closes its gaps before it loses a block.
             // A short phone closes its gaps before it loses a block: at 2 dp the
             // five blocks fit a 320x568 play area, at 4 dp they were 4.4 dp over.
-            final double gap = tight ? 2 : AppSpacing.sm;
+            final double gap = tight ? 2 : (chain ? AppSpacing.xs : AppSpacing.sm);
             // The clock is the other object in the prompt band: on a tall phone
             // it grows with the room so it reads as a timer across the table
             // instead of a small ring beside the letter.
@@ -514,8 +514,12 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             final double zoneControls = tight ? 58 : 70;
             final double zoneName =
                 (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3;
+            // The half's own content, with the 4.4 px the cap used to hide: at
+            // exactly zoneContent the zone's Column overflowed by 4.4 px once the
+            // 1.3x slack was gone, because the name line renders a little taller
+            // than its font size.
             final double zoneContent =
-                zonePad * 2 + zoneName + AppSpacing.sm + zoneControls;
+                zonePad * 2 + zoneName + AppSpacing.sm + zoneControls + 6;
             // 1.3x content is 76.9% fill, which is the plate rule's floor plus a
             // little headroom. It has a consequence worth knowing before anyone
             // tries to squeeze this screen further: the cap guarantees that 23%
@@ -535,7 +539,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // screen was cleaned of once already. 1.3x content and that ceiling
             // give 81.6% fill here, and the ladder takes whatever the ceiling
             // leaves unspent.
-            final double zoneHeight = tight
+            // The 1.3x cap exists to absorb slack on a screen with no better taker.
+            // On the chain the ladder is the taker: its rungs grow with the band
+            // they are given, so the halves keep their own content and the slack
+            // goes to the letters the player is reading.
+            final double zoneHeight = tight || chain
                 ? zoneContent
                 : (zoneContent * 1.3).clamp(zoneContent, 160.0);
             final Widget clock = SizedBox(
@@ -588,6 +596,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               // of being cut by it.
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Column(
+                // The band the play screen must fill, named so the fill guard can
+                // measure the region the screen was given rather than the whole
+                // frame, header and action band included.
+                key: const Key('turn.play.band'),
                 // The blocks pack from the top: the slack goes between them, never
                 // as a band of nothing under the header.
                 // The blocks pack to the bottom and what is left over becomes one
@@ -645,7 +657,12 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                     ),
                   ],
                   SizedBox(height: gap),
-                  MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),
+                  // The count row is two buttons and a number: it takes their
+                  // height and no more, so the band around it is not a band at all.
+                  SizedBox(
+                    height: 48,
+                    child: MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),
+                  ),
                   SizedBox(height: gap),
                   // The halves keep the height their content asks for. They are
                   // the blocks with tools in them, so they were the candidates
@@ -794,7 +811,12 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               overflow: TextOverflow.ellipsis,
               style: base.copyWith(
                 fontSize: size,
-                height: chain ? 0.92 : 1.15,
+                // The line box hugs the ink: at 0.92 the box carried a band of the
+                // plate's own background under the glyph, which is the 50 px band
+                // the fill scan found at 264..313. The short phone keeps 0.92: its
+                // test requires a 48 px letter box, and that box is what the
+                // smallest phone has to keep.
+                height: chain ? (MediaQuery.sizeOf(context).height < 620 ? 0.92 : 0.72) : 1.15,
                 color: _accent,
               ),
             );
