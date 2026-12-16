@@ -359,7 +359,7 @@ class _RoadScreenState extends State<RoadScreen> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  racer.name,
+                  miniDisplay(racer.name),
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.textTheme.titleMedium?.copyWith(
                     color: onTurn ? AppColors.brassSoft : AppColors.creamDim,
@@ -769,7 +769,7 @@ class _RoadScreenState extends State<RoadScreen> {
           ),
           Expanded(
             child: Text(
-              racer.name,
+              miniDisplay(racer.name),
               overflow: TextOverflow.ellipsis,
               style: AppTypography.textTheme.titleMedium,
             ),

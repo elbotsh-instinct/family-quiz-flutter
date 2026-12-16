@@ -15,6 +15,7 @@ import 'package:family_quiz/features/minigames/intro/mini_intro.dart';
 import 'package:family_quiz/features/minigames/minigames_seats.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
+import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -428,7 +429,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
               final TextStyle style = AppTypography.textTheme.headlineMedium!;
               final double room = (maxHeight ?? constraints.maxHeight) - 56;
               final double size = fitSizeForBlock(
-                game.question.question,
+                miniDisplay(game.question.question),
                 style,
                 constraints.maxWidth,
                 room.clamp(40.0, room.isFinite ? room : 400.0),
@@ -439,7 +440,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(
-                    game.question.question,
+                    miniDisplay(game.question.question),
                     textAlign: TextAlign.center,
                     style: style.copyWith(fontSize: size, height: 1.25),
                   ),
@@ -469,7 +470,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
-          MinigamesStrings.buzzAnswering(player.name, game.steal),
+          MinigamesStrings.buzzAnswering(miniDisplay(player.name), game.steal),
           textAlign: TextAlign.center,
           style: AppTypography.textTheme.titleLarge?.copyWith(
             color: AppColors.brass,
@@ -502,7 +503,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
               builder: (BuildContext context, BoxConstraints constraints) {
                 final TextStyle style = AppTypography.textTheme.headlineMedium!;
                 final double size = fitSizeForBlock(
-                  game.question.question,
+                  miniDisplay(game.question.question),
                   style,
                   constraints.maxWidth,
                   constraints.maxHeight,
@@ -511,7 +512,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                 );
                 return Center(
                   child: Text(
-                    game.question.question,
+                    miniDisplay(game.question.question),
                     textAlign: TextAlign.center,
                     style: style.copyWith(fontSize: size, height: 1.3),
                   ),
@@ -520,8 +521,13 @@ class _BuzzScreenState extends State<BuzzScreen> {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Expanded(
+        // The answer is one line sitting on the judge buttons. It used to have
+        // an elastic band of its own, which put a dead strip between the answer
+        // and the two buttons in a screen whose whole job is a fast press. The
+        // height comes from the theme's hero size, and the question takes the
+        // room the band gave back.
+        SizedBox(
+          height: kMiniThemes['buzz']!.type.hero,
           child: Center(
             child: game.revealed
                 // The answer is what the two players are judging, so it is the
@@ -534,7 +540,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                           final TextStyle style =
                               AppTypography.textTheme.displayLarge!;
                           final double size = fitSizeForWidestWord(
-                            game.question.answer,
+                            miniDisplay(game.question.answer),
                             style,
                             constraints.maxWidth,
                             min: AppTypeSize.statement,
@@ -544,7 +550,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                             ),
                           );
                           return Text(
-                            game.question.answer,
+                            miniDisplay(game.question.answer),
                             textAlign: TextAlign.center,
                             style: style.copyWith(
                               fontSize: size,
@@ -618,7 +624,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      game.players[i].name,
+                      miniDisplay(game.players[i].name),
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.textTheme.titleMedium?.copyWith(
                         color: game.buzzer == i
@@ -773,7 +779,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                player.name,
+                miniDisplay(player.name),
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.textTheme.titleLarge,
               ),
@@ -923,7 +929,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      player.name,
+                      miniDisplay(player.name),
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.textTheme.titleLarge,
                     ),

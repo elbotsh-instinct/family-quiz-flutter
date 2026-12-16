@@ -4,6 +4,9 @@ import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
 import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_question.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
@@ -964,5 +967,36 @@ void main() {
     expect(spaces.length, kMiniThemes.length, reason: 'مفيش مساحتين متكررين');
     expect(kMiniThemes['mara']!.space, isNot(kMiniThemes['chain']!.space));
     expect(kMiniThemes.length, 8);
+  });
+
+  // A digit from the bank, from a question or from a name must never reach the
+  // glass as a Western digit. This renders the buzz screen with a bank answer
+  // that carries a Latin 4 and reads every Text the screen put up.
+  testWidgets('مفيش رقم لاتيني بيوصل الشاشة', (WidgetTester tester) async {
+    final BuzzGame game = BuzzGame(
+      players: <BuzzPlayer>[
+        BuzzPlayer(name: 'سارة', character: CharacterId.girl),
+        BuzzPlayer(name: 'يوسف', character: CharacterId.girl),
+      ],
+      questions: const <BuzzQuestion>[BuzzQuestion('كام ركعة في صلاة العشاء؟', '4')],
+      random: Random(1),
+    );
+    game.start();
+    game.arm();
+    game.buzz(0);
+    game.reveal();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      home: BuzzScreen(game: game, onExit: () {}),
+    ));
+    await tester.pump();
+    final List<String> latin = <String>[];
+    for (final Text t in tester.widgetList<Text>(find.byType(Text))) {
+      final String text = t.data ?? t.textSpan?.toPlainText() ?? '';
+      if (RegExp('[0-9]').hasMatch(text)) {
+        latin.add(text);
+      }
+    }
+    expect(latin, isEmpty, reason: 'نصوص على الشاشة فيها أرقام لاتينية: $latin');
   });
 }

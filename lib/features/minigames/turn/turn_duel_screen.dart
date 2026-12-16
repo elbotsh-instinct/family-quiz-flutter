@@ -711,7 +711,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // Sized to the widest word so a long name stays on one line
                   // instead of breaking inside the word.
                   final double size = fitSizeForWidestWord(
-                    player.name,
+                    miniDisplay(player.name),
                     AppTypography.textTheme.displayMedium!,
                     constraints.maxWidth,
                     min: AppTypeSize.points,
@@ -721,7 +721,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                     ),
                   );
                   return Text(
-                    player.name,
+                    miniDisplay(player.name),
                     textAlign: TextAlign.center,
                     style: AppTypography.textTheme.displayMedium?.copyWith(
                       fontSize: size,
@@ -808,7 +808,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  player.name,
+                  miniDisplay(player.name),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   style: AppTypography.textTheme.headlineMedium?.copyWith(
@@ -932,9 +932,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     final int winner = game.winner ?? 0;
     final int loser = game.loser ?? 1;
     final String reason = game.loss == TurnDuelLoss.timeout
-        ? MinigamesStrings.chainTimeout(game.players[loser].name)
+        ? MinigamesStrings.chainTimeout(miniDisplay(game.players[loser].name))
         : MinigamesStrings.chainRepeatLose(
-            game.players[loser].name,
+            miniDisplay(game.players[loser].name),
             game.count,
           );
     // A result is a slip, not a wall: the card is the size of what it says and

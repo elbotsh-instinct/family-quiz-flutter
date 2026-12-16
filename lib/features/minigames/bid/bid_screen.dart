@@ -334,7 +334,7 @@ class _BidScreenState extends State<BidScreen> {
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: <Widget>[
-              MiniChip(label: game.topic, accent: true),
+              MiniChip(label: miniDisplay(game.topic), accent: true),
               if (roomForAll)
                 MiniChip(
                   label: MinigamesStrings.bidTurn(game.players[game.turn].name),
@@ -452,7 +452,7 @@ class _BidScreenState extends State<BidScreen> {
         children: <Widget>[
           Expanded(
             child: Text(
-              game.players[raise.player].name,
+              miniDisplay(game.players[raise.player].name),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
               style: AppTypography.textTheme.titleMedium?.copyWith(
@@ -542,7 +542,7 @@ class _BidScreenState extends State<BidScreen> {
                 children: <Widget>[
                   Text(
                     MinigamesStrings.bidPlayLine(
-                      bidder.name,
+                      miniDisplay(bidder.name),
                       game.bid,
                       game.topic,
                     ),
@@ -741,7 +741,7 @@ class _BidScreenState extends State<BidScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             Text(
-              player.name,
+              miniDisplay(player.name),
               overflow: TextOverflow.ellipsis,
               style: AppTypography.textTheme.titleMedium?.copyWith(
                 color: lit ? AppColors.brassSoft : AppColors.creamMuted,
@@ -955,8 +955,8 @@ class _BidScreenState extends State<BidScreen> {
     final BidPlayer winner = game.players[winnerIndex];
     final BidPlayer bidder = game.players[game.bidder ?? 0];
     final String line = (game.named ?? false)
-        ? MinigamesStrings.bidResultWin(bidder.name, game.bid)
-        : MinigamesStrings.bidResultLose(bidder.name, game.bid, winner.name);
+        ? MinigamesStrings.bidResultWin(miniDisplay(bidder.name), game.bid)
+        : MinigamesStrings.bidResultLose(miniDisplay(bidder.name), game.bid, miniDisplay(winner.name));
     // A result is a slip, not a wall: the card is the size of what it says and
     // sits in the middle of the band, with the buttons under it in the thumb's
     // reach. Filling the band put two lines in a bordered box the height of the
@@ -968,7 +968,7 @@ class _BidScreenState extends State<BidScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              MinigamesStrings.buzzWinner(winner.name),
+              MinigamesStrings.buzzWinner(miniDisplay(winner.name)),
               textAlign: TextAlign.center,
               style: AppTypography.textTheme.displayLarge?.copyWith(
                 color: AppColors.brassSoft,

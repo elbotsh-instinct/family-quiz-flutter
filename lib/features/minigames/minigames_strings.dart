@@ -11,6 +11,15 @@ String arNum(Object value) {
   return out.toString();
 }
 
+/// What the glass shows.
+///
+/// A question, an answer, a name or a topic can arrive from the bank with a
+/// Western digit in it. The fix belongs here, at the display layer, not in the
+/// bank: the same bank feeds other things, and editing content to fix
+/// presentation is how content rots. [arNum] leaves everything that is not a
+/// digit alone, so a word, «·» or a space passes through untouched.
+String miniDisplay(String raw) => arNum(raw);
+
 abstract final class MinigamesStrings {
   // ---- the mode card
   static const String modeTitle = 'مينيجيمز';

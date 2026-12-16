@@ -374,7 +374,7 @@ class _BusScreenState extends State<BusScreen> {
                   alignment: WrapAlignment.center,
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.xs,
-                  children: <Widget>[for (final String category in game.categories) _chip(category)],
+                  children: <Widget>[for (final String category in game.categories) _chip(miniDisplay(category))],
                 ),
               ],
             ),
@@ -459,7 +459,7 @@ class _BusScreenState extends State<BusScreen> {
                   SizedBox(
                     width: 76,
                     child: Text(
-                      game.categories[i],
+                      miniDisplay(game.categories[i]),
                       style: AppTypography.textTheme.titleMedium?.copyWith(
                         color: AppColors.creamDim,
                       ),
