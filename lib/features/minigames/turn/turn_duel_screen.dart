@@ -596,18 +596,38 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                   // inside it. Split, they carried the largest single band of
                   // background on the screen (68.8 dp at 412) between two things
                   // that belong together.
-                  MiniEnterItem(
-                    index: 0,
-                    child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      clock,
-                      SizedBox(height: gap),
-                      prompt,
-                    ],
-                  ),
-                  ),
+                  // «الذكر بالدور» has no ladder, so the room the ladder takes on
+                  // «السلسلة» used to be a band at the top of the screen: a region
+                  // holding space for something that never arrives on this board.
+                  // The category takes it and grows into it. A short phone has no
+                  // room to give, so there the header keeps its own height.
+                  if (chain || tight)
+                    MiniEnterItem(
+                      index: 0,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          clock,
+                          SizedBox(height: gap),
+                          prompt,
+                        ],
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: MiniEnterItem(
+                        index: 0,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            clock,
+                            SizedBox(height: gap),
+                            Expanded(child: prompt),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (chain) ...<Widget>[
                     SizedBox(height: gap),
                     // The ladder is the one block that may take the room the
@@ -695,7 +715,13 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // The letter is width-bound, not height-bound, so the ceiling that
             // matters is the width one below; this share only has to stop a
             // short phone from giving the words a band they cannot fill.
-            final double share = chain ? 0.45 : 0.34;
+            // A category is the whole stimulus on this board, so it may take the
+            // band: at a quarter of it the words sat at the top of a plate twice
+            // their height, which is a void inside a box rather than a margin.
+            // A short phone has no band to grow into - the plate there is as tall
+            // as its words - so it keeps the older, smaller share.
+            final bool shortPhone = MediaQuery.sizeOf(context).height < 620;
+            final double share = chain ? 0.45 : (shortPhone ? 0.34 : 0.62);
             final double textRoom = chain
                 ? (bandH * 0.80).clamp(20.0, room * share)
                 : (bandH - turnSize - AppSpacing.md).clamp(20.0, room * share);
@@ -720,7 +746,8 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               min: 18,
               max: 300,
             );
-            final double heightFit = chain ? bandH * 0.95 : bandH * 0.24;
+            final double heightFit =
+                chain ? bandH * 0.95 : bandH * (shortPhone ? 0.24 : 0.52);
             // The ink of «ص» / «ع» is about 1.25× the glyph's advance, so the
             // width rule uses 78% of the box: that is the number that keeps the
             // letter inside the card on both phone sizes.
