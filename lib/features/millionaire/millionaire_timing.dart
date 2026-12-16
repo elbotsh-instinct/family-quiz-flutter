@@ -66,7 +66,6 @@ abstract final class MillionaireTiming {
   static const Duration audienceHost = Duration(milliseconds: 2000);
 
   /// How long the friend's note stays once it has been written.
-  static const Duration friendHold = Duration(milliseconds: 2200);
 
   /// One pulse of the suggested plate's outline. Two of these.
   static const Duration friendPulse = Duration(milliseconds: 220);
@@ -75,4 +74,27 @@ abstract final class MillionaireTiming {
   /// not a whole [Duration], and it lives here so the motion table is in one
   /// place.
   static const int friendType = 28;
+
+  /// The pause before a correction takes the first answer back, in ms.
+  ///
+  /// Not a constant: the first note has to finish being written before it is
+  /// taken back, or the correction interrupts a half-written word. A fixed
+  /// number next to variable-length strings is how that happens.
+  static int friendPauseMs(int firstLength) {
+    final int derived = 28 * firstLength + 60;
+    return derived < 450 ? 450 : derived;
+  }
+
+  /// How long a finished note stays on the plate before it clears, in ms.
+  ///
+  /// The pause (for a correction), the second note's own writing time, and a
+  /// floor for reading it. [secondLength] is 0 for a single note.
+  static int friendHoldMs(int firstLength, int secondLength) {
+    final int readFloor = 900 > 40 * secondLength ? 900 : 40 * secondLength;
+    return friendPauseMs(firstLength) + 28 * secondLength + readFloor;
+  }
+
+  /// The pause between the friend's first answer and the one he settles on.
+  /// Long enough to read the first line, short enough that the note is one
+  /// moment rather than two.
 }

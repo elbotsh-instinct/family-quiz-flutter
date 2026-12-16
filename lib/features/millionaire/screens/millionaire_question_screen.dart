@@ -41,6 +41,10 @@ class MillionaireQuestionScreen extends StatefulWidget {
 
 class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     with TickerProviderStateMixin {
+  /// The point of the answer plates. The outline uses the same one the plate is
+  /// clipped with, or the frame and the shape drift apart again.
+  static const double _answerPoint = 22;
+
   late final AnimationController _dim = AnimationController(
     vsync: this,
     duration: MillionaireTiming.dim,
@@ -76,7 +80,16 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
 
   FriendCall? _friendShown;
   String? _friendText;
+
+  /// The plate the note is pointing at. It moves on a correction: the friend
+  /// names one answer, then takes it back, and the outline follows the words.
+  /// Null when the note names no answer.
+  int? _friendHighlight;
+
   Timer? _friendTimer;
+
+  /// The pause between the friend's first answer and his correction.
+  Timer? _friendFixTimer;
 
   late final AnimationController _bubble = AnimationController(
     vsync: this,
@@ -137,6 +150,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _revealTimer?.cancel();
     _hostTimer?.cancel();
     _friendTimer?.cancel();
+    _friendFixTimer?.cancel();
     _dim.dispose();
     _bars.dispose();
     _settle.dispose();
@@ -252,8 +266,10 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _bars.value = 0;
     _settle.value = 0;
     _friendTimer?.cancel();
+    _friendFixTimer?.cancel();
     _friendShown = null;
     _friendText = null;
+    _friendHighlight = null;
     _friendType.value = 0;
     _friendPulse.value = 0;
   }
@@ -369,12 +385,34 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     final int callIndex = call is FriendAnswered ? call.index : 0;
     final FriendBeat beat = friendBeatFor(id, callIndex);
     if (call is FriendAnswered && beat.selfCorrect) {
-      return pick(MillionaireStrings.friendSelfCorrect);
+      // The correction speaks in the friend's own register, from the same call
+      // the outline and the avatar read. One source, not a second lookup.
+      return pick(MillionaireStrings.friendCorrectFor(call.register));
     }
     final String line = _spokenLine(call, pick);
     return beat.background
         ? '$line\n${pick(MillionaireStrings.friendBackground)}'
         : line;
+  }
+
+  /// One of [lines], picked by a string rather than by the rung, so the same
+  /// question writes the same note every time.
+  String _pickFor(String id, List<String> lines) =>
+      lines[(millionaireKnowability(id) * lines.length).floor().clamp(0, lines.length - 1)];
+
+  /// An answer he did not pick, for the note that comes before the correction.
+  /// Visible, never the one he settles on, and the same one every time for the
+  /// same question.
+  int _decoyIndex(int answer) {
+    final List<int> others = <int>[
+      for (int i = 0; i < 4; i += 1)
+        if (i != answer && !_game.removed.contains(i)) i,
+    ];
+    if (others.isEmpty) {
+      return answer;
+    }
+    final String id = '${_game.question?.id ?? ''}-decoy';
+    return others[(millionaireKnowability(id) * others.length).floor().clamp(0, others.length - 1)];
   }
 
   String _spokenLine(FriendCall call, String Function(List<String>) pick) {
@@ -407,27 +445,110 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       return;
     }
     final String text = _writtenLine(call);
-    _friendType.duration = Duration(milliseconds: text.length * MillionaireTiming.friendType);
+    final String id = _game.question?.id ?? '';
+    // A correction is two notes, not one: he writes an answer, then takes it
+    // back. Written as a single line it said «لأ خلاص، خد التانية» with no first
+    // answer on the screen and nothing to be "التانية" about.
+    final bool corrects =
+        call is FriendAnswered && friendBeatFor(id, call.index).selfCorrect;
+    final FriendRegister? register = call is FriendAnswered ? call.register : null;
+    final String first = corrects
+        ? _pickFor(id, MillionaireStrings.friendReconsiderFor(register!))
+        : text;
+    _friendFixTimer?.cancel();
+    _friendType.duration =
+        Duration(milliseconds: first.length * MillionaireTiming.friendType);
     setState(() {
       _friendShown = call;
-      _friendText = text;
+      _friendText = first;
+      _friendHighlight = call is FriendAnswered
+          ? (corrects ? _decoyIndex(call.index) : call.index)
+          : null;
     });
     _friendType.forward(from: 0);
-    if (call is FriendAnswered) {
+    if (corrects) {
+      // The outline has to be on the decoy while the first note names it, so the
+      // pulse starts here rather than only on the correction. Without this the
+      // decoy highlight is state that renders nothing: the outline's opacity is
+      // gated on the pulse, and the pulse used to start only in the timer below.
+      _friendPulse.forward(from: 0);
+      _friendFixTimer = Timer(
+        Duration(milliseconds: MillionaireTiming.friendPauseMs(first.length)),
+        () {
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _friendText = text;
+          _friendHighlight = call.index;
+        });
+        _friendType.duration =
+            Duration(milliseconds: text.length * MillionaireTiming.friendType);
+        _friendType.forward(from: 0);
+        _friendPulse.forward(from: 0);
+      });
+    } else if (call is FriendAnswered) {
       _friendPulse.forward(from: 0);
     }
+    final int second = corrects ? text.length : 0;
     final Duration hold = call is FriendRefused
         ? const Duration(milliseconds: 1600)
-        : MillionaireTiming.friendHold;
+        : Duration(milliseconds: MillionaireTiming.friendHoldMs(first.length, second));
     _friendTimer?.cancel();
     _friendTimer = Timer(hold, () {
       if (mounted) {
         setState(() {
           _friendShown = null;
           _friendText = null;
+          _friendHighlight = null;
         });
       }
     });
+  }
+
+  /// How hard the outline burns, from what the friend said rather than from
+  /// whether he is right.
+  ///
+  /// Confident: two 220 ms pulses at 0.9, the shape the plate has had since the
+  /// outline was added, and it settles to a full amber line. Hedging: the same
+  /// two pulses at 0.63, so the plate is pointed at more gently. Guessing: one
+  /// pulse across the controller's whole 440 ms at 0.45, which settles to a thin
+  /// half-lit line - a shrug rather than a point.
+  ///
+  /// The register is drawn from the question and never from the truth, so a
+  /// bright plate can never teach a player that bright means correct. What it
+  /// means is that he is sure, which is what makes him being wrong worth
+  /// remembering.
+  double _friendOutlineOpacity() {
+    if (_friendPulse.value == 0 || _friendShown is! FriendAnswered) {
+      return 0;
+    }
+    final FriendRegister register = (_friendShown! as FriendAnswered).register;
+    final double peak = switch (register) {
+      FriendRegister.confident => 0.9,
+      FriendRegister.hedging => 0.63,
+      FriendRegister.guessing => 0.45,
+    };
+    final double pulses = register == FriendRegister.guessing ? 1 : 2;
+    return (1 - (_friendPulse.value * pulses % 1)).clamp(0.0, 1.0) * peak;
+  }
+
+  /// What the friend's face does, from how sure he sounds and from nothing else.
+  ///
+  /// The register is drawn from the question and never from the truth, so the
+  /// face can never become a tell: a friend leaning in is a friend who believes
+  /// himself, which is exactly what makes him worth remembering when he is
+  /// wrong. A note that names no answer keeps the thinking pose.
+  CharacterBeat get _friendBeat {
+    final FriendCall? call = _friendShown;
+    if (call is! FriendAnswered) {
+      return CharacterBeat.tension;
+    }
+    return switch (call.register) {
+      FriendRegister.confident => CharacterBeat.hype,
+      FriendRegister.hedging => CharacterBeat.tension,
+      FriendRegister.guessing => CharacterBeat.alternate,
+    };
   }
 
   /// The bars have filled. The room settles, the leader bounces once, and the
@@ -668,6 +789,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
                   character: _friendShown is FriendAnswered
                       ? CharacterId.girl
                       : CharacterId.youngMan,
+                  beat: _friendBeat,
                 ),
               ),
             // The hint takes the friend's slot rather than a slot of its own:
@@ -824,7 +946,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       duration: _revealing ? MillionaireTiming.wrongFade : MillionaireTiming.tap,
       onTap: _game.canPick && !_game.removed.contains(index) ? () => _pick(index) : null,
     );
-    if (index != _game.phone || _friendShown is! FriendAnswered) {
+    if (index != _friendHighlight || _friendShown is! FriendAnswered) {
       return plate;
     }
     // The suggested plate's outline pulses twice: a line of text that names an
@@ -838,14 +960,15 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
           Positioned.fill(
             child: IgnorePointer(
               child: Opacity(
-                opacity: _friendPulse.value == 0
-                    ? 0
-                    : (1 - (_friendPulse.value * 2 % 1)).clamp(0.0, 1.0) * 0.9,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: MillionairePalette.amber, width: 2),
-                  ),
+                opacity: _friendOutlineOpacity(),
+                // The plate's own shape, not a rounded rectangle around it. The
+                // rect was correct when the plates were rectangles; they became
+                // lozenges with pointed ends and the frame did not follow, so the
+                // strongest edge in the frame belonged to a shape the plate does
+                // not have. The path comes from LozengeShape, the same geometry
+                // the plate is clipped and bevelled with, so the two cannot drift.
+                child: const CustomPaint(
+                  painter: _FriendPlateOutline(point: _answerPoint),
                 ),
               ),
             ),
@@ -1159,7 +1282,13 @@ class _FriendNote extends StatelessWidget {
     required this.avatar,
     required this.fontSize,
     required this.character,
+    required this.beat,
   });
+
+  /// What the friend's face is doing while he writes. It follows the register,
+  /// so a friend who is sure leans in and a friend who is guessing shrugs,
+  /// without a word of text saying which he is.
+  final CharacterBeat beat;
 
   final String text;
 
@@ -1195,7 +1324,7 @@ class _FriendNote extends StatelessWidget {
                   fit: BoxFit.cover,
                   child: CharacterSprite(
                     id: character,
-                    beat: CharacterBeat.tension,
+                    beat: beat,
                     height: avatar * 2,
                   ),
                 ),
@@ -1366,4 +1495,30 @@ class _HostSay extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// The friend's suggestion, drawn on the plate's own path.
+///
+/// The pulse animates the caller's Opacity, so this painter only has to draw the
+/// shape: same stroke width as the rectangle it replaced, same amber, same
+/// timing and strength.
+class _FriendPlateOutline extends CustomPainter {
+  const _FriendPlateOutline({required this.point});
+
+  final double point;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      LozengeShape(point: point).getClip(size),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = MillionairePalette.amber,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FriendPlateOutline old) => old.point != point;
 }
