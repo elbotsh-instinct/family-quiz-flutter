@@ -472,7 +472,9 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       // decoy highlight is state that renders nothing: the outline's opacity is
       // gated on the pulse, and the pulse used to start only in the timer below.
       _friendPulse.forward(from: 0);
-      _friendFixTimer = Timer(MillionaireTiming.friendReconsider, () {
+      _friendFixTimer = Timer(
+        Duration(milliseconds: MillionaireTiming.friendPauseMs(first.length)),
+        () {
         if (!mounted) {
           return;
         }
@@ -488,9 +490,10 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     } else if (call is FriendAnswered) {
       _friendPulse.forward(from: 0);
     }
+    final int second = corrects ? text.length : 0;
     final Duration hold = call is FriendRefused
         ? const Duration(milliseconds: 1600)
-        : MillionaireTiming.friendHold;
+        : Duration(milliseconds: MillionaireTiming.friendHoldMs(first.length, second));
     _friendTimer?.cancel();
     _friendTimer = Timer(hold, () {
       if (mounted) {
