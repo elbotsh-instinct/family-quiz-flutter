@@ -25,6 +25,7 @@ import 'package:family_quiz/core/update/update_manifest.dart';
 import 'package:family_quiz/core/update/update_source.dart';
 import 'package:family_quiz/core/update/update_store.dart';
 import 'package:family_quiz/core/update/version.dart';
+import 'package:family_quiz/core/widgets/game_ui.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/core/widgets/warm_background.dart';
@@ -443,10 +444,14 @@ class _HomeScreenState extends State<HomeScreen>
                       interval: const Interval(0.1, 0.6, curve: AppMotion.standard),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: OutlinedButton.icon(
+                        // A shared control, not a Material button: the
+                        // outline's hit box was 40 px tall, which is the audit's
+                        // "control sized by its text" defect on this screen.
+                        child: GameButton(
+                          label: _youLabel,
+                          icon: Icons.person_rounded,
+                          kind: GameButtonKind.secondary,
                           onPressed: openCharacterPicker,
-                          icon: const Icon(Icons.person_rounded),
-                          label: Text(_youLabel),
                         ),
                       ),
                     ),
@@ -462,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen>
                     _Entrance(
                       animation: _entrance,
                       interval: const Interval(0.15, 0.65, curve: AppMotion.standard),
-                      child: const Text(AppStrings.chooseMode, style: AppTypography.overline),
+                      child: const SectionHeader(title: AppStrings.chooseMode),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     for (int i = 0; i < modes.length; i++) ...<Widget>[
