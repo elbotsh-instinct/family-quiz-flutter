@@ -57,6 +57,8 @@ void main() {
     await tester.longPress(find.text(AppInfo.versionLabel));
     await tester.pumpAndSettle();
     expect(find.text('عدّاد الفريمات'), findsOneWidget);
-    expect(find.textContaining('no data yet'), findsOneWidget);
+    // The sheet is read on the phone in Arabic; the empty state says so in the
+    // same language rather than printing a zero that reads as a measurement.
+    expect(find.text('لسه مفيش فريمات'), findsOneWidget);
   });
 }

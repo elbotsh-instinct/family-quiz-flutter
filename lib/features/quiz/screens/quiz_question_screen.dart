@@ -48,6 +48,15 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   GameTimer? _beat;
 
   final ScrollController _scroll = ScrollController();
+  /// The choices block, so the purchase can bring it into view.
+  final GlobalKey _choicesAnchor = GlobalKey();
+  /// The stem's own scroll, used only when the options are pinned.
+  final ScrollController _stemScroll = ScrollController();
+  bool _stemScrolls = false;
+  /// How many steps the stem has given up to fit the pinned band. The question
+  /// shrinks before it is ever truncated: a smaller question is still a whole
+  /// question, and a cut clause is not.
+  int _stemStep = 0;
   bool _moreBelow = false;
 
   @override
@@ -223,6 +232,25 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                         // content at the top, so the question always starts right under
                         // the header. The verdict row below never moves either way.
                         _scheduleCue();
+                        // Pinned only where the band can hold four rows, the
+                        // reveal row and a stem worth reading: 188 px at
+                        // 320x568 cannot, and pinning there cost the stem
+                        // entirely. Below the line the card keeps scrolling,
+                        // which at least keeps the question on the screen.
+                        final bool canPin = constraints.maxHeight >= 300;
+                        if (canPin &&
+                            (current.halved || current.question.optionsAreVerdicts)) {
+                          // The options were bought. They are a fixed cost and
+                          // must never be clipped or scrolled to: the stem takes
+                          // what is left, in its own region, with a fade at both
+                          // edges when it does not fit.
+                          return _optionsBand(
+                            context,
+                            current,
+                            compact,
+                            constraints.maxHeight,
+                          );
+                        }
                         return SingleChildScrollView(
                           controller: _scroll,
                           child: ConstrainedBox(
@@ -252,33 +280,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
                                 _card(context, current, compact),
-                                if (current.answerVisible)
-                                  GameMotion(
-                                    event: current.question.id,
-                                    beat: MotionBeat.land,
-                                    child: _answerSheet(
-                                      current,
-                                      // A short phone sizes the panel to its
-                                      // content: the band there is 241 px and a
-                                      // panel with a floor under it pushed the
-                                      // answer past the fold behind a scroll cue.
-                                      // A tall phone gives it a third of the band,
-                                      // which is the room the answer was missing.
-                                      minHeight: compact
-                                          ? 0
-                                          : (constraints.maxHeight * .34).clamp(96.0, 220.0),
-                                    ),
-                                  )
-                                else if (current.challengeStep == 0)
-                                  _revealRow(compact)
-                                else if (current.challengeStep == 2)
-                                  _stealPanel(
-                                    current,
-                                    compact: compact,
-                                    minHeight: compact
-                                        ? 0
-                                        : (constraints.maxHeight * .42).clamp(96.0, 260.0),
-                                  ),
+                                ..._foot(context, current, compact, constraints.maxHeight),
                               ],
                             ),
                           ),
@@ -443,7 +445,144 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     );
   }
 
-  Widget _card(BuildContext context, QuizCurrent current, bool compact) {
+  /// The stem above the options, in its own region.
+  ///
+  /// A long stem used to push the options under the fold, and scrolling them
+  /// back cut the first line of the stem in half with no fade. The stem is the
+  /// variable here, so it scrolls; the fade is applied only when it actually
+  /// overflows, so a stem that fits is drawn whole.
+  Widget _stemRegion(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact, {
+    bool tight = false,
+  }) {
+    final Widget scroll = SingleChildScrollView(
+      controller: _stemScroll,
+      child: _card(
+        context,
+        current,
+        compact,
+        includeChoices: false,
+        tightStem: tight,
+        stemStep: _stemStep,
+      ),
+    );
+    _measureStem();
+    if (!_stemScrolls) {
+      return scroll;
+    }
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (Rect bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          Color(0x00FFFFFF),
+          Color(0xFFFFFFFF),
+          Color(0xFFFFFFFF),
+          Color(0x00FFFFFF),
+        ],
+        stops: <double>[0, 0.12, 0.88, 1],
+      ).createShader(bounds),
+      child: scroll,
+    );
+  }
+
+  /// Options pinned, stem in what is left. The card is exactly the band tall,
+  /// so nothing here can push a row past the fold.
+  Widget _optionsBand(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact,
+    double maxHeight,
+  ) {
+    _moreBelow = false;
+    // On a short band the four rows and the reveal row together are taller than
+    // the room there is. The rows are what was paid for, so they keep the band
+    // and the reveal row travels with the stem instead of pushing a row off the
+    // bottom.
+    final bool tight = maxHeight < 300;
+    final List<Widget> foot = _foot(context, current, compact, maxHeight);
+    return SizedBox(
+      height: maxHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: _stemRegion(context, current, compact, tight: tight),
+          ),
+          Padding(
+            padding: EdgeInsets.only(top: tight ? 0 : AppSpacing.sm),
+            child: _choices(current, compact: compact, tight: tight),
+          ),
+          ...foot,
+        ],
+      ),
+    );
+  }
+
+  /// Whether the stem region actually overflows, measured after layout rather
+  /// than guessed: a stem that fits is drawn whole, and only a truncated one is
+  /// faded at both edges.
+  void _measureStem() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_stemScroll.hasClients) {
+        return;
+      }
+      final bool scrolls = _stemScroll.position.maxScrollExtent > 0.5;
+      if (scrolls && _stemStep < 3) {
+        setState(() => _stemStep += 1);
+        return;
+      }
+      if (scrolls != _stemScrolls) {
+        setState(() => _stemScrolls = scrolls);
+      }
+    });
+  }
+
+  /// What sits under the card: the answer sheet, the reveal row, or the steal
+  /// panel. Shared by the scrolling card and the pinned-options card so the two
+  /// cannot drift apart.
+  List<Widget> _foot(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact,
+    double maxHeight,
+  ) {
+    return <Widget>[
+      if (current.answerVisible)
+        GameMotion(
+          event: current.question.id,
+          beat: MotionBeat.land,
+          child: _answerSheet(
+            current,
+            // A short phone sizes the panel to its content: the band there is
+            // 241 px and a panel with a floor under it pushed the answer past
+            // the fold behind a scroll cue. A tall phone gives it a third of
+            // the band, which is the room the answer was missing.
+            minHeight: compact ? 0 : (maxHeight * .34).clamp(96.0, 220.0),
+          ),
+        )
+      else if (current.challengeStep == 0)
+        _revealRow(compact)
+      else if (current.challengeStep == 2)
+        _stealPanel(
+          current,
+          compact: compact,
+          minHeight: compact ? 0 : (maxHeight * .42).clamp(96.0, 260.0),
+        ),
+    ];
+  }
+
+  Widget _card(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact, {
+    bool includeChoices = true,
+    bool tightStem = false,
+    int stemStep = 0,
+  }) {
     final Question question = current.question;
 
     return Column(
@@ -482,19 +621,47 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           if ((question.prompt ?? '').trim().isNotEmpty)
             GameMotion(
               event: question.id,
-              child: _prompt(question.prompt!.trim(), compact: compact),
+              child: _prompt(
+                question.prompt!.trim(),
+                compact: compact,
+                tight: tightStem,
+                step: stemStep,
+              ),
             ),
           if (question.images.isNotEmpty) _images(question, compact: compact),
         ],
+        // While the options are still behind the lifeline the card says so,
+        // where the options would be. Silent, it read as a multiple-choice
+        // question that had lost its buttons, which is what a player reported.
+        if (includeChoices &&
+            !current.halved &&
+            !question.optionsAreVerdicts &&
+            question.choices.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: compact ? AppSpacing.xs : AppSpacing.sm),
+            child: Text(
+              game.team(current.team).choicesLeft > 0
+                  ? QuizStrings.choicesBehindLifeline
+                  : QuizStrings.choicesSpent,
+              textAlign: TextAlign.center,
+              style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+                fontSize: AppDense.small,
+                color: AppColors.creamDim,
+              ),
+            ),
+          ),
         // The choices show when the lifeline bought them, and free on a
         // «صح أم خطأ» item whose two options are already in its text: there is
         // nothing to pay to reveal, and a card with no way to answer is worse
         // than one with the answer on it.
-        if (current.halved || question.optionsAreVerdicts) ...<Widget>[
+        if (includeChoices && (current.halved || question.optionsAreVerdicts)) ...<Widget>[
           SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
-          GameMotion(
-            event: question.id,
-            child: _choices(current, compact: compact),
+          KeyedSubtree(
+            key: _choicesAnchor,
+            child: GameMotion(
+              event: question.id,
+              child: _choices(current, compact: compact),
+            ),
           ),
         ],
         if (current.hinted) ...<Widget>[
@@ -671,7 +838,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     );
   }
 
-  Widget _prompt(String text, {required bool compact}) {
+  Widget _prompt(String text, {required bool compact, bool tight = false, int step = 0}) {
     // The question is the thing the family looks at for twenty seconds, so its
     // size comes from the screen rather than from a constant: 28 px was right
     // on a 390-wide phone and a thin line on a 1080-wide one, where the middle
@@ -693,13 +860,25 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         : text.length > 90
         ? 0.88
         : 1.0;
+    // When the options are pinned and the band is short, the stem gives up one
+    // step before it gives up its lines: the family reads a smaller question,
+    // not a clipped one.
+    final double tightScale = tight ? 0.82 : 1.0;
+    // One step is a visible step, not a nudge: the point is that the family can
+    // read the whole question without scrolling for the end of it.
+    final double stepScale = switch (step) {
+      0 => 1.0,
+      1 => 0.88,
+      2 => 0.78,
+      _ => 0.70,
+    };
     return Padding(
       padding: EdgeInsets.symmetric(vertical: compact ? AppSpacing.xs : AppSpacing.sm),
       child: Text(
         text,
         textAlign: TextAlign.center,
         style: AppTypeSnap.of(AppTypography.textTheme.headlineLarge)?.copyWith(
-          fontSize: (base + taller) * scale,
+          fontSize: ((base + taller) * tightScale) * scale * stepScale,
           height: compact ? 1.3 : 1.35,
           fontWeight: FontWeight.w800,
           color: AppColors.cream,
@@ -824,7 +1003,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     );
   }
 
-  Widget _choices(QuizCurrent current, {required bool compact}) {
+  Widget _choices(QuizCurrent current, {required bool compact, bool tight = false}) {
     final Question question = current.question;
     if (question.choices.isEmpty) {
       return Text(QuizStrings.readChoices, style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium));
@@ -835,8 +1014,14 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       children: <Widget>[
         for (int i = 0; i < current.optionOrder.length; i++)
           Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            // A short phone has to hold four of these plus the reveal row in the
+            // band, so the rows themselves give up the padding before anything
+            // is allowed to fall off the bottom.
+            margin: EdgeInsets.only(bottom: tight ? 2 : (compact ? 3 : AppSpacing.xs)),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: tight ? 2 : (compact ? 4 : AppSpacing.sm),
+            ),
             decoration: BoxDecoration(
               color: AppColors.surfaceRaised.withValues(alpha: 0.8),
               borderRadius: BorderRadius.circular(AppRadius.sm),

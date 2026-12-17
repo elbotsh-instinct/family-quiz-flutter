@@ -169,6 +169,11 @@ abstract final class QuizStrings {
   static const String lfChoicesSub = 'النقط تنزل للنص';
   static const String lfHintSub = '-٥ نقاط';
   static const String lfChangeSub = 'سؤال بديل';
+  /// Said on the card itself while the options are still behind the lifeline.
+  /// A player who expects four choices and sees none has no way to know they
+  /// are one button away, and the card said nothing at all.
+  static const String choicesBehindLifeline = 'الاختيارات من زرار «اختيارات»';
+  static const String choicesSpent = 'الاختيارات خلصت';
   static const String lfChoiceDesc =
       'بتظهر 4 اختيارات للسؤال، بس النقط بتتنصّف. كل فريق معاه مرتين. مش شغالة في «من أنا».';
   static const String lfChangeDesc =
