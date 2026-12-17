@@ -1,6 +1,7 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/bank/bank_source.dart';
+import 'package:family_quiz/core/widgets/game_ui.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_launch_sound.dart';
@@ -68,7 +69,7 @@ void main() {
     await tester.pumpWidget(quizFrame(const QuizRoot(), state: state));
     await tester.pumpAndSettle();
 
-    final Finder start = find.widgetWithText(FilledButton, 'يلا نبدأ، ٧ تصنيفات');
+    final Finder start = find.widgetWithText(GameButton, 'يلا نبدأ، ٧ تصنيفات');
     expect(start, findsOneWidget, reason: 'the start button is there with no names typed');
     await tester.tap(start);
     await tester.pumpAndSettle();

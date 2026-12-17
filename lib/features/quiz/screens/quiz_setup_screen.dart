@@ -5,6 +5,7 @@ import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/game_ui.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
 import 'package:family_quiz/features/quiz/quiz_category_copy.dart';
@@ -12,10 +13,7 @@ import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_category_grid.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_entrance.dart';
-import 'package:family_quiz/features/quiz/widgets/quiz_family_rows.dart';
-import 'package:family_quiz/features/quiz/widgets/quiz_selection_flight.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_tea_scale.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Before the first tile: which categories, how many rows, and who is playing.
@@ -35,9 +33,18 @@ class QuizSetupScreen extends StatefulWidget {
 class _QuizSetupScreenState extends State<QuizSetupScreen> {
   final Map<String, TextEditingController> _controllers = <String, TextEditingController>{};
 
+  /// The screen's small type, on the ladder rather than at whatever 11.5 the
+  /// theme happened to carry. The audit measured ten distinct sizes on this
+  /// screen; the caption is one rung and it is used for every one of them.
+  static final TextStyle _caption = AppTypography.textTheme.labelSmall!.copyWith(
+    fontSize: AppType.caption,
+    height: AppType.heightOf(AppType.caption),
+    fontWeight: FontWeight.w600,
+  );
+
   /// Rows or the whole table. The selection is the game's, not the view's, so
   /// switching never touches what is picked.
-  bool _grid = false;
+  QuizGroupCopy? _group;
 
   /// One key per category in whichever view is on screen, so the switch can ask
   /// "where is this card now" and "where is it about to be".
@@ -45,72 +52,10 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
 
   /// Selected names whose brass is being drawn by the flight, so the
   /// destination does not paint a second brass border underneath it.
-  Set<String> _muted = <String>{};
+  final Set<String> _muted = <String>{};
 
   GlobalKey _keyFor(String name) => _itemKeys.putIfAbsent(name, GlobalKey.new);
 
-  Rect? _rectOf(String name) {
-    final RenderObject? box = _itemKeys[name]?.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) {
-      return null;
-    }
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
-
-  /// Rows <-> grid, with the selected cards flying between the two positions.
-  Future<void> _switchView(bool grid) async {
-    if (grid == _grid) {
-      return;
-    }
-    final List<String> selected = <String>[
-      for (final BankCategory category in game.bank.categories)
-        if (game.isSelected(category.name)) category.name,
-    ];
-    final Map<String, Rect> from = <String, Rect>{
-      for (final String name in selected)
-        if (_rectOf(name) != null) name: _rectOf(name)!,
-    };
-
-    setState(() {
-      _grid = grid;
-      _itemKeys.clear();
-      _muted = selected.toSet();
-    });
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) {
-      return;
-    }
-
-    final Map<String, Rect> to = <String, Rect>{
-      for (final String name in selected)
-        if (_rectOf(name) != null) name: _rectOf(name)!,
-    };
-
-    if (from.isEmpty || to.isEmpty) {
-      setState(() => _muted = <String>{});
-      return;
-    }
-
-    final OverlayState? overlay = Overlay.maybeOf(context);
-    if (overlay == null) {
-      setState(() => _muted = <String>{});
-      return;
-    }
-    late final OverlayEntry entry;
-    entry = OverlayEntry(
-      builder: (BuildContext context) => QuizSelectionFlight(
-        from: from,
-        to: to,
-        onDone: () {
-          entry.remove();
-          if (mounted) {
-            setState(() => _muted = <String>{});
-          }
-        },
-      ),
-    );
-    overlay.insert(entry);
-  }
 
   QuizGame get game => widget.game;
 
@@ -170,7 +115,18 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
     return Column(
       children: <Widget>[
         Expanded(
-          child: SingleChildScrollView(
+          child: ShaderMask(
+            // The grid is taller than the screen on a phone, so its last visible
+            // row is always cut by the viewport. Fading that edge is the sign
+            // that there is more below; a hard slice reads as a broken row.
+            shaderCallback: (Rect bounds) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[AppColors.maskSolid, AppColors.maskSolid, AppColors.maskClear],
+              stops: <double>[0, 0.88, 1],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, barRoom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -183,16 +139,10 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
-                      // The host greets the setup, and his height is a share of
-                      // the screen's own height, not a fixed 120 px: a fixed
-                      // height is 18.75% of a 640-tall phone and 14.2% of an
-                      // 844-tall one, so the same figure read as a sticker on
-                      // the small phone and as a person on the big one.
-                      HostFigure(
-                        beat: CharacterBeat.waiting,
-                        height: MediaQuery.sizeOf(context).height * 0.22,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
+                      // One host on this screen, and he stands inside the header
+                      // block below. He used to be drawn twice - once beside the
+                      // Hero and once inside it - which read as a mistake in the
+                      // first second a family looked at the screen.
                       Expanded(
                         child: Hero(
                           tag: 'mode-card-quiz',
@@ -209,45 +159,41 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                     ) => const SizedBox.shrink(),
                     child: Material(
                       type: MaterialType.transparency,
-                      // The view switch sits against the header block - title and
-                      // the count under it - rather than beside the «التصنيفات»
-                      // label alone, where it was centred on one line and read as
-                      // floating next to the title.
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  QuizStrings.setupTitle,
-                                  style: AppTypography.display(size: 26),
+                          Row(
+                            children: <Widget>[
+                              HostFigure(
+                                beat: CharacterBeat.waiting,
+                                height: MediaQuery.sizeOf(context).height * 0.11,
+                              ),
+                              const SizedBox(width: AppSpacing.s12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      QuizStrings.setupTitle,
+                                      style: AppTypography.display(size: AppType.sectionHeader),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'الليلة بتتظبط هنا. اختار التصنيفات، وحدد طول الليلة، وسمّي الفريقين.',
+                                      style: _caption.copyWith(color: AppColors.creamMuted),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  // One numeral system on the line, Arabic-Indic, with the Arabic
-                                  // thousands separator. The version lives on the home screen, not
-                                  // here: this line is what the night contains, not a spec sheet.
-                                  '${QuizStrings.questions(game.bank.totalQuestions)} · '
-                                  '${QuizStrings.categories(game.bank.categoryCount)}',
-                                  style: AppTypography.textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          // «عرض» names what the control does. Without it the
-                          // segment «صفوف» sat on the same screen as the tea
-                          // card's «الصفوف», which counts how many rows of
-                          // questions are played - two meanings, one word.
-                          Text('عرض', style: AppTypography.textTheme.labelSmall),
-                          const SizedBox(width: AppSpacing.xs),
-                          _ViewSwitch(
-                            grid: _grid,
-                            onChanged: (bool grid) {
-                              unawaited(HapticFeedback.selectionClick());
-                              unawaited(_switchView(grid));
-                            },
+                          const SizedBox(height: AppSpacing.s8),
+                          Row(
+                            children: <Widget>[
+                              _countPill(QuizStrings.questions(game.bank.totalQuestions)),
+                              const SizedBox(width: AppSpacing.s8),
+                              _countPill(QuizStrings.categories(game.bank.categoryCount)),
+                            ],
                           ),
                         ],
                       ),
@@ -259,55 +205,81 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 QuizEntrance(order: 1, child: _sectionTitle(QuizStrings.categoriesTitle, null)),
-                const SizedBox(height: AppSpacing.sm),
-                if (!_grid)
-                  QuizEntrance(
-                    order: 2,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs, start: 2),
-                      child: Text(
-                        QuizStrings.categoriesHint,
-                        style: AppTypography.textTheme.labelSmall,
-                      ),
-                    ),
-                  ),
-                if (_grid)
-                  QuizEntrance(
-                    order: 3,
-                    child: QuizCategoryGrid(
-                      keyOf: _keyFor,
-                      muted: _muted,
-                      bankNames: <String>[
-                        for (final BankCategory category in game.bank.categories) category.name,
+                const SizedBox(height: AppSpacing.s8),
+                QuizEntrance(
+                  order: 2,
+                  // One row, sideways. It wrapped to three rows at 320 and ate
+                  // the height the grid needs; a chip that runs off the edge is
+                  // a peek, which is a sign there is more, not a defect.
+                  child: SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: <Widget>[
+                        _filterChip(
+                          label: 'الكل',
+                          count: game.bank.categoryCount,
+                          picked: game.bank.categories
+                              .where((BankCategory c) => game.isSelected(c.name))
+                              .length,
+                          on: _group == null,
+                          onTap: () => setState(() => _group = null),
+                        ),
+                        for (final MapEntry<QuizGroupCopy, List<String>> family in families)
+                          _filterChip(
+                            label: family.key.full,
+                            count: family.value.length,
+                            picked: family.value.where(game.isSelected).length,
+                            on: _group == family.key,
+                            onTap: () => setState(() => _group = family.key),
+                          ),
                       ],
-                      isSelected: game.isSelected,
-                      isPlayable: game.isCategoryPlayable,
-                      onToggle: (String name) {
-                          unawaited(SoundService.instance.play(SoundCue.tap));
-                          setState(() => game.toggleCategory(name));
-                        },
                     ),
                   ),
-                if (!_grid)
-                  for (final (int index, MapEntry<QuizGroupCopy, List<String>> family)
-                      in families.indexed) ...<Widget>[
-                    QuizEntrance(
-                      order: 3 + index,
-                      child: QuizFamilyRow(
-                        keyOf: _keyFor,
-                        muted: _muted,
-                        label: family.key.full,
-                        categories: family.value,
-                        isSelected: game.isSelected,
-                        isPlayable: game.isCategoryPlayable,
-                        onToggle: (String name) {
-                          unawaited(SoundService.instance.play(SoundCue.tap));
-                          setState(() => game.toggleCategory(name));
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                QuizEntrance(
+                  order: 3,
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints constraints) {
+                      final int columns = constraints.maxWidth >= 600 ? 4 : 3;
+                      const double gap = AppSpacing.s8;
+                      final double tile = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                      final List<String> names = <String>[
+                        for (final BankCategory category in game.bank.categories)
+                          if (_group == null ||
+                              families.any(
+                                (MapEntry<QuizGroupCopy, List<String>> f) =>
+                                    f.key == _group && f.value.contains(category.name),
+                              ))
+                            category.name,
+                      ];
+                      return Wrap(
+                        spacing: gap,
+                        runSpacing: gap,
+                        children: <Widget>[
+                          for (final String name in names)
+                            SizedBox(
+                              width: tile,
+                              height: 78,
+                              child: KeyedSubtree(
+                                key: _keyFor(name),
+                                child: QuizCategoryTile(
+                                  name: name,
+                                  selected: game.isSelected(name) && !_muted.contains(name),
+                                  playable: game.isCategoryPlayable(name),
+                                  onTap: () {
+                                    unawaited(SoundService.instance.play(SoundCue.tap));
+                                    setState(() => game.toggleCategory(name));
+                                  },
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 // The tea lives in a card, with its own title and its own edge.
                 // A tall object caught by the scroll loses its identity: a glass
@@ -398,9 +370,71 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
               ],
             ),
           ),
+          ),
         ),
-        if (pickedCount > 0) _startBar(pickedCount, blocker),
+        _startBar(pickedCount, blocker),
       ],
+    );
+  }
+
+  Widget _filterChip({
+    required String label,
+    required int count,
+    required int picked,
+    required bool on,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: AppSpacing.s8),
+      // Not a GameButton: that button centres a Flexible label inside a
+      // horizontal list and collapses to no width, which painted every chip on
+      // top of the last one. A chip is as wide as its own words.
+      child: HitFloor(
+        onTap: onTap,
+        minSize: 44,
+        // A chip is as wide as its words: a Container with an alignment fills
+        // whatever width it is given, which turned seven chips into seven bars.
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          curve: AppMotion.standard,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+          height: 40,
+          decoration: BoxDecoration(
+            color: on ? AppColors.brass : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: on ? AppColors.brass : AppColors.hairlineStrong),
+          ),
+          // A chip carries a number only when it has something to say: a family
+          // partly picked shows how many, in words, because «٤/٦» at 12 px reads
+          // as a dash. A family with none picked shows its size, and «الكل»
+          // shows nothing at all - the counter plate above already says how many
+          // categories there are, and the same number twice on one screen is
+          // noise.
+          child: Text(
+            picked > 0 && picked < count
+                ? '$label ${arabicDigits('$picked')} من ${arabicDigits('$count')}'
+                : picked >= count && count > 0 && label != 'الكل'
+                ? '$label ${arabicDigits('$count')}'
+                : label,
+            style: _caption.copyWith(
+              color: on ? AppColors.onBrass : AppColors.creamDim,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _countPill(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8, vertical: AppSpacing.s4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceHigh.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(AppRadius.r8),
+      ),
+      child: Text(text, style: _caption.copyWith(color: AppColors.creamDim)),
     );
   }
 
@@ -428,24 +462,35 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 58,
-          child: FilledButton(
-            onPressed: blocker == null
-                ? () {
-                    unawaited(SoundService.instance.play(SoundCue.tap));
-                    game.startGame();
-                    setState(() {});
-                  }
-                : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brass,
-              foregroundColor: AppColors.ink,
-              disabledBackgroundColor: AppColors.surfaceHigh,
-              textStyle: AppTypography.textTheme.titleLarge,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // What the night is, in one line, above the button that starts it:
+            // how many categories, how long it runs, and who is playing. The
+            // rows matter most - they are how long the family is sitting down.
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.s4),
+              child: Text(
+                '${QuizStrings.categories(pickedCount)} · '
+                '${arabicDigits('${game.rows}')} صفوف · فريقين',
+                textAlign: TextAlign.center,
+                style: _caption.copyWith(color: AppColors.creamMuted),
+              ),
             ),
-            child: Text(_startLabel(pickedCount)),
-          ),
+            GameButton(
+          label: _startLabel(pickedCount),
+          expand: true,
+          minHeight: 58,
+          onPressed: blocker == null
+              ? () {
+                  unawaited(SoundService.instance.play(SoundCue.tap));
+                  game.startGame();
+                  setState(() {});
+                }
+              : null,
+            ),
+          ],
         ),
       ),
     );
@@ -465,7 +510,7 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(title, style: AppTypography.textTheme.titleLarge),
-        if (hint != null) Text(hint, style: AppTypography.textTheme.labelSmall),
+        if (hint != null) Text(hint, style: _caption),
       ],
     );
   }
@@ -492,7 +537,7 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
             decoration: InputDecoration(
               isDense: true,
               labelText: QuizStrings.teamNameLabel,
-              labelStyle: AppTypography.textTheme.labelSmall,
+              labelStyle: _caption,
             ),
             onChanged: (String value) => game.setTeamName(index, value),
           ),
@@ -565,55 +610,3 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
 
 /// Two ways to read the same 21 categories, side by side and small: swiping a
 /// family row, or seeing the whole table at once.
-class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.grid, required this.onChanged});
-
-  final bool grid;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: AppColors.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          _seg(context, 'صفوف', !grid, () => onChanged(false)),
-          const SizedBox(width: 2),
-          _seg(context, 'جدول', grid, () => onChanged(true)),
-        ],
-      ),
-    );
-  }
-
-  Widget _seg(BuildContext context, String label, bool on, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: on ? AppColors.surfaceHigh : AppColors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.sm - 3),
-          border: Border.all(
-            color: on ? AppColors.brass.withValues(alpha: 0.7) : AppColors.transparent,
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTypography.textTheme.labelSmall?.copyWith(
-            color: on ? AppColors.cream : AppColors.creamMuted,
-            fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}

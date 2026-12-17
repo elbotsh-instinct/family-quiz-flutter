@@ -5,6 +5,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/bank/bank_source.dart';
+import 'package:family_quiz/core/widgets/game_ui.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
@@ -74,8 +75,7 @@ void main() {
 
     // The start button counts what is picked now («يلا نبدأ، ٧ تصنيفات»),
     // instead of reading «ابدأ المسابقة».
-    final Finder start = find.widgetWithText(FilledButton, 'يلا نبدأ، ٧ تصنيفات');
-    await tester.scrollUntilVisible(start, 320, scrollable: find.byType(Scrollable).first);
+    final Finder start = find.widgetWithText(GameButton, 'يلا نبدأ، ٧ تصنيفات');
     await tester.tap(start);
     await tester.pumpAndSettle();
 

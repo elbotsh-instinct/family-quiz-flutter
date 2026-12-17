@@ -2,6 +2,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/bank/bank_image_assets.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
+import 'package:family_quiz/core/widgets/game_ui.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
@@ -83,9 +84,10 @@ void main() {
 
     expect(find.text(QuizStrings.setupTitle), findsOneWidget);
     // The redesigned setup screen's start button counts what is picked
-    // («يلا نبدأ، ٧ تصنيفات») instead of reading «ابدأ المسابقة».
-    final Finder start = find.widgetWithText(FilledButton, 'يلا نبدأ، ٧ تصنيفات');
-    await tester.scrollUntilVisible(start, 320, scrollable: find.byType(Scrollable).first);
+    // («يلا نبدأ، ٧ تصنيفات») instead of reading «ابدأ المسابقة», and it is a
+    // GameButton in a bar that is part of the layout, so it needs no scrolling.
+    final Finder start = find.widgetWithText(GameButton, 'يلا نبدأ، ٧ تصنيفات');
+    expect(start, findsOneWidget);
     await tester.tap(start);
     await tester.pumpAndSettle();
 
