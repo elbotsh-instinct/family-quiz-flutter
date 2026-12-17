@@ -1,5 +1,6 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/routes.dart';
+import 'package:family_quiz/core/app_info.dart';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/widgets/warm_background.dart';
@@ -51,7 +52,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('إعدادات ومعلومات'), findsOneWidget);
 
-    await tester.longPress(find.text('v0.2.0'));
+    // The pill's label comes from AppInfo, so it moves when the version moves. A literal here broke this test the
+    // first time the version was bumped, which said nothing about the meter and everything about the literal.
+    await tester.longPress(find.text(AppInfo.versionLabel));
     await tester.pumpAndSettle();
     expect(find.text('عدّاد الفريمات'), findsOneWidget);
     expect(find.textContaining('no data yet'), findsOneWidget);
