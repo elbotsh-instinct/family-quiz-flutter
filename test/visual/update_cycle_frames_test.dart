@@ -206,8 +206,12 @@ void main() {
     // Settle on the first state of this pass before capturing, so the first
     // frame is that state rather than a cross-fade from the one before it.
     controller.show(timeline[first]);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    // Let the sheet finish sliding and the card finish resizing before the
+    // first frame: an opening frame caught mid-transition reads as a broken
+    // layout, and the first second is the one people look at.
+    for (int settle = 0; settle < 10; settle++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     for (int i = first; i < last; i++) {
       controller.show(timeline[i]);
