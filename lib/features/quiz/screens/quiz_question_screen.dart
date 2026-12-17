@@ -872,7 +872,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     return Padding(
       padding: EdgeInsets.only(top: compact ? AppSpacing.xs : AppSpacing.sm),
       child: SizedBox(
-        height: compact ? 40 : 48,
+        // 44, not 40: on a 320 phone this is the biggest control on the screen
+        // and it was the one target under the floor. Four pixels, and the row
+        // above it has the air to give.
+        height: compact ? 44 : 48,
         child: Material(
           color: AppColors.surface.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -948,7 +951,11 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               IconButton(
                 onPressed: game.hideAnswer,
                 iconSize: 18,
-                visualDensity: VisualDensity.compact,
+                // 40x40 with 34x32 of ink was under the floor: the one control
+                // on the reveal that a thumb has to find on a phone held by a
+                // child. Compact density was what shrank it.
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                padding: EdgeInsets.zero,
                 tooltip: QuizStrings.lfUsed,
                 icon: const Icon(Icons.close_rounded, color: AppColors.creamMuted),
               ),
