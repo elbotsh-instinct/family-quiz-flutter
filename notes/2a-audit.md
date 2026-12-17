@@ -297,3 +297,32 @@ and nothing references it, in `lib/` or in `test/`. It was the source of a wrong
 number in one report (a 62 px tile, when the screen actually draws 78), which is
 the second reason it should go. Not deleted here because deleting a widget is
 its own change with its own patch.
+
+## The dead-code sweep, and how it was verified
+
+Swept by symbol across `lib/` and `test/`: 466 declarations, and for each one,
+whether it is named anywhere outside its own file and whether it is used more
+than its declaration inside it. 129 are named only in their own file, but almost
+all of those are live - a `_State` class is created by its widget's
+`createState()`, a private painter is used by the widget above it.
+
+Three came out as genuinely dead:
+
+* `QuizCategoryGrid` — removed in its own patch. The file stayed, because
+  `QuizCategoryTile` in it is what the setup screen draws.
+* `ModeEmblem` — removed with its file: nothing imports `mode_emblem.dart`, in
+  `lib/` or in `test/`.
+* `MillionaireStageNotes` — found dead and NOT removed, because it is a
+  development-only overlay behind `bool.fromEnvironment('MILLIONAIRE_STAGE_NOTES')`
+  and it has no caller. Removing it is a judgement about a debugging hook, not a
+  sweep, so it is a question rather than a change.
+
+The verification is the point, and it is the same one the category grid taught:
+grep for the symbol, then delete it and run. Deleting the whole file took
+nineteen test files down with it the first time because a second live class lived
+in it; `dart analyze lib test` after the deletion is what proves the difference
+between "nothing references this name" and "nothing needs this file".
+
+Not swept: `lib/features/update` (another lane's), and `lib/features/minigames`
+(another lane's). `StorageProbe` is dead by this measure and belongs to the
+update lane; it is named here so it is not lost.
