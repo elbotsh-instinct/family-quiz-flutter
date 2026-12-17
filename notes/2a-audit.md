@@ -1,5 +1,26 @@
 # Phase 2A — the audit, measured
 
+## Read this before you trust a number
+
+Two rules, both learned by getting them wrong:
+
+**A number that never moves with the screen is a question about the instrument
+first.** A layout defect is a function of the screen; a constant is a function of
+the measurement. The counter has been wrong five times: pills not counted, an
+epsilon at 44, the type scale read against spacing, icons counted as type, and a
+text field's inner line of text counted as the field's tap target — that last one
+reported the same 31 px target at all nine sizes for weeks. When a surface fails
+identically at 320 and at 1280, suspect the instrument.
+
+**A frame and a table disagreeing is a question, not an answer.** The pictures
+found three things this instrument cannot report: a label ellipsized to «قرارك
+النها...» beside two buttons, a confirm bar collapsed to zero height that still
+laid its buttons over the first answer plate, and — in the other direction — a
+ladder whose amounts read as clipped while measuring 46% of their column, because
+Arabic-Indic zeros draw as dots. Measure what the picture shows before changing
+what the table measures.
+
+
 Twelve surfaces rendered at nine sizes, plus the three surfaces that carry the
 most type at the five text scales his brief names. 123 captures. Every number
 below is read off the render tree or the pixels of a PNG, not from looking at a

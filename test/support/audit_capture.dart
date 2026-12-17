@@ -267,16 +267,30 @@ bool _isIconGlyph(String text) {
   return true;
 }
 
-bool _insideScrollable(Element element) {
-  bool found = false;
+bool _insideScrollable(Element element) => _scrollAxisOf(element) != null;
+
+/// Which way the scroll view around [element] runs, or null if it is not in one.
+///
+/// The two cases are different defects and were being counted as one. Text past
+/// the bottom of a vertical list is below the fold: the screen scrolls to it.
+/// Text past the side of a horizontal row is a PEEK - the setup screen's filter
+/// row fades its last chip on purpose to say there is more - and counting it as
+/// clipped made a deliberate design read as a broken one for as long as the
+/// counter has existed.
+String? _scrollAxisOf(Element element) {
+  String? axis;
   element.visitAncestorElements((Element ancestor) {
-    if (ancestor.widget is Scrollable) {
-      found = true;
+    final Widget widget = ancestor.widget;
+    if (widget is Scrollable) {
+      axis = switch (widget.axisDirection) {
+        AxisDirection.left || AxisDirection.right => 'horizontal',
+        _ => 'vertical',
+      };
       return false;
     }
     return true;
   });
-  return found;
+  return axis;
 }
 
 String _targetKind(Widget widget) {
@@ -420,6 +434,9 @@ Future<AuditFrame> captureSurface(
           },
           'fontSize': fontSize,
           'inScrollable': _insideScrollable(element),
+          // null means nothing scrolls it: the text is cut by a fixed box, and
+          // that is the only one of the three that is always a defect.
+          'scroll': _scrollAxisOf(element),
         });
       }
     }
