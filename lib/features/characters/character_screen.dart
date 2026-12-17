@@ -171,7 +171,30 @@ class _CharacterScreenState extends State<CharacterScreen> {
     return ScreenFrame.contentOnly(
       scrollable: true,
       padding: false,
-      content: Padding(
+      content: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // The figure is the point of this screen, and it was a fixed 300 px
+          // whatever the phone: on a 320x568 screen the card took 340 of 568 -
+          // 60% of the phone - and the chips below paid for it, the last row
+          // cut off the bottom. It keeps its size on a tall phone and gives
+          // height back on a short one.
+          // The screen scrolls, so the column's own height constraint is
+          // infinite; the phone's height is the number this needs.
+          final double viewport = MediaQuery.sizeOf(context).height;
+          final double figure = (viewport * 0.33).clamp(150.0, 300.0);
+          return ChipTheme(
+            // The chip's own box was 48 and the ink inside it 39, so the thing
+            // a finger actually hits was under the floor on every chip on this
+            // screen. Nine px of vertical padding on the chip takes the ink to
+            // 46 without changing the row's look.
+            data: ChipTheme.of(context).copyWith(
+              // 11 px of vertical padding, with shrinkWrap on each chip below,
+              // so the chip's box IS its ink: 45 px. With the default tap
+              // padding the box was 48 and the ink 39, and growing the padding
+              // inside a 48 px box is capped.
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            ),
+            child: Padding(
         padding: const EdgeInsets.all(AppSpacing.gutter),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -194,7 +217,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
-                child: CharacterSprite(id: _selected, beat: _beat, height: 300),
+                child: CharacterSprite(id: _selected, beat: _beat, height: figure),
               ),
             ),
             Visibility(
@@ -232,6 +255,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                         (CharacterBeat a, CharacterBeat b) => cellOf(a).compareTo(cellOf(b)),
                       ))
                     ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       label: Text('${_beatName(beat)} · ${cellOf(beat)}'),
                       selected: beat == _beat,
                       onSelected: (_) => setState(() => _beat = beat),
@@ -247,12 +271,14 @@ class _CharacterScreenState extends State<CharacterScreen> {
               runSpacing: AppSpacing.sm,
               children: <Widget>[
                 ChoiceChip(
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   label: const Text('أنت'),
                   selected: _selected.isPlayerBody,
                   onSelected: (_) => _select(_body),
                 ),
                 for (final CharacterId id in CharacterId.cast)
                   ChoiceChip(
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     label: Text(id.hasAtlas ? id.label : '${id.label} (ناقص)'),
                     selected: id == _selected,
                     onSelected: (_) => _select(id),
@@ -265,6 +291,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 label: Text(CharacterId.host.label),
                 selected: _selected == CharacterId.host,
                 onSelected: (_) => _select(CharacterId.host),
@@ -301,6 +328,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
                 children: <Widget>[
                   for (final CharacterId body in CharacterId.playerBodies)
                     ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       label: Text(body.label),
                       selected: body == _body,
                       onSelected: (_) => _onBodyChosen(body),
@@ -335,6 +363,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
             const SizedBox(height: AppSpacing.xl),
           ],
         ),
+            ),
+          );
+        },
       ),
     );
   }

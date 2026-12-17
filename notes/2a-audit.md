@@ -198,3 +198,17 @@ by a dense `visualDensity`.
 * A layout that is correct at every size and still wrong, because the widget
   was never built the way the app builds it. The frames mirror `app.dart`
   exactly (same theme, locale, RTL, text clamp) for that reason.
+
+## Tests that cannot pass in the window they are given
+
+`test/features/millionaire/millionaire_motion_capture_test.dart` renders 40
+frames at 12 fps and does not complete inside a two-minute command window. It is
+not a regression and it is not caused by whatever was changed last: it was run
+against the tree with the change stashed and it did not complete there either,
+reporting `loading ... (did not complete)`.
+
+The failure mode is the bad one for a shared tree, because a run that outlives
+its window reads as a red test in a log, and whoever is holding the branch when
+it shows up gets blamed for it. The fix, when it is taken, is to derive the
+frame budget from the work rather than a fixed count - the friend-note test was
+shortened the same way - or to mark it as a manual capture rather than a gate.
