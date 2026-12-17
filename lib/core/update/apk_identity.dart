@@ -17,6 +17,8 @@ class ApkIdentity {
     required this.versionCode,
     required this.signatureSha256,
     this.ownSignatureSha256,
+    this.ownSignatureHistory = const <String>[],
+    this.signerCount = 1,
   });
 
   /// The package id inside the APK, e.g. `com.elbotsh.family_quiz`.
@@ -32,10 +34,32 @@ class ApkIdentity {
   /// could tell. Equal certificates are the only case Android will install over.
   final String? ownSignatureSha256;
 
-  /// Whether this file is a build of this app, signed by the key that signed the
-  /// copy on the phone.
-  bool get isThisApp =>
-      ownSignatureSha256 == null ? true : signatureSha256 == ownSignatureSha256;
+  /// Every certificate this app has been signed with, newest first, as Android
+  /// reports it for a rotated key. Empty when the platform did not send it.
+  final List<String> ownSignatureHistory;
+
+  /// How many signers the APK itself carries. Android requires every one of them
+  /// to be present on the installed app, which is a different scheme from a
+  /// single rotated key and is not something this app ships.
+  final int signerCount;
+
+  /// Whether this file may be installed over the running app, by Android's own
+  /// rule: the same certificate, or a key that is in the running app's rotation
+  /// history. An unreadable own signature is a refusal, not a pass - a
+  /// verification that could not be performed must never read as success.
+  bool get isThisApp {
+    final String? own = ownSignatureSha256;
+    if (own == null) {
+      return false;
+    }
+    if (signerCount > 1) {
+      return false;
+    }
+    if (signatureSha256 == own) {
+      return true;
+    }
+    return ownSignatureHistory.contains(signatureSha256);
+  }
 
   static ApkIdentity? fromChannel(Object? raw) {
     if (raw is! Map) {
@@ -48,11 +72,17 @@ class ApkIdentity {
       return null;
     }
     final Object? own = raw['ownSignatureSha256'];
+    final Object? history = raw['ownSignatureHistory'];
+    final Object? signers = raw['signerCount'];
     return ApkIdentity(
       packageName: packageName,
       versionCode: versionCode,
       signatureSha256: signature,
       ownSignatureSha256: own is String ? own : null,
+      ownSignatureHistory: history is List
+          ? history.whereType<String>().toList(growable: false)
+          : const <String>[],
+      signerCount: signers is int && signers > 0 ? signers : 1,
     );
   }
 }

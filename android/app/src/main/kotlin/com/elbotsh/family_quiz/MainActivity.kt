@@ -119,8 +119,16 @@ class MainActivity : FlutterActivity() {
             mapOf(
                 "packageName" to archive.packageName,
                 "versionCode" to versionCodeOf(archive),
+                // The signers the APK itself carries. For a file, this is the
+                // truth; its "history" would be the lineage a rotated key came
+                // from, which is not what is being compared.
                 "signatureSha256" to signature,
-                "ownSignatureSha256" to own?.let { firstSignatureSha256(it) },
+                "signerCount" to signerDigests(archive).size,
+                // The installed app's current signer and its whole rotation
+                // lineage, so a key that was rotated is accepted and a key that
+                // was never part of it is not.
+                "ownSignatureSha256" to own?.let { signerDigests(it).firstOrNull() },
+                "ownSignatureHistory" to (own?.let { signingHistory(it) } ?: emptyList<String>()),
             ),
         )
     }
@@ -165,22 +173,34 @@ class MainActivity : FlutterActivity() {
         }
 
     /** SHA-256 of the first signing certificate, lowercase hex, or null. */
-    private fun firstSignatureSha256(info: PackageInfo): String? {
-        val bytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signing = info.signingInfo ?: return null
-            val signers = if (signing.hasMultipleSigners()) {
-                signing.apkContentsSigners
-            } else {
-                signing.signingCertificateHistory
-            }
-            signers.firstOrNull()?.toByteArray()
+    private fun firstSignatureSha256(info: PackageInfo): String? =
+        signerDigests(info).firstOrNull()
+
+    /** SHA-256 of every certificate that actually signed this package. */
+    private fun signerDigests(info: PackageInfo): List<String> {
+        val certificates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners?.toList().orEmpty()
         } else {
             @Suppress("DEPRECATION")
-            info.signatures?.firstOrNull()?.toByteArray()
+            info.signatures?.toList().orEmpty()
         }
-        if (bytes == null) {
-            return null
+        return certificates.mapNotNull { sha256(it.toByteArray()) }
+    }
+
+    /**
+     * The lineage of keys the installed app has been signed with, newest first.
+     * Android accepts an update signed by any key in this list, which is what
+     * makes a signing-key rotation installable at all.
+     */
+    private fun signingHistory(info: PackageInfo): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return signerDigests(info)
         }
+        val signing = info.signingInfo ?: return emptyList()
+        return signing.signingCertificateHistory.mapNotNull { sha256(it.toByteArray()) }
+    }
+
+    private fun sha256(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return digest.joinToString("") { byte -> "%02x".format(byte) }
     }

@@ -32,8 +32,15 @@ void main() {
   });
 
   tearDown(() {
+    // A controller may still be finishing a write when the test ends. The
+    // directory is scratch; a write that lands after it is gone is noise, not a
+    // failure, so the delete tolerates it instead of turning it into one.
     if (folder.existsSync()) {
-      folder.deleteSync(recursive: true);
+      try {
+        folder.deleteSync(recursive: true);
+      } on FileSystemException {
+        // A write was still in flight.
+      }
     }
   });
 

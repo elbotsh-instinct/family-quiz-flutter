@@ -681,7 +681,7 @@ class UpdateController extends ChangeNotifier {
     }
     final (File file, AppVersion version) = target;
     final int generation = ++_generation;
-    final String? refusal = await _identityProblem(file);
+    final String? refusal = await _identityProblem(file, version, availableBuild: offer?.build);
     if (generation != _generation || _disposed) {
       return;
     }
@@ -747,23 +747,40 @@ class UpdateController extends ChangeNotifier {
   /// the installed one, but only after the whole flow, with a generic message.
   /// Asking the package manager first turns that into one line the person can
   /// read, and keeps a replaced release asset from reaching the installer at all.
-  Future<String?> _identityProblem(File file) async {
+  Future<String?> _identityProblem(
+    File file,
+    AppVersion version, {
+    int? availableBuild,
+  }) async {
     final ApkVerifier? check = verifier;
     if (check == null) {
       return null;
     }
     final ApkIdentity? identity = await check.inspect(file);
     if (identity == null) {
+      // No answer is a refusal. A file whose identity could not be read is a
+      // file that was not verified, and "not verified" may not install.
       return 'الملف اللي نزل مش تطبيق أندرويد سليم';
     }
     if (identity.packageName != packageName) {
       return 'الملف اللي نزل مش نسخة من ليلة الألعاب';
     }
-    if (currentBuild > 0 && identity.versionCode < currentBuild) {
-      return 'الملف اللي نزل أقدم من اللي على الموبايل';
+    // The number announced in the manifest is what was downloaded, hashed and
+    // promised to the person. The file's own versionCode has to be that number:
+    // a file that is newer than announced is not the release anyone reviewed,
+    // and a file that is older cannot install over what is on the phone.
+    // Order matters only for what the person reads: "older than what is on your
+    // phone" is the more useful sentence when both are true.
+    if (currentBuild > 0 && identity.versionCode <= currentBuild) {
+      return 'الملف اللي نزل أقدم من اللي على الموبايل أو زيه';
     }
-    final String? own = identity.ownSignatureSha256;
-    if (own != null && identity.signatureSha256 != own) {
+    if (availableBuild != null && identity.versionCode != availableBuild) {
+      return 'الملف اللي نزل مش هو النسخة اللي اتعلنت';
+    }
+    if (!identity.isThisApp) {
+      // One rule for four things, because Android treats them the same way: a
+      // different key, a key outside the rotation history, an APK with several
+      // signers, and a signature this app could not read.
       return 'الملف اللي نزل متوقّع بمفتاح تاني، مش هنركّبه';
     }
     return null;
