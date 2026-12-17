@@ -115,11 +115,11 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   /// What the host is saying about the lifeline that was just spent. Null when
   String? _hostLine;
   String? _lastQuestionId;
-  bool _banked = false;
   int? _climbFrom;
   int? _climbTo;
   int? _lastChosen;
   MillionairePhase? _lastPhase;
+  bool _banked = false;
 
   /// The reveal is drawn before the run is told about it, so the last beat of
   /// the show plays on a screen that still shows the locked question.
@@ -138,6 +138,14 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _lastQuestionId = _game.question?.id;
     _lastChosen = _game.chosen;
     _lastPhase = _game.phase;
+    // A run restored in the silence has no phase change left to hear: the reveal
+    // is scheduled by the transition into `locked`, and a screen built on a run
+    // that is already locked never sees that transition, so the question stood
+    // there with the plates dead and nothing on the way. The beat starts from the
+    // state here instead of from the change.
+    if (_game.phase == MillionairePhase.locked) {
+      _beginLockedBeat();
+    }
     _sfx.play(MillionaireCue.questionIn);
     _bars.addStatusListener(_onBarsDone);
     _game.addListener(_onGameChanged);
@@ -239,14 +247,24 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       _banked = true;
       _sfx.play(MillionaireCue.bank);
     }
-    if (phase == MillionairePhase.locked && _silenceTimer == null && !_revealing) {
-      _bubble.reverse();
-      _dim.forward();
-      _breathe.repeat(reverse: true);
-      _beat.repeat();
-      _silenceTimer = Timer(MillionaireTiming.silence, _startReveal);
+    if (phase == MillionairePhase.locked) {
+      _beginLockedBeat();
     }
     setState(() {});
+  }
+
+  /// The silence: the room dims, the host leans in, the heartbeat starts, and the
+  /// answer turns on its own. Reached from the transition into `locked` and from
+  /// a screen built on a run that is already locked.
+  void _beginLockedBeat() {
+    if (_silenceTimer != null || _revealing) {
+      return;
+    }
+    _bubble.reverse();
+    _dim.forward();
+    _breathe.repeat(reverse: true);
+    _beat.repeat();
+    _silenceTimer = Timer(MillionaireTiming.silence, _startReveal);
   }
 
   void _resetBeats() {
