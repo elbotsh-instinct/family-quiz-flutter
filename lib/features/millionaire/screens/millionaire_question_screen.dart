@@ -27,6 +27,12 @@ import 'package:material_ui/material_ui.dart';
 /// The screen owns the lock and the reveal choreography and nothing else. The
 /// run itself is [MillionaireGame]: it decides what a pick, a lock and a reveal
 /// mean, and this screen only decides how they look and how long they take.
+/// The gap between the medals row and the bottom of the screen, above whatever
+/// the system reserves for itself.
+const double kMillionaireMedalsGap = 34;
+
+/// Where the medals row and the confirm bubble start on the left, clear of the
+/// ladder rail.
 class MillionaireQuestionScreen extends StatefulWidget {
   const MillionaireQuestionScreen({super.key, required this.game, this.sfx});
 
@@ -859,7 +865,11 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       Positioned(
         left: contentLeft,
         right: 12,
-        bottom: 34,
+        // The medals sit a fixed gap above the bottom edge of the screen, and the
+        // gesture bar is not part of that edge: 34 was standing in for the inset,
+        // which is right on a device with none and puts the row under the bar on
+        // every phone that has one.
+        bottom: MediaQuery.viewPaddingOf(context).bottom + kMillionaireMedalsGap,
         child: _game.phase == MillionairePhase.revealed && _game.isCorrect
             ? Row(
                 children: <Widget>[
