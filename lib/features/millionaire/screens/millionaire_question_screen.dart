@@ -119,7 +119,6 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   int? _climbTo;
   int? _lastChosen;
   MillionairePhase? _lastPhase;
-  bool _banked = false;
 
   /// The reveal is drawn before the run is told about it, so the last beat of
   /// the show plays on a screen that still shows the locked question.
@@ -242,10 +241,6 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
         _bubble.value == 0 &&
         _bubble.status != AnimationStatus.forward) {
       _bubble.forward();
-    }
-    if (phase == MillionairePhase.finished && !_banked) {
-      _banked = true;
-      _sfx.play(MillionaireCue.bank);
     }
     if (phase == MillionairePhase.locked) {
       _beginLockedBeat();
