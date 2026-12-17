@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/routes.dart';
 import 'package:family_quiz/core/app_info.dart';
+import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/content/content_checker.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart' show ContentPackStore;
 import 'package:family_quiz/core/content/content_pack_store.dart' show HttpClientContentFetcher;
@@ -33,6 +34,7 @@ import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/home/widgets/bank_footer.dart';
 import 'package:family_quiz/features/home/widgets/home_header.dart';
 import 'package:family_quiz/features/home/widgets/mode_band.dart';
+import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
 import 'package:family_quiz/features/update/content_row.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
@@ -92,6 +94,11 @@ class _HomeScreenState extends State<HomeScreen>
   /// the file it is drawn from.
   late final QuizResumeStore _resumeStore = widget.resumeStore ?? QuizResumeStore();
   QuizSnapshot? _resume;
+
+  /// False when the saved night cannot be continued against this bank. The card
+  /// still draws - the team names and the scores are still the family's - and
+  /// says why instead of disappearing.
+  bool _resumePlayable = true;
   bool _resumeChecked = false;
 
   late final UpdateController _updates = widget.updates ?? _buildUpdateController();
@@ -154,17 +161,34 @@ class _HomeScreenState extends State<HomeScreen>
     unawaited(_loadResume());
   }
 
-  /// The saved night, if the file exists and belongs to this bank version. A
-  /// night saved against another bank is not offered: its categories may be
-  /// gone, and a card that leads to a broken board is worse than no card.
+  /// The saved night, if the file exists.
+  ///
+  /// It used to be offered only when the saved file's bank version matched the
+  /// one running, so an app update silently dropped a night a family had put
+  /// down. It survives an update now: the game decides what can still be played
+  /// with `QuizGame.canRestore`, and the card stays either way. A card that
+  /// vanishes is the same loss as the round being dropped, only quieter.
   Future<void> _loadResume() async {
-    final String? version = AppScope.of(context).bank?.version;
+    final QuestionBank? bank = AppScope.of(context).bank;
     final QuizSnapshot? saved = await _resumeStore.read();
     if (!mounted) {
       return;
     }
     setState(() {
-      _resume = saved != null && version != null && saved.bankVersion == version ? saved : null;
+      _resume = saved;
+      _resumePlayable = saved == null || bank == null || QuizGame.canRestore(bank, saved);
+    });
+  }
+
+  /// Start over: the saved file goes, and the card with it.
+  Future<void> _discardNight() async {
+    await _resumeStore.clear();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _resume = null;
+      _resumePlayable = true;
     });
   }
 
@@ -439,7 +463,12 @@ class _HomeScreenState extends State<HomeScreen>
                   _Entrance(
                     animation: _entrance,
                     interval: const Interval(0.12, 0.62, curve: AppMotion.standard),
-                    child: _ResumeCard(snapshot: _resume!, onContinue: _continueNight),
+                    child: _ResumeCard(
+                      snapshot: _resume!,
+                      playable: _resumePlayable,
+                      onContinue: _continueNight,
+                      onNewNight: _discardNight,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.s16),
                 ],
@@ -549,10 +578,20 @@ class _PlayerBlock extends StatelessWidget {
 /// is read from the saved snapshot: the two team names, their scores and how
 /// many cells are gone - so the card cannot say something the file does not.
 class _ResumeCard extends StatelessWidget {
-  const _ResumeCard({required this.snapshot, required this.onContinue});
+  const _ResumeCard({
+    required this.snapshot,
+    required this.onContinue,
+    required this.onNewNight,
+    this.playable = true,
+  });
 
   final QuizSnapshot snapshot;
   final VoidCallback onContinue;
+
+  /// Only drawn when [playable] is false: the way out of a night the new bank
+  /// cannot open.
+  final VoidCallback onNewNight;
+  final bool playable;
 
   /// Named players across both teams. An empty slot is not a player.
   int get _players => <String>[
@@ -563,6 +602,41 @@ class _ResumeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!playable) {
+      // The night is still the family's - same teams, same scores - and it says
+      // why it cannot open rather than vanishing. The words are the quiz
+      // screen's own, so a night refused here reads the same as one refused
+      // after it is opened.
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.surface.withValues(alpha: 0.75),
+          borderRadius: BorderRadius.circular(AppRadius.r16),
+          border: Border.all(color: AppColors.hairlineStrong),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              'السهرة المحفوظة مش هينفع نكملها',
+              style: AppTypography.textTheme.titleLarge?.copyWith(fontSize: AppType.sectionHeader),
+            ),
+            const SizedBox(height: AppSpacing.s4),
+            Text(
+              'أسئلتها اتغيّرت في النسخة الجديدة.',
+              style: AppTypography.textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.s12),
+            GameButton(
+              label: 'ابدأ سهرة جديدة',
+              kind: GameButtonKind.secondary,
+              expand: true,
+              onPressed: onNewNight,
+            ),
+          ],
+        ),
+      );
+    }
     final double share = snapshot.totalCells == 0
         ? 0
         : (snapshot.playedCells / snapshot.totalCells).clamp(0.0, 1.0);

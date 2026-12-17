@@ -170,7 +170,13 @@ void main() {
     expect(find.byType(QuizBoardGrid), findsOneWidget);
   });
 
-  testWidgets('a night saved against another bank stays off the home', (WidgetTester tester) async {
+  // The rule changed on purpose: a night survives an update. This test used to
+  // assert the opposite - that a snapshot saved by another bank version stayed
+  // off the home screen - which is exactly how a family lost a night they had
+  // put down before pressing update.
+  testWidgets('a night saved against another bank version still comes back', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(824, 1830);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -180,6 +186,42 @@ void main() {
     await tester.pumpWidget(homeWith(resume, await seatWithChoice()));
     await tester.pumpAndSettle();
 
+    expect(find.text('كمّل السهرة'), findsOneWidget);
+  });
+
+  // The other half: a night whose categories are gone cannot open, and the card
+  // says so instead of vanishing.
+  testWidgets('a night whose categories are gone says so and offers a new one', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(824, 1830);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final MemoryQuizResumeStore resume = MemoryQuizResumeStore();
+    final QuizSnapshot saved = snapshotFor(state.bank!);
+    // Everything the same except the categories: this is a night whose bank no
+    // longer has what it was playing.
+    resume.saved = QuizSnapshot(
+      bankVersion: saved.bankVersion,
+      teams: saved.teams,
+      categories: const <String>['تصنيف اتشال'],
+      rows: saved.rows,
+      turn: saved.turn,
+      used: saved.used,
+      log: saved.log,
+      savedAt: saved.savedAt,
+    );
+    await tester.pumpWidget(homeWith(resume, await seatWithChoice()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('السهرة المحفوظة مش هينفع نكملها'), findsOneWidget);
+    expect(find.text('ابدأ سهرة جديدة'), findsOneWidget);
     expect(find.text('كمّل السهرة'), findsNothing);
+
+    await tester.tap(find.text('ابدأ سهرة جديدة'));
+    await tester.pumpAndSettle();
+    expect(resume.saved, isNull, reason: 'the card must not come back');
+    expect(find.text('السهرة المحفوظة مش هينفع نكملها'), findsNothing);
   });
 }
