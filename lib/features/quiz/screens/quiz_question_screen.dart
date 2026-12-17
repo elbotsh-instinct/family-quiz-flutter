@@ -283,7 +283,11 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               // the lifeline row with its bottom half cut off, and a cut letter
               // on a family's phone reads as a broken screen.
               const SizedBox(height: AppSpacing.sm),
-              QuizLifelineBar(
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.sizeOf(context).height > 700 ? 76 : 60,
+                ),
+                child: QuizLifelineBar(
                 dense: compact,
                 onRestart: compact ? game.restartTimer : null,
                 game: game,
@@ -291,6 +295,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 onChange: _askChange,
                 onHint: _askHint,
                 onExplain: widget.onExplainLifeline,
+              ),
               ),
             ],
             if (!challenge && game.currentPoints() == 0) ...<Widget>[
@@ -347,7 +352,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 running: current.timerRunning,
                 onToggle: game.toggleTimer,
                 onRestart: game.restartTimer,
-                size: 72,
+                size: (MediaQuery.sizeOf(context).height * 0.11).clamp(72.0, 112.0),
                 showControls: false,
               ),
             ],
@@ -1003,8 +1008,12 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   }) {
     final bool neutral = color == AppColors.surfaceHigh;
     final Color ink = neutral ? AppColors.cream : color;
+    // The verdict buttons take a share of a tall phone's height: they are the
+    // two things a thumb reaches for in a hurry, and 76 was leaving 339 px of
+    // nothing elsewhere on a 915-tall screen.
+    final bool tall = MediaQuery.sizeOf(context).height > 700;
     return SizedBox(
-      height: compact ? 64 : 76,
+      height: compact ? 64 : (tall ? 88 : 76),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.md),
