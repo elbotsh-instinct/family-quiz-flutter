@@ -4,6 +4,31 @@ Branch `phase2/2a-foundation`, cut from `ed851a03` (the green CI commit). It is
 fifty commits long now, through 2B, 2C and most of 2D; the table below is what
 2A itself added, and the section after it is where the branch actually stands.
 
+## The instruments have been wrong. Here is every time.
+
+Read this before trusting a number, because each of these described something
+other than what it claimed, and each was found by comparing it with the thing it
+was supposed to be measuring.
+
+| what the number said | what was actually true |
+|---|---|
+| the audit found 0 tap targets under 44 on the pill row | the pills were never collected: the walk only looked at widgets it recognised as targets |
+| a 43.8 px target was under the floor | it was a 44 px target seen through rounding; there is a half-pixel epsilon now |
+| type sizes were measured against the spacing scale | the type scale is a different ladder; every "off-ladder" size in the first pass was measured against the wrong list |
+| an icon glyph counted as a text size | Material icon glyphs are Text with a font size; they are excluded now |
+| the millionaire name field had a 31 px target at all nine sizes | it was the Semantics node of the line of TEXT inside a 48 px field — the fifth instrument error, and the one that produced the rule: a number that never moves with the screen is a question about the instrument first |
+| the setup screen's last filter chip was clipped | it is a deliberate peek off a sideways row, faded on purpose; `clipped` now says which of three kinds it means |
+| `QuizCategoryGrid` was dead | the widget was; the FILE was not, and deleting it took nineteen test files down |
+
+Two more that were not the instrument but the same shape, and are worth having
+beside them: a 62 px tile quoted for a screen that draws 78 (the number came from
+the dead widget's file, not from the screen), and a message body written in one
+place and sent from another, which arrived empty and read as delivered.
+
+The rule that came out of all of it, in the audit file and here: a frame and a
+table disagreeing is a question, not an answer — and the answer is whichever one
+you can look at.
+
 ## State at 2D, read this first
 
 * **The audit is clean where it matters.** No surface, at any of the nine sizes,
