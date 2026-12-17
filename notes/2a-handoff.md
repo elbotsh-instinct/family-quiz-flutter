@@ -4,6 +4,21 @@ Branch `phase2/2a-foundation`, cut from `ed851a03` (the green CI commit). It is
 fifty commits long now, through 2B, 2C and most of 2D; the table below is what
 2A itself added, and the section after it is where the branch actually stands.
 
+## One seam left alone, and why
+
+`lib/core/update/storage_probe.dart` holds an abstract `StorageProbe` and its one
+implementation, `PlatformStorageProbe`. The abstract name appears nowhere outside
+that file, so the dead-code sweep flagged it — and deleting it compiles, with a
+single warning: `@override` on a method that no longer overrides anything. It
+compiles only because the contract goes with it.
+
+So it is not dead code. It is a declared seam with exactly one implementer and no
+variable of its type: `PlatformStorageProbe` is constructed directly at its call
+sites rather than through the interface. That is a question for whoever next works
+in that file — should the call sites take a `StorageProbe` so a fake can stand in,
+or should the abstract class go and the file be one class — and it is not a
+defect, and it was not a sweep. Left as it is.
+
 ## The instruments have been wrong. Here is every time.
 
 Read this before trusting a number, because each of these described something
