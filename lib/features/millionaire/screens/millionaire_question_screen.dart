@@ -757,13 +757,35 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
             // was asking about. It stays until the player locks or backs out -
             // no timer, because «نهائي» disappearing from under the finger is
             // an answer sent with no confirmation.
-            SizeTransition(
-              sizeFactor: _bubble,
-              alignment: AlignmentDirectional.topCenter,
+            // Absent when closed, clipped while it opens.
+            //
+            // This was a SizeTransition, which shrinks the bar's box to nothing
+            // and keeps laying its child out at full height: at 412 the two
+            // buttons sat 15.5 px over the top of the first answer plate even
+            // with the bar collapsed, and at 320 6.1 px. The band belongs to
+            // the plate, so a closed bar is not in the tree at all, and an
+            // opening one is clipped to the height it has reached.
+            AnimatedBuilder(
+              animation: _bubble,
+              builder: (BuildContext context, Widget? child) {
+                if (_bubble.value == 0) {
+                  return const SizedBox.shrink();
+                }
+                return ClipRect(
+                  child: Align(
+                    heightFactor: _bubble.value,
+                    alignment: AlignmentDirectional.topCenter,
+                    child: child,
+                  ),
+                );
+              },
               child: FadeTransition(
                 opacity: _bubble,
                 child: _ConfirmBar(
-                  height: narrow ? 34 : (short ? 34 : 40),
+                  // 56 holds two 44 px buttons with the bar's own 6 px of
+                  // padding above and below them: the confirm is a control a
+                  // finger has to find under a question, and it was 28.
+                  height: 56,
                   enabled: _game.chosen != null,
                   onFinal: _lock,
                   onChange: () => _bubble.reverse(),

@@ -63,7 +63,10 @@ class MillionaireMedalRow extends StatelessWidget {
         for (final MillionaireLifeline lifeline in lifelines)
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
+              // 2, not 5: the four medals share the row's width, and 5 px a
+              // side left «الجمهور» 43 px of a 47.65 px word at 320, so the
+              // label was scaled down 10% to fit a gap the row did not need.
+              padding: const EdgeInsets.symmetric(horizontal: 2),
               child: GameMotion(
                 event: isUsed(lifeline),
                 beat: MotionBeat.pulse,
@@ -207,7 +210,7 @@ class _Medal extends StatelessWidget {
             // name is scaled down to the column instead of wrapping, so the row
             // keeps a height the layout can budget for.
             SizedBox(
-              width: disc + 10,
+              width: disc + 12,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
