@@ -689,12 +689,32 @@ class UpdateController extends ChangeNotifier {
       _show(UpdateInstallFailed(refusal, file: file, version: version));
       return;
     }
+    // The record is written before the installer is opened, not after it
+    // returns. Opening the installer hands the screen to Android and the app
+    // may be killed while it is up: a record written afterwards would never
+    // exist, and the one launch that can prove the install would have nothing
+    // to prove it with. Written first, a kill leaves a record that the next
+    // launch either confirms or ages out - and it can never be a false success,
+    // because the record only counts when the running build is the one in it.
+    final bool recorded = await _rememberPendingInstall(version);
+    if (generation != _generation || _disposed) {
+      return;
+    }
     try {
       final InstallOutcome outcome = await installer.install(file);
       if (generation != _generation || _disposed) {
         return;
       }
-      await _rememberPendingInstall(version);
+      if (outcome == InstallOutcome.needsPermission) {
+        // Nothing was handed over: the settings screen opened instead. Keeping
+        // the record would claim an attempt that never happened.
+        if (recorded) {
+          await _forgetPendingInstall();
+        }
+        if (generation != _generation || _disposed) {
+          return;
+        }
+      }
       _show(
         UpdateReady(version, file: file).at(switch (outcome) {
           InstallOutcome.started => InstallStep.started,
@@ -703,6 +723,13 @@ class UpdateController extends ChangeNotifier {
       );
     } on Object catch (error) {
       debugPrint('update install refused: $error');
+      // The installer never opened, so there is nothing to confirm later.
+      if (recorded) {
+        await _forgetPendingInstall();
+      }
+      if (generation != _generation || _disposed) {
+        return;
+      }
       _show(
         UpdateInstallFailed(
           'التركيب مش راضي يبدأ. جرّب تفتح التطبيق تاني.',
@@ -775,11 +802,13 @@ class UpdateController extends ChangeNotifier {
     await saved.write(previous.copyWith(clearDownload: true));
   }
 
-  Future<void> _rememberPendingInstall(AppVersion version) async {
+  /// Writes the attempt before the installer is opened. False when there is
+  /// nowhere to write it, so the caller knows it has nothing to clear later.
+  Future<bool> _rememberPendingInstall(AppVersion version) async {
     final UpdateStore? saved = store;
     final UpdateAvailable? available = offer;
     if (saved == null || available == null) {
-      return;
+      return false;
     }
     final UpdateRecord previous = await saved.read();
     await saved.write(
@@ -793,6 +822,20 @@ class UpdateController extends ChangeNotifier {
         ),
       ),
     );
+    return true;
+  }
+
+  /// Drops an attempt that never reached the installer.
+  Future<void> _forgetPendingInstall() async {
+    final UpdateStore? saved = store;
+    if (saved == null) {
+      return;
+    }
+    final UpdateRecord previous = await saved.read();
+    if (previous.pending == null) {
+      return;
+    }
+    await saved.write(previous.copyWith(clearPending: true));
   }
 
   /// Called once per launch, before anything else touches the row.
@@ -818,12 +861,29 @@ class UpdateController extends ChangeNotifier {
 
     final PendingInstall? pending = record.pending;
     if (pending != null) {
-      final bool running = pending.version == current;
-      final bool superseded =
-          pending.version.compareTo(current) < 0 || pending.build < currentBuild;
+      // The proof is the build number, because the build number is what Android
+      // itself uses to tell two packages apart. A record written for 0.2.1
+      // build 25 is not proven by a phone running 0.2.1 build 24: same name,
+      // older code, and calling that a successful update is exactly the claim
+      // this phase exists to remove. A record from before the build number was
+      // stored carries 0, and only then does the name decide.
+      final bool hasBuild = pending.build > 0;
+      final bool running = hasBuild
+          ? pending.build == currentBuild
+          : pending.version == current;
+      final bool superseded = hasBuild
+          ? currentBuild > 0 && pending.build < currentBuild
+          : pending.version.compareTo(current) < 0;
       final bool stale =
           clock.now().toUtc().difference(pending.requestedAt) > pendingInstallMaxAge;
-      if (running) {
+      if (stale || superseded) {
+        // Dropped before anything is claimed: an attempt that is a week old, or
+        // one the running build has already overtaken, is not proof of this
+        // install. Age first, then the claim - the documented rule, and the
+        // reason a record cannot resurrect an update nobody performed.
+        record = record.copyWith(clearPending: true);
+        await saved.write(record);
+      } else if (running) {
         final ReleaseNotes? notes = ReleaseNotes.fromJsonString(pending.notes);
         record = record.copyWith(
           clearPending: true,
@@ -833,10 +893,6 @@ class UpdateController extends ChangeNotifier {
         _whatsNew = notes == null ? null : WhatsNew(version: pending.version, notes: notes);
         _show(UpdateInstalled(pending.version));
         return;
-      }
-      if (superseded || stale) {
-        record = record.copyWith(clearPending: true);
-        await saved.write(record);
       }
     }
 
