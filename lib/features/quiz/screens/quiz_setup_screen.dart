@@ -213,7 +213,18 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                   // a peek, which is a sign there is more, not a defect.
                   child: SizedBox(
                     height: 44,
-                    child: ListView(
+                    // The row scrolls sideways, so its last chip is always cut by
+                    // the edge. Fading that edge is the same sign the grid gives
+                    // at its foot: the row continues, it is not broken.
+                    child: ShaderMask(
+                      shaderCallback: (Rect bounds) => const LinearGradient(
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                        colors: <Color>[AppColors.maskSolid, AppColors.maskSolid, AppColors.maskClear],
+                        stops: <double>[0, 0.82, 1],
+                      ).createShader(bounds),
+                      blendMode: BlendMode.dstIn,
+                      child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: <Widget>[
                         _filterChip(
@@ -234,6 +245,7 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                             onTap: () => setState(() => _group = family.key),
                           ),
                       ],
+                      ),
                     ),
                   ),
                 ),
