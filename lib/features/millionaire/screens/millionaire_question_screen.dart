@@ -786,6 +786,11 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
                   // padding above and below them: the confirm is a control a
                   // finger has to find under a question, and it was 28.
                   height: 56,
+                  // A 320 px phone cannot hold the sentence and two 44 px
+                  // buttons: «قرارك النهائي؟» ellipsized to «قرارك النها...»,
+                  // which is a label that says less than the two buttons it
+                  // sits beside. The buttons carry it there.
+                  showLabel: !narrow,
                   enabled: _game.chosen != null,
                   onFinal: _lock,
                   onChange: () => _bubble.reverse(),
@@ -1083,9 +1088,14 @@ class _ConfirmBar extends StatelessWidget {
     required this.enabled,
     required this.onFinal,
     required this.onChange,
+    this.showLabel = true,
   });
 
   final double height;
+
+  /// False on a phone too narrow to hold the sentence beside two 44 px
+  /// buttons, where it ellipsized rather than read.
+  final bool showLabel;
   final bool enabled;
   final VoidCallback onFinal;
   final VoidCallback onChange;
@@ -1108,19 +1118,20 @@ class _ConfirmBar extends StatelessWidget {
         child: Row(
           children: <Widget>[
             const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                MillionaireStrings.finalQuestionShort,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: MillionairePalette.cream.withValues(alpha: 0.92),
-                  fontSize: MillionaireType.body,
-                  fontWeight: FontWeight.w700,
+            if (showLabel)
+              Expanded(
+                child: Text(
+                  MillionaireStrings.finalQuestionShort,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: MillionairePalette.cream.withValues(alpha: 0.92),
+                    fontSize: MillionaireType.body,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
+            if (showLabel) const SizedBox(width: 6) else const Spacer(),
             _BarButton(
               label: MillionaireStrings.finalAnswer,
               height: buttonHeight,
