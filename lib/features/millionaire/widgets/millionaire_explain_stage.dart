@@ -58,10 +58,16 @@ abstract final class MillionaireExplainBeats {
   /// «ثلاث محطات آمنة» - the ladder dims and the three stations appear.
   static const double havens = 9.52;
 
-  /// «الخامس» / «والعاشر» / «والخامس عشر» - one haven each.
+  /// «الخامس» / «والعاشر» - one station each.
   static const double fifth = 11.64;
   static const double tenth = 12.72;
-  static const double fifteenth = 14.01;
+
+  /// Where the clip names a third station the game does not have. The recorded
+  /// line still says «والخامس عشر»; the engine pays two havens, so the picture
+  /// shows two and this word starts the hold instead (see
+  /// docs/explainer-voice.md, which carries the corrected line for the
+  /// re-record).
+  static const double stationsHeld = 14.01;
 
   /// The silence before his last line. Nothing moves but the light.
   static const double hold = 15.36;
@@ -96,17 +102,20 @@ abstract final class MillionaireExplainBeats {
   static const int fallFrom = 12;
   static const int fallTo = 10;
 
-  /// The three safe stations, in the order he names them.
-  static const List<int> havens3 = <int>[5, 10, 15];
+  /// The safe stations, in the order he names them: two, because that is what
+  /// `millionairePayout` can pay on a loss. Rung ١٥ is in
+  /// `kMillionaireSafeRungs` because winning it ends the run, not because a loss
+  /// falls back to it.
+  static const List<int> stations = <int>[5, 10];
 }
 
 /// The caption, clause by clause: the seam's own words, split on «،» and «:»,
 /// changing on the moments measured off the clip. Six lines over twenty-four
 /// seconds, each one landing on the word it is about.
 abstract final class MillionaireExplainCaption {
-  /// «خمسة عشر سؤالاً...» 0.21, «وأربع وسائل مساعدة» 6.72, «ثلاث محطات آمنة»
-  /// 9.52, «الخامس والعاشر والخامس عشر» 11.64, «الخطأ ينهي الجولة...» 16.30,
-  /// «والانسحاب يحفظ مالك» 21.06.
+  /// «خمسة عشر سؤالاً...» 0.21, «وأربع وسائل مساعدة» 6.72, «محطتان آمنتان»
+  /// 9.52, «الخامس والعاشر» 11.64, «الخطأ ينهي الجولة...» 16.30, «والانسحاب
+  /// يحفظ مالك» 21.06.
   static const List<double> onsets = <double>[0.21, 6.72, 9.52, 11.64, 16.30, 21.06];
 
   static List<String> clausesOf(List<String> sentences) {
@@ -158,6 +167,7 @@ class MillionaireExplainStage extends StatelessWidget {
     required this.sentenceIndex,
     this.reduceMotion = false,
     this.hideHost = false,
+    this.bare = false,
   });
 
   /// Where the piece is, in seconds against [MillionaireExplainBeats.total].
@@ -172,6 +182,15 @@ class MillionaireExplainStage extends StatelessWidget {
   /// can diff two rendered frames and read his painted edge off the pixels
   /// instead of trusting his box. Nothing in the app passes it.
   final bool hideHost;
+
+  /// The room and nothing else, at this same moment.
+  ///
+  /// The measurement's reference: a row is bare when it matches what the stage
+  /// paints with the ladder, the money and the words removed. Taken at the
+  /// moment being measured, not once at zero: the studio brightens as the light
+  /// climbs, and a reference taken at zero reads a lit wall as content. Nothing
+  /// in the app passes it.
+  final bool bare;
 
   /// A beat that overshoots: right for a drop, a lift or a scale, never for an
   /// opacity, which is why it does not go through [_at]'s clamp.
@@ -296,26 +315,33 @@ class MillionaireExplainStage extends StatelessWidget {
               fit: StackFit.expand,
               children: <Widget>[
                 _studio(w, h),
+                // The camera wraps the set's own dressing as well as its
+                // objects, and `bare` drops the objects while keeping the
+                // dressing. The scrim is the room darkening, not a thing on it,
+                // so it belongs in both - and under the same transform: a scaled
+                // scrim differs from an unscaled one on every row, and the piece
+                // then measures 0.0% bare, which is the false green this
+                // instrument exists to catch. It did, until this moved.
                 Transform.scale(
                   scale: scale,
                   alignment: Alignment.center,
                   child: Stack(
                     fit: StackFit.expand,
                     children: <Widget>[
-                      _rail(w, h, s),
-                      _railGlide(w, h, s),
+                      if (!bare) _rail(w, h, s),
+                      if (!bare) _railGlide(w, h, s),
                       // The scrim goes behind him, not over him: he is the one
                       // thing in the frame that stays bright while the set
                       // recedes, and drawn over him it dimmed the presenter with
                       // the wall he stands in front of.
                       _hostScrim(w),
-                      if (!hideHost) _host(w, h, s),
-                      _railGlow(h, s),
-                      _counter(w, h, s),
-                      _havens(w, h, s),
-                      _cheque(w, h, s),
-                      _medals(w, h, s),
-                      _caption(w, h, s),
+                      if (!bare && !hideHost) _host(w, h, s),
+                      if (!bare) _railGlow(h, s),
+                      if (!bare) _counter(w, h, s),
+                      if (!bare) _havens(w, h, s),
+                      if (!bare) _cheque(w, h, s),
+                      if (!bare) _medals(w, h, s),
+                      if (!bare) _caption(w, h, s),
                     ],
                   ),
                 ),
@@ -687,8 +713,14 @@ class MillionaireExplainStage extends StatelessWidget {
     if (appear <= 0) {
       return const SizedBox.shrink();
     }
-    // The havens take the centre from 9.5, and the cheque takes it from 18.
-    final double away = _at(MillionaireExplainBeats.havens, MillionaireExplainBeats.havens + 0.5);
+    // The counter stays through the havens beat, not just up to it. It is the
+    // one thing in the frame that shows the light's rung while the light steps
+    // down between the stations, so it is the beat's clock rather than a thing
+    // in its way - and the cheque takes the centre from 18.
+    final double away = _at(
+      MillionaireExplainBeats.landed - 0.5,
+      MillionaireExplainBeats.landed - 0.1,
+    );
     if (away >= 1) {
       return const SizedBox.shrink();
     }
@@ -758,8 +790,15 @@ class MillionaireExplainStage extends StatelessWidget {
 
   // ---------------------------------------------------------------- havens
 
-  /// The three safe stations, one plate each, appearing on the three words that
-  /// name them, and holding through the silence.
+  /// The safe stations, at the rungs they really are.
+  ///
+  /// Two of them, and the rungs between them drawn. A loss falls back to the
+  /// highest haven strictly below the rung the player was on, so the only places
+  /// it can land are ٥ and ١٠; ١٥ is the prize. So the two plates sit where
+  /// those rungs sit in the column, one tick is drawn for every other rung, and
+  /// the gaps between the stations read as the thing that is not safe rather
+  /// than as an empty column. That is also what fills the hold: the light keeps
+  /// stepping down and the tick it passes lights with it.
   Widget _havens(double w, double h, double s) {
     final double appear = _at(MillionaireExplainBeats.havens, MillionaireExplainBeats.havens + 0.4);
     if (appear <= 0) {
@@ -772,34 +811,100 @@ class MillionaireExplainStage extends StatelessWidget {
     const List<double> onsets = <double>[
       MillionaireExplainBeats.fifth,
       MillionaireExplainBeats.tenth,
-      MillionaireExplainBeats.fifteenth,
     ];
+    final int count = kMillionaireRungCount;
     return Positioned(
       left: 112 * s,
       // The host owns the right of the frame, in the slot the mode's own screen
       // gives him, so the money graphics keep to the column beside the rail.
       right: w * 0.26 + 8 * s,
-      top: 0.215 * h,
+      // Between the counter above it and the medals below it: the first build
+      // ran the full height and the rung-five plate landed on top of the medals.
+      top: 0.345 * h,
+      bottom: 0.395 * h,
       child: Opacity(
         opacity: appear * (1 - away),
-        child: Column(
-          children: <Widget>[
-            for (int i = 0; i < MillionaireExplainBeats.havens3.length; i++)
-              Padding(
-                padding: EdgeInsets.only(bottom: 12 * s),
-                child: _HavenPlate(
-                  s: s,
-                  rung: MillionaireExplainBeats.havens3[i],
-                  amount: kMillionaireAmounts[MillionaireExplainBeats.havens3[i] - 1],
-                  // Each station lights on its own word, and each one stays lit.
-                  lit: _at(onsets[i], onsets[i] + 0.42, curve: AppMotion.emphasized),
-                  accent: accent,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final double rowH = box.maxHeight / count;
+            double topOf(int rung) => (count - rung) * rowH;
+            return Stack(
+              children: <Widget>[
+                // Every rung that is not a station, at its own height. One tick
+                // per rung, so the column is the ladder and not a list.
+                for (int rung = count; rung >= 1; rung--)
+                  if (!MillionaireExplainBeats.stations.contains(rung))
+                    Positioned(
+                      top: topOf(rung) + rowH / 2,
+                      left: 4 * s,
+                      child: _RungTick(
+                        s: s,
+                        lit: _tickLit(rung),
+                      ),
+                    ),
+                // The stations, centred on their own rung.
+                for (int i = 0; i < MillionaireExplainBeats.stations.length; i++)
+                  Positioned(
+                    top: topOf(MillionaireExplainBeats.stations[i]) - rowH * 0.75,
+                    left: 0,
+                    right: 0,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Transform.scale(
+                        scale: 0.95,
+                        alignment: Alignment.centerLeft,
+                        child: _HavenPlate(
+                        s: s,
+                        rung: MillionaireExplainBeats.stations[i],
+                        amount: kMillionaireAmounts[MillionaireExplainBeats.stations[i] - 1],
+                        // Each station lights on its own word, and each one stays lit.
+                        lit: _at(onsets[i], onsets[i] + 0.42, curve: AppMotion.emphasized),
+                        accent: accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                // The gap between the two stations, said out loud: the rungs
+                // between them are the thing that is not safe, and four is what
+                // there are (٦ to ٩). It sits in the column between the plates,
+                // where the emptiness was.
+                Positioned(
+                  top: topOf(10) + rowH * 2.1,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: _at(
+                        MillionaireExplainBeats.tenth + 0.3,
+                        MillionaireExplainBeats.tenth + 0.8,
+                      ),
+                      child: Text(
+                        '٤ أسئلة بلا محطة',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.textTheme.labelSmall?.copyWith(
+                          fontSize: AppTypeSize.tiny * s,
+                          color: MillionairePalette.dim,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
+  }
+
+  /// How lit a rung's tick is: the light passing it lights it, and a tick above
+  /// the light stays dim. This is what moves through the hold.
+  double _tickLit(int rung) {
+    final double on = _at(MillionaireExplainBeats.havens + 0.5, MillionaireExplainBeats.havens + 1.1);
+    final double distance = (_light - rung).abs();
+    final double passing = distance >= 0.9 ? 0 : (1 - distance / 0.9);
+    return on * (0.30 + 0.70 * passing);
   }
 
   // ---------------------------------------------------------------- cheque
@@ -947,7 +1052,11 @@ class MillionaireExplainStage extends StatelessWidget {
     return Positioned(
       left: 104 * s,
       right: 6 * s,
-      top: 0.630 * h,
+      // Down from 0.630: the row sat with two hundred pixels of nothing under it
+      // before the caption, and that band was the emptiest stretch of the piece
+      // at every moment the medals are on screen. The lifelines are the bottom
+      // of the set, so they sit on the bottom of it.
+      top: 0.700 * h,
       child: Opacity(
         opacity: enter,
         child: Row(
@@ -1076,6 +1185,32 @@ Widget _chequeLabel(double s, String text, Color color) {
 }
 
 /// One safe station: its rung, its money, and the word for what it is.
+/// One rung that is not a safe station: a short rule at the rung's own height.
+class _RungTick extends StatelessWidget {
+  const _RungTick({required this.s, required this.lit});
+
+  final double s;
+
+  /// 0.3 for a rung the light is nowhere near, 1.0 for the one it is passing.
+  final double lit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      // A rule, not a filled row: a grey bar every rung read as a skeleton
+      // placeholder on the frame, which is the one thing this app refuses to
+      // draw. The ladder's rows are already filled, in the rail, with their
+      // amounts on them; the column only has to say where the rungs are.
+      width: (34 + 30 * lit) * s,
+      height: 2 * s,
+      decoration: BoxDecoration(
+        color: Color.lerp(MillionairePalette.whiteFaint, MillionairePalette.amberLit, lit),
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
+  }
+}
+
 class _HavenPlate extends StatelessWidget {
   const _HavenPlate({
     required this.s,

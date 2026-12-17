@@ -167,6 +167,7 @@ class QuizExplainStage extends StatelessWidget {
     required this.sentence,
     required this.sentenceIndex,
     this.reduceMotion = false,
+    this.bare = false,
   });
 
   /// Where the piece is, in seconds against [QuizExplainBeats.total].
@@ -176,6 +177,16 @@ class QuizExplainStage extends StatelessWidget {
   final String sentence;
   final int sentenceIndex;
   final bool reduceMotion;
+
+  /// The room and nothing else, at this same moment.
+  ///
+  /// The measurement's reference: a row is bare when it matches what the stage
+  /// paints with every piece of content removed, so the number says how much of
+  /// the frame the explanation actually fills. It has to be taken at the moment
+  /// being measured, not once at zero: this room's light comes up and the board
+  /// recedes, and a reference taken at zero would read every lit or dimmed row
+  /// as content. Nothing in the app passes it.
+  final bool bare;
 
   /// A beat as 0-1 with its own easing.
   ///
@@ -247,6 +258,11 @@ class QuizExplainStage extends StatelessWidget {
               fit: StackFit.expand,
               children: <Widget>[
                 _room(g),
+                // The veil is the room dimming, not an object on it: the
+                // reference has to carry it or every dimmed row reads as
+                // content and a nearly empty frame measures 0% bare.
+                if (bare) _veil(g),
+                if (!bare)
                 Transform.scale(
                   scale: 1 + settle,
                   alignment: const Alignment(0, 0.25),
