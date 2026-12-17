@@ -8,20 +8,25 @@ to happen.
 `pubspec.yaml`:
 
 ```yaml
-version: 0.2.1+25
+version: 0.2.2+2025
 ```
 
-`0.2.1` is the version name a person sees; `25` is the Android `versionCode` and it
+`0.2.2` is the version name a person sees; `2025` is the Android `versionCode` and it
 **must go up on every release**. Android refuses an APK whose code is not greater
 than the installed one, and the app itself refuses to offer one
 (`UpdateManifest.isNewerThan`). `lib/core/app_info.dart` reads both from the build,
 and `test/core/app_info_test.dart` fails if they drift.
 
+`android/gradle.properties` carries `force-version-code-ignoring-abi=true`, so all
+four APKs of a release carry this one number instead of `build*1000+abi` on the
+split ones. That is the invariant the release compares, and it is why the number in
+pubspec is the number on the phone.
+
 ## 2. Push a tag that matches
 
 ```bash
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.2.2
+git push origin v0.2.2
 ```
 
 The tag is checked against `pubspec.yaml` by `tools/release/make_update_json.sh`
@@ -42,9 +47,15 @@ downloads.
 4. verifies every APK's signing certificate against `RELEASE_CERT_SHA256` and
    fails on a mismatch, because a differently-signed APK cannot install over the
    copy already on the phone;
-5. writes `update.json` with `tools/release/make_update_json.sh` from the files it
+5. reads the `versionCode` out of the built APKs and refuses to go on unless it is
+   above every versionCode already published
+   (`tools/release/check_version_code_floor.sh`). The floor is discovered from the
+   published releases' `update.json` files, plus a hard floor of `2024`, which
+   v0.2.0 shipped at before the manifest carried a `build`. Both numbers are
+   printed as annotations on every run;
+6. writes `update.json` with `tools/release/make_update_json.sh` from the files it
    just built - version, build, `publishedAt`, size and SHA-256 per ABI;
-6. publishes the release with the four APKs and `update.json`.
+7. publishes the release with the four APKs and `update.json`.
 
 The manifest is generated, never typed: every number in it comes from a file on
 disk.
@@ -69,6 +80,7 @@ from a manual run takes `-f publish=true`.
 | A missing arm64 or universal APK | The manifest would point at a file that is not there. |
 | An empty or unreadable APK | Nothing to hash, so nothing to publish. |
 | A failing test or analyzer issue | The release is not the build that was tested. |
+| A `versionCode` not above the highest published one | Android refuses it as a downgrade, so it reaches nobody who already has the app. |
 | A manifest that does not parse | Every phone would show "the update file is not understood". |
 
 ## 6. After a release

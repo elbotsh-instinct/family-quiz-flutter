@@ -134,6 +134,45 @@ jobs:
             echo "$APK signed by the family release key: $ACTUAL"
           done
 
+      - name: Refuse a versionCode that is not above the published one
+        # The one failure that reaches nobody: Android will not install an APK
+        # whose versionCode is below the copy on the phone, and it says so with
+        # "App not installed" and nothing else. v0.2.1 shipped at 25 over the
+        # 2024 already installed, and every phone that had the app was stuck.
+        #
+        # So the numbers are read out of the APKs that were just built - not out
+        # of pubspec, because pubspec is not what a phone installs - and
+        # tools/release/check_version_code_floor.sh discovers the floor from the
+        # releases already published. Both numbers are printed as annotations on
+        # every run: the job log needs admin rights on the repo, annotations do
+        # not.
+        run: |
+          set -euo pipefail
+          OUT="build/app/outputs/flutter-apk"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)
+          if [ -z "$AAPT" ]; then
+            echo "::error::no aapt2 under ${ANDROID_HOME:-<unset>}/build-tools, so the versionCode the APKs carry cannot be read; that directory holds: $(ls -1 "${ANDROID_HOME:-/nonexistent}"/build-tools 2>/dev/null | tr '\n' ' ')"
+            exit 1
+          fi
+          code=""
+          mismatch=0
+          report=""
+          for apk in "$OUT"/app-*-release.apk "$OUT/app-release.apk"; do
+            line=$("$AAPT" dump badging "$apk" 2>/dev/null | head -1 || true)
+            this=$(printf '%s' "$line" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+            report="$report $(basename "$apk")=$this"
+            [ -n "$code" ] || code="$this"
+            [ "$this" = "$code" ] || mismatch=1
+          done
+          echo "::notice::versionCode in the built APKs:$report"
+          if [ -z "$code" ] || [ "$mismatch" -ne 0 ]; then
+            echo "::error::the APKs do not all carry one versionCode:$report"
+            exit 1
+          fi
+          GITHUB_TOKEN="${{ github.token }}" bash tools/release/check_version_code_floor.sh \
+            --new-code "$code" \
+            --tag "${GITHUB_REF_NAME}"
+
       - name: Write update.json
         # The manifest is written by tools/release/make_update_json.sh from the
         # APKs on disk: version and build from pubspec, size and hash from each
