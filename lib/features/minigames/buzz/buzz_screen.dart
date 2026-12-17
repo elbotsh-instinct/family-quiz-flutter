@@ -570,14 +570,18 @@ class _BuzzScreenState extends State<BuzzScreen> {
                   }
                   setState(g.start);
                 },
+                // The one control a family must press: filled, dark on light,
+                // like every other primary action in the game. It used to be a
+                // brass wash with brass text, the lowest contrast on the screen.
                 child: Container(
                   height: 56,
                   alignment: Alignment.center,
-                  color: AppColors.brass.withValues(alpha: 0.18),
+                  color: AppColors.brass,
                   child: Text(
                     MinigamesStrings.buzzStart,
                     style: AppTypography.textTheme.titleMedium?.copyWith(
-                      color: AppColors.brassSoft,
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

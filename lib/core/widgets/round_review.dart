@@ -69,11 +69,25 @@ class _ReviewListState extends State<_ReviewList> {
                 const CloseButton(),
               ],
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _missesOnly,
-              onChanged: (bool value) => setState(() => _missesOnly = value),
-              title: const Text('اعرض اللي فاتنا بس'),
+            // The switch and its words are one control, so they sit together at
+            // the leading edge. Split to the two ends of the row, the switch read
+            // as belonging to nothing.
+            InkWell(
+              onTap: () => setState(() => _missesOnly = !_missesOnly),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: <Widget>[
+                    Switch(
+                      value: _missesOnly,
+                      onChanged: (bool value) => setState(() => _missesOnly = value),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text('اعرض اللي فاتنا بس', style: Theme.of(context).textTheme.bodyMedium),
+                  ],
+                ),
+              ),
             ),
             if (rows.isEmpty)
               const Expanded(child: Center(child: Text('كل الإجابات صح!')))

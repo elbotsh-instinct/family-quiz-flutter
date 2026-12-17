@@ -733,13 +733,17 @@ class MiniIntroReplay extends StatelessWidget {
                     if (!visible) {
                       return const SizedBox.shrink();
                     }
+                    // 44 tall, not 24: the badge is the only way back to the
+                    // explanation and it was an 18 px target on every mini-game
+                    // screen. The ink stays the same size; the box around it is
+                    // what a thumb has to find.
                     return TextButton.icon(
                       onPressed: onReplay,
                       style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
+                        // Not compact: compact density takes 8 off the minimum,
+                        // which is how a 44 px target becomes 36.
                         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                        minimumSize: const Size(0, 24),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        minimumSize: const Size(0, 44),
                       ),
                       icon: Icon(
                         Icons.play_circle_outline_rounded,
