@@ -207,7 +207,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
             if (widget.devTools)
               Text(
                 '${_selected.wire} · ${_beatName(_beat)}',
-                style: AppTypography.textTheme.labelSmall,
+                style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
               ),
             const SizedBox(height: AppSpacing.lg),
             Center(
@@ -299,7 +299,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text('أنت', style: AppTypography.textTheme.titleMedium),
-            Text('اكتب اسمك واختار لون القميص', style: AppTypography.textTheme.labelSmall),
+            Text('اكتب اسمك واختار لون القميص', style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)),
             const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _nameController,
@@ -349,7 +349,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
               Text('الصف كله على أرضية واحدة', style: AppTypography.textTheme.titleMedium),
               Text(
                 'بالحجم اللي اللعبة بترسم بيه · ${CharacterScreen.gameHeight.toInt()} بكسل',
-                style: AppTypography.textTheme.labelSmall,
+                style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
               ),
               const SizedBox(height: AppSpacing.sm),
               CharacterRow(ids: CharacterId.cast, beat: _beat, height: CharacterScreen.gameHeight),

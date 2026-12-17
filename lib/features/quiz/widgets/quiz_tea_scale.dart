@@ -262,7 +262,9 @@ class _Stop extends StatelessWidget {
                     // «كل الصفوف، للناس اللي بتحب التحدي» mid-word. Room is
                     // cheaper than a smaller type size.
                     note,
-                    style: AppTypography.textTheme.labelSmall,
+                    // Snapped to the ladder: labelSmall is 11.5 in the theme and
+                    // the Arabic floor is 12.
+                    style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

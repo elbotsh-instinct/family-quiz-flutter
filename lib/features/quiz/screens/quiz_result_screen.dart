@@ -151,7 +151,7 @@ class QuizResultScreen extends StatelessWidget {
                           Text(
                             QuizStrings.afterTiebreak,
                             textAlign: TextAlign.center,
-                            style: AppTypography.textTheme.labelSmall,
+                            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
                           ),
                       ],
                     ],
@@ -332,7 +332,7 @@ class QuizResultScreen extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         children: <Widget>[
-          Text(label, style: AppTypography.textTheme.labelSmall),
+          Text(label, style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
@@ -342,7 +342,10 @@ class QuizResultScreen extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          Text(detail, style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass)),
+          Text(
+            detail,
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(color: AppColors.brass),
+          ),
         ],
       ),
     );
