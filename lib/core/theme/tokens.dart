@@ -215,6 +215,28 @@ abstract final class AppDense {
   static const double floor = small;
 }
 
+/// Snaps a style to the nearest rung of the six-rung ladder.
+///
+/// The theme's own styles sit between the rungs (19, 16.5, 14.5, 15, 13, 11.5)
+/// and a screen written on them carries a dozen sizes. This maps a style onto
+/// the ladder and pairs it with the ladder's leading, so a screen says "this is
+/// a title" instead of "this is 19".
+abstract final class AppTypeSnap {
+  static TextStyle? of(TextStyle? style) {
+    if (style == null) {
+      return null;
+    }
+    final double size = style.fontSize ?? AppType.body;
+    double rung = AppType.ladder.first;
+    for (final double candidate in AppType.ladder) {
+      if ((candidate - size).abs() < (rung - size).abs()) {
+        rung = candidate;
+      }
+    }
+    return style.copyWith(fontSize: rung, height: AppType.heightOf(rung));
+  }
+}
+
 abstract final class AppMotion {
   static const Duration instant = Duration(milliseconds: 90);
   static const Duration fast = Duration(milliseconds: 160);

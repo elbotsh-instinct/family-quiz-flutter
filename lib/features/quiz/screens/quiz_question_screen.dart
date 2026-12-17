@@ -439,7 +439,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               game.totalCells * 2,
             ),
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.labelSmall?.copyWith(
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
               fontSize: AppDense.small,
             ),
           ),
@@ -450,7 +450,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             child: Text(
               QuizStrings.timeUp,
               textAlign: TextAlign.center,
-              style: AppTypography.textTheme.labelLarge?.copyWith(color: AppColors.danger),
+              style: AppTypeSnap.of(AppTypography.textTheme.labelLarge)?.copyWith(color: AppColors.danger),
             ),
           ),
         SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
@@ -497,7 +497,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           const SizedBox(width: AppSpacing.xs),
           Text(
             name,
-            style: AppTypography.textTheme.labelMedium?.copyWith(
+            style: AppTypeSnap.of(AppTypography.textTheme.labelMedium)?.copyWith(
               color: AppColors.cream,
               fontWeight: FontWeight.w800,
             ),
@@ -549,7 +549,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         children: <Widget>[
           Text(
             QuizStrings.pointsLabel(points),
-            style: AppTypography.textTheme.labelLarge?.copyWith(
+            style: AppTypeSnap.of(AppTypography.textTheme.labelLarge)?.copyWith(
               color: AppColors.brassSoft,
               fontWeight: FontWeight.w800,
             ),
@@ -557,7 +557,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           if (suffix.isNotEmpty && !compact)
             Text(
               suffix,
-              style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.creamMuted),
+              style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(color: AppColors.creamMuted),
             ),
         ],
       ),
@@ -583,7 +583,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         // 12, not 10.5: at 320 this is the one thing in the header that names a
         // person, and at 10.5 it ellipsised to three dots - the chip that read
         // «...» beside the points.
-        style: AppTypography.textTheme.labelSmall?.copyWith(
+        style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
           color: answering == 0 ? AppColors.brass : AppColors.teal,
           fontWeight: FontWeight.w700,
           fontSize: AppType.caption,
@@ -612,20 +612,20 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   ),
                   child: Text(
                     QuizStrings.challengeBadge,
-                    style: AppTypography.textTheme.labelSmall?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
                       color: AppColors.warning,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
               ),
-            Flexible(child: Text(QuizStrings.answers, style: AppTypography.textTheme.bodySmall)),
+            Flexible(child: Text(QuizStrings.answers, style: AppTypeSnap.of(AppTypography.textTheme.bodySmall))),
             // A gap, not a space in the copy: «جواب:» ran straight into the team
             // name and read as one word («جواب:الفريق الأول»).
             const SizedBox(width: AppSpacing.xs),
             Text(
               game.team(answering).name,
-              style: AppTypography.textTheme.titleMedium?.copyWith(
+              style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                 color: accent,
                 fontWeight: FontWeight.w800,
               ),
@@ -635,12 +635,12 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         if (!challenge)
           Text(
             game.currentPlayer(current.team).isEmpty ? '' : '(${game.currentPlayer(current.team)})',
-            style: AppTypography.textTheme.labelSmall,
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           )
         else if (current.challengeStep == 1)
-          Text(QuizStrings.challengeNote, style: AppTypography.textTheme.labelSmall),
+          Text(QuizStrings.challengeNote, style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)),
       ],
     );
   }
@@ -672,7 +672,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: AppTypography.textTheme.headlineLarge?.copyWith(
+        style: AppTypeSnap.of(AppTypography.textTheme.headlineLarge)?.copyWith(
           fontSize: (base + taller) * scale,
           height: compact ? 1.3 : 1.35,
           fontWeight: FontWeight.w800,
@@ -704,7 +704,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 child: Text(
                   i - 1 < operators.length ? operators[i - 1] : QuizStrings.chainPlus,
-                  style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brass),
+                  style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(color: AppColors.brass),
                 ),
               ),
             // Flexible, so a two-picture chain shares the card's width on a
@@ -755,7 +755,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           child: Text(
             '${QuizStrings.whoPrefix} ${(question.prompt ?? '').trim()}',
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.headlineMedium?.copyWith(
+            style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(
               fontSize: AppTypeSize.questionLarge,
               height: 1.4,
               color: AppColors.cream,
@@ -777,14 +777,14 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 children: <Widget>[
                   Text(
                     QuizStrings.clueLabel(i + 1),
-                    style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass),
+                    style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(color: AppColors.brass),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     question.clues[i],
-                    style: AppTypography.textTheme.bodyLarge?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.bodyLarge)?.copyWith(
                       color: AppColors.cream,
-                      fontSize: AppTypeSize.reading,
+                      fontSize: AppType.body,
                     ),
                   ),
                 ],
@@ -792,7 +792,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             ),
         Text(
           '${QuizStrings.pointsIfNow} ${arabicDigits('${game.currentPoints()}')}',
-          style: AppTypography.textTheme.bodySmall,
+          style: AppTypeSnap.of(AppTypography.textTheme.bodySmall),
         ),
       ],
     );
@@ -801,7 +801,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   Widget _choices(QuizCurrent current, {required bool compact}) {
     final Question question = current.question;
     if (question.choices.isEmpty) {
-      return Text(QuizStrings.readChoices, style: AppTypography.textTheme.bodyMedium);
+      return Text(QuizStrings.readChoices, style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium));
     }
     const List<String> alphabet = <String>['أ', 'ب', 'ج', 'د', 'هـ'];
     return Column(
@@ -831,7 +831,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   ),
                   child: Text(
                     i < alphabet.length ? alphabet[i] : arabicDigits('${i + 1}'),
-                    style: AppTypography.textTheme.labelMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.labelMedium)?.copyWith(
                       color: AppColors.brassSoft,
                       fontWeight: FontWeight.w800,
                     ),
@@ -841,9 +841,9 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 Expanded(
                   child: Text(
                     question.choices[current.optionOrder[i]],
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                       color: AppColors.cream,
-                      fontSize: compact ? 14.5 : null,
+                      fontSize: AppType.body,
                     ),
                   ),
                 ),
@@ -870,7 +870,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           Expanded(
             child: Text(
               hint.isEmpty ? QuizStrings.giveHint : hint,
-              style: AppTypography.textTheme.bodyLarge?.copyWith(color: AppColors.cream),
+              style: AppTypeSnap.of(AppTypography.textTheme.bodyLarge)?.copyWith(color: AppColors.cream),
             ),
           ),
         ],
@@ -913,10 +913,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     count == null ? QuizStrings.revealAnswer : arabicDigits('$count'),
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                       color: AppColors.cream,
                       fontWeight: FontWeight.w800,
-                      fontSize: count == null ? 16 : 22,
+                      fontSize: count == null ? AppType.body : AppType.question,
                     ),
                   ),
                 ],
@@ -969,7 +969,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 // The six-rung ladder, not the dense scale: this screen has the
                 // room, and the answer is the one thing on it to read from the
                 // far side of a table.
-                style: AppTypography.textTheme.displayMedium?.copyWith(
+                style: AppTypeSnap.of(AppTypography.textTheme.displayMedium)?.copyWith(
                   fontFamily: AppFonts.body,
                   // 40 on a tall phone, 24 on a short one. At 32 the panel was
                   // mostly empty green with a word in it: the space was painted
@@ -1009,7 +1009,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: AppTypography.textTheme.bodyMedium?.copyWith(
+                style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium)?.copyWith(
                   fontSize: AppType.body,
                   color: AppColors.creamDim,
                 ),
@@ -1147,10 +1147,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: AppTypography.textTheme.titleLarge?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)?.copyWith(
                       color: ink,
                       fontWeight: FontWeight.w800,
-                      fontSize: AppTypeSize.button,
+                      fontSize: AppType.sectionHeader,
                     ),
                   ),
                 ),
@@ -1226,8 +1226,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       builder: (BuildContext context) {
         return AlertDialog(
           backgroundColor: AppColors.surfaceRaised,
-          title: Text(title, style: AppTypography.textTheme.titleLarge),
-          content: Text(body, style: AppTypography.textTheme.bodyMedium),
+          title: Text(title, style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)),
+          content: Text(body, style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium)),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -1262,8 +1262,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               child: Text(
                 QuizStrings.zeroPointsNote,
                 maxLines: 2,
-                style: AppTypography.textTheme.labelSmall?.copyWith(
-                  fontSize: AppTypeSize.tiny,
+                style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+                  fontSize: AppType.caption,
                   color: AppColors.warning,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1281,19 +1281,19 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       builder: (BuildContext context) {
         return AlertDialog(
           backgroundColor: AppColors.surfaceRaised,
-          title: Text(title, style: AppTypography.textTheme.titleLarge),
+          title: Text(title, style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(body, style: AppTypography.textTheme.bodyMedium),
+              Text(body, style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium)),
               const SizedBox(height: AppSpacing.md),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   Text(
                     arabicDigits('$from'),
-                    style: AppTypography.textTheme.headlineMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(
                       color: AppColors.creamMuted,
                       decoration: TextDecoration.lineThrough,
                     ),
@@ -1304,10 +1304,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   ),
                   Text(
                     arabicDigits('$to'),
-                    style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brass),
+                    style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(color: AppColors.brass),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Text(QuizStrings.pointWord, style: AppTypography.textTheme.labelSmall),
+                  Text(QuizStrings.pointWord, style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)),
                 ],
               ),
             ],

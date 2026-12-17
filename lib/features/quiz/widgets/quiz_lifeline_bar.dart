@@ -212,7 +212,7 @@ class _Lifeline extends StatelessWidget {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.textTheme.labelSmall?.copyWith(
+                        style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
                           fontSize: AppType.caption,
                           color: foreground,
                           fontWeight: FontWeight.w700,
@@ -228,7 +228,7 @@ class _Lifeline extends StatelessWidget {
                             : QuizStrings.lfUsed,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.textTheme.labelSmall?.copyWith(
+                        style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
                           fontSize: AppType.caption,
                           color: available || active ? accent : AppColors.creamMuted,
                         ),

@@ -253,6 +253,20 @@ Rect _rectOf(RenderObject object) {
   return box.localToGlobal(Offset.zero) & box.size;
 }
 
+/// One private-use character and nothing else: a Material icon's glyph.
+bool _isIconGlyph(String text) {
+  if (text.isEmpty) {
+    return false;
+  }
+  for (final int rune in text.runes) {
+    final bool privateUse = (rune >= 0xE000 && rune <= 0xF8FF) || rune >= 0xF0000;
+    if (!privateUse) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool _insideScrollable(Element element) {
   bool found = false;
   element.visitAncestorElements((Element ancestor) {
@@ -376,10 +390,18 @@ Future<AuditFrame> captureSurface(
     }
 
     if (object is RenderParagraph && object.hasSize) {
-      textCount += 1;
+      final String plain = object.text.toPlainText();
+      // An icon is a Text with one private-use character, so counting it as
+      // type reports 11.5, 14.1 and 15.4 as if they were sizes on the screen.
+      // They are drawings: excluded from the type measurements, still counted
+      // as content boxes for the gap map.
+      final bool iconGlyph = _isIconGlyph(plain);
+      if (!iconGlyph) {
+        textCount += 1;
+      }
       final TextStyle? style = object.text.style;
       final double? fontSize = style?.fontSize;
-      if (fontSize != null) {
+      if (fontSize != null && !iconGlyph) {
         sizes.add(fontSize);
       }
       if (style?.color != null) {

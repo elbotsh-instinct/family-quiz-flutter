@@ -107,7 +107,7 @@ class QuizTeamBar extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       team.name,
-                      style: AppTypography.textTheme.titleMedium?.copyWith(
+                      style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: active ? AppColors.cream : AppColors.creamDim,
                         // «الفريق الثاني» needs about 85 px at 16; the name
@@ -123,7 +123,7 @@ class QuizTeamBar extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 1),
                         child: Text(
                           QuizStrings.yourTurn,
-                          style: AppTypography.textTheme.labelSmall?.copyWith(
+                          style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
                             fontSize: AppDense.small,
                             color: accent,
                           ),
@@ -135,7 +135,7 @@ class QuizTeamBar extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Text(
                 arabicDigits('${team.score}'),
-                style: AppTypography.textTheme.headlineMedium?.copyWith(
+                style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(
                   fontSize: AppDense.title,
                   color: active ? accent : AppColors.cream,
                   fontWeight: FontWeight.w800,
@@ -153,7 +153,7 @@ class QuizTeamBar extends StatelessWidget {
                         ' · ${QuizStrings.answered} '
                         '${arabicDigits('$done')}/${arabicDigits('$total')}'
                         '${streak >= 3 ? ' · ${QuizStrings.onFire}' : ''}',
-              style: AppTypography.textTheme.labelSmall?.copyWith(fontSize: AppDense.small),
+              style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(fontSize: AppDense.small),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -200,7 +200,7 @@ class QuizTeamBar extends StatelessWidget {
         const SizedBox(width: 2),
         Text(
           spent ? '—' : '×${arabicDigits('$left')}',
-          style: AppTypography.textTheme.labelSmall?.copyWith(
+          style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
             // The lifeline counters are read at arm's length by a family
             // across a table; 10.5 px was a caption pretending to be a number.
             fontSize: AppDense.small,
@@ -259,14 +259,14 @@ class QuizSlimScoreBar extends StatelessWidget {
           Expanded(
             child: Text(
               team.name,
-              style: AppTypography.textTheme.labelLarge,
+              style: AppTypeSnap.of(AppTypography.textTheme.labelLarge),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           Text(
             arabicDigits('${team.score}'),
-            style: AppTypography.textTheme.titleLarge?.copyWith(color: accent, height: 1),
+            style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)?.copyWith(color: accent, height: 1),
           ),
         ],
       ),
