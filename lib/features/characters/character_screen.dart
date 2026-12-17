@@ -56,6 +56,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
   String? _error;
   final TextEditingController _nameController = TextEditingController();
 
+  /// The pending save, while the player is still typing.
+  Timer? _saveDebounce;
+
   late CharacterId _body = widget.initial.isPlayerBody
       ? widget.initial
       : CharacterId.defaultPlayerBody;
@@ -65,6 +68,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
 
   @override
   void dispose() {
+    // A choice made and then left before the debounce fired is still a choice:
+    // flush it instead of dropping the last keystroke.
+    if (_saveDebounce?.isActive ?? false) {
+      _saveDebounce!.cancel();
+      unawaited(_saveSeat());
+    }
     _nameController.dispose();
     super.dispose();
   }
@@ -93,6 +102,21 @@ class _CharacterScreenState extends State<CharacterScreen> {
     }
   }
 
+  /// One write per burst of typing, not one per character.
+  ///
+  /// The name field saves as it is typed, and the store rewrites the whole seats
+  /// file on every write. A write per keystroke is a file rewrite per letter on
+  /// the oldest phone in the family, for a value that is only interesting once
+  /// the typing stops. The timer is restarted on each change and the value it
+  /// writes is whatever the seat holds when it fires.
+  void _scheduleSave() {
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 250), () {
+      _saveDebounce = null;
+      unawaited(_saveSeat());
+    });
+  }
+
   Future<void> _saveSeat() async {
     final CharacterId chosen = _selected;
     if (!chosen.isPlayer && chosen.role == CharacterRole.host) {
@@ -112,7 +136,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
 
   void _select(CharacterId id) {
     setState(() => _selected = id);
-    unawaited(_saveSeat());
+    _scheduleSave();
   }
 
   @override
@@ -154,7 +178,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
         _selected = _body;
       }
     });
-    unawaited(_saveSeat());
+    _scheduleSave();
   }
 
   void _onBodyChosen(CharacterId body) {
@@ -163,7 +187,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       _selected = body;
       _named = PlayerCharacter.tryNamed(_nameController.text, body: body);
     });
-    unawaited(_saveSeat());
+    _scheduleSave();
   }
 
   @override
