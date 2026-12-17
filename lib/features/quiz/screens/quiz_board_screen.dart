@@ -93,12 +93,19 @@ class QuizBoardScreen extends StatelessWidget {
                               child: Text(
                                 '${QuizStrings.pickAlt} (${current == null ? '' : game.categories[current.categoryIndex]})',
                                 style: AppTypography.textTheme.bodyMedium?.copyWith(
+                                  fontSize: AppDense.medium,
                                   color: AppColors.warning,
                                 ),
                               ),
                             ),
                             TextButton(
                               onPressed: game.cancelChange,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                textStyle: AppTypography.textTheme.labelLarge?.copyWith(
+                                  fontSize: AppDense.medium,
+                                ),
+                              ),
                               child: const Text(QuizStrings.cancel),
                             ),
                           ],
@@ -129,6 +136,11 @@ class QuizBoardScreen extends StatelessWidget {
                                       child: Text(
                                         team.name,
                                         style: TextStyle(
+                                          // A WidgetSpan's child is its own
+                                          // widget: without a size it fell back
+                                          // to 14.5 while the line around it was
+                                          // on the dense scale.
+                                          fontSize: AppDense.medium,
                                           color: game.turn == 0 ? AppColors.brass : AppColors.teal,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -138,6 +150,7 @@ class QuizBoardScreen extends StatelessWidget {
                                 ],
                               ),
                               style: AppTypography.textTheme.bodyMedium?.copyWith(
+                                fontSize: AppDense.medium,
                                 color: AppColors.creamDim,
                               ),
                               maxLines: 1,
@@ -156,6 +169,9 @@ class QuizBoardScreen extends StatelessWidget {
                                 // 32 px of ink was under the floor; the row
                                 // grows to 44 without moving the words.
                                 minimumSize: const Size(0, 44),
+                                textStyle: AppTypography.textTheme.labelLarge?.copyWith(
+                                  fontSize: AppDense.medium,
+                                ),
                               ),
                             ),
                           ],

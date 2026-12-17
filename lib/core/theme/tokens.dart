@@ -193,6 +193,28 @@ abstract final class AppType {
   ];
 }
 
+/// The dense scale: four rungs for surfaces that have to fit a 320 screen
+/// without scrolling. Board tiles, counters, badges and team cards live here.
+///
+/// The rule, one sentence: the dense scale may be used only on a surface that
+/// has to fit a 320 screen without scrolling, and anywhere with room uses the
+/// six-rung [AppType] ladder instead.
+///
+/// The floor is 12 and it is 12 because this is Arabic. At 10 or 10.5 the dots
+/// and the diacritics stop resolving on a 320 phone: that is a legibility
+/// defect, the same class as text running off the edge, not a tight-but-fine
+/// choice. Nothing a player has to read sits below this.
+abstract final class AppDense {
+  static const double small = 12;
+  static const double medium = 14;
+  static const double large = 16;
+  static const double title = 20;
+
+  static const List<double> rungs = <double>[small, medium, large, title];
+
+  static const double floor = small;
+}
+
 abstract final class AppMotion {
   static const Duration instant = Duration(milliseconds: 90);
   static const Duration fast = Duration(milliseconds: 160);

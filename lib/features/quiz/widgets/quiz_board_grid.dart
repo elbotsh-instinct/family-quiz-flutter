@@ -223,26 +223,37 @@ class _CategoryLabel extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(style.icon, size: tall ? 20 : 16, color: style.accent),
-                  const SizedBox(height: 2),
+                  // On a 320 phone the label column is 78 px and 35 px tall: the
+                  // name needs two lines at 12, and the icon's 18 px is the
+                  // difference between two lines and an overflow. The name is
+                  // the information; the icon is the decoration.
+                  if (MediaQuery.sizeOf(context).width >= 380) ...<Widget>[
+                    Icon(style.icon, size: tall ? 20 : 16, color: style.accent),
+                    const SizedBox(height: 2),
+                  ],
                   Text(
                     name,
                     textAlign: TextAlign.center,
                     maxLines: tall ? 3 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.textTheme.labelSmall?.copyWith(
-                      fontSize: tall ? 12 : 11,
+                      fontSize: AppDense.small,
                       height: 1.25,
                       color: AppColors.creamDim,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                  // The «N متبقي» count stays on the wide layout, where the
+                  // column is 88 px tall and has room for it. On a phone it is
+                  // gone: at 45 px rows the label column holds the name and
+                  // nothing else, and the count is on the board itself, where a
+                  // played cell is a darker piece.
                   if (tall) ...<Widget>[
                     const SizedBox(height: 2),
                     Text(
                       '${arabicDigits('$remaining')} ${QuizStrings.remaining}',
                       style: AppTypography.textTheme.labelSmall?.copyWith(
-                        fontSize: AppTypeSize.micro,
+                        fontSize: AppDense.small,
                         color: AppColors.creamMuted,
                       ),
                     ),
@@ -399,7 +410,7 @@ class _Tile extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.textTheme.labelSmall?.copyWith(
-                                fontSize: 13,
+                                fontSize: AppDense.small,
                                 height: 1.2,
                                 color: pointsInk,
                                 fontWeight: FontWeight.w800,

@@ -113,7 +113,7 @@ class QuizTeamBar extends StatelessWidget {
                         // «الفريق الثاني» needs about 85 px at 16; the name
                         // column has about 72 on a 320 screen. One line at 14
                         // beats two lines at 16.
-                        fontSize: dense ? 14 : null,
+                        fontSize: dense ? AppDense.medium : AppDense.large,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -123,7 +123,10 @@ class QuizTeamBar extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 1),
                         child: Text(
                           QuizStrings.yourTurn,
-                          style: AppTypography.textTheme.labelSmall?.copyWith(color: accent),
+                          style: AppTypography.textTheme.labelSmall?.copyWith(
+                            fontSize: AppDense.small,
+                            color: accent,
+                          ),
                         ),
                       ),
                   ],
@@ -133,6 +136,7 @@ class QuizTeamBar extends StatelessWidget {
               Text(
                 arabicDigits('${team.score}'),
                 style: AppTypography.textTheme.headlineMedium?.copyWith(
+                  fontSize: AppDense.title,
                   color: active ? accent : AppColors.cream,
                   fontWeight: FontWeight.w800,
                   height: 1,
@@ -149,7 +153,7 @@ class QuizTeamBar extends StatelessWidget {
                         ' · ${QuizStrings.answered} '
                         '${arabicDigits('$done')}/${arabicDigits('$total')}'
                         '${streak >= 3 ? ' · ${QuizStrings.onFire}' : ''}',
-              style: AppTypography.textTheme.labelSmall,
+              style: AppTypography.textTheme.labelSmall?.copyWith(fontSize: AppDense.small),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -199,7 +203,7 @@ class QuizTeamBar extends StatelessWidget {
           style: AppTypography.textTheme.labelSmall?.copyWith(
             // The lifeline counters are read at arm's length by a family
             // across a table; 10.5 px was a caption pretending to be a number.
-            fontSize: dense ? 12 : AppTypeSize.microPlus,
+            fontSize: AppDense.small,
             color: spent ? AppColors.creamMuted.withValues(alpha: 0.45) : accent,
             fontWeight: FontWeight.w800,
           ),
