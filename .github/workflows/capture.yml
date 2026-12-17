@@ -12,8 +12,11 @@ name: capture
 # So it runs here, on every push, in a workflow of its own:
 #
 #   * separate from test.yml, so it cannot slow or block the gate;
-#   * continue-on-error, so a capture that breaks is visible as a failed run and
-#     does not stop anything from landing.
+#   * no continue-on-error: a capture that breaks turns the RUN red, not just the
+#     job. Proved on 2026-12-17 on a throwaway branch: with continue-on-error the
+#     job failed and the run reported success, so the branch badge stayed green
+#     while the frames were missing. A red that reads green is the defect this
+#     workflow exists to catch.
 #
 # If it ever has to gate something, it stops being a capture and moves into
 # test.yml instead. The rule is in dart_test.yaml too: a tag may skip work that
@@ -33,7 +36,6 @@ jobs:
   capture:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
