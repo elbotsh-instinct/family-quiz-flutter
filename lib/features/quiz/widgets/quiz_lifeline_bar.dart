@@ -116,8 +116,10 @@ class QuizLifelineBar extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: onTap,
+          // 48, not 34: the audit found this control at 34 px wide on the
+          // question screen, which is a finger and a half on a tablet.
           child: const SizedBox(
-            width: 34,
+            width: 48,
             height: 56,
             child: Icon(Icons.refresh_rounded, size: 18, color: AppColors.creamDim),
           ),
