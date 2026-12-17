@@ -49,7 +49,13 @@ class QuestionDeck {
     return picked;
   }
 
-  /// Forgets what was drawn (new game, same deck).
+  /// Resume the same draw history, ignoring retired IDs.
+  void restoreDrawn(Iterable<String> ids) {
+    final Set<String> saved = ids.toSet();
+    reset();
+    _drawn.addAll(bank.allQuestions.map((Question q) => q.id).where(saved.contains));
+  }
+
   void reset() {
     _drawn.clear();
     _pools.clear();

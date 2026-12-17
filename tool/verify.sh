@@ -26,7 +26,7 @@ cd "$(dirname "$0")/.."
 CHUNKS=(core quiz millionaire-a millionaire-b minigames visual)
 chunk_paths() {
   case "$1" in
-    core)        echo "test/core test/app test/theme" ;;
+    core)        echo "test/core test/app test/theme test/release" ;;
     quiz)        echo "test/features/quiz test/features/characters test/features/home test/features/update" ;;
     # Split in two because the golden pass on top of 26 files went past the
     # 110-second cap on a single-core box. Both halves are listed; the coverage

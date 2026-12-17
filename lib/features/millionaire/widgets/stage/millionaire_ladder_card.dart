@@ -114,7 +114,7 @@ class MillionaireLadderCard extends StatelessWidget {
                       width: 26,
                       child: Text(
                         millionaireCount(rung),
-                        style: AppTypography.textTheme.labelSmall?.copyWith(color: _tone(rung)),
+                        style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(color: _tone(rung)),
                       ),
                     ),
                     Expanded(
@@ -131,7 +131,7 @@ class MillionaireLadderCard extends StatelessWidget {
                       narrow
                           ? millionaireMoney(kMillionaireAmounts[rung - 1])
                           : millionaireMoneyWithPound(kMillionaireAmounts[rung - 1]),
-                      style: AppTypography.textTheme.labelSmall?.copyWith(
+                      style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
                         color: _tone(rung),
                         fontWeight: rung == _lit || _isSaved(rung)
                             ? FontWeight.w800

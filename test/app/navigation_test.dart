@@ -8,7 +8,7 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/widgets/mode_placeholder.dart';
 import 'package:family_quiz/core/widgets/warm_background.dart';
 import 'package:family_quiz/features/home/home_screen.dart';
-import 'package:family_quiz/features/home/widgets/mode_card.dart';
+import 'package:family_quiz/features/home/widgets/mode_band.dart';
 import 'package:family_quiz/features/millionaire/millionaire_mode.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,7 +44,7 @@ void main() {
     await pumpPhoneApp(tester, state);
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byType(ModeCard), findsNWidgets(3));
+    expect(find.byType(ModeBand), findsNWidgets(3));
     expect(find.text('كويز العيلة'), findsOneWidget);
     expect(find.text('مسابقات المليونير'), findsOneWidget);
     expect(find.text('مينيجيمز'), findsOneWidget);
@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byType(ModeCard), findsNWidgets(3));
+    expect(find.byType(ModeBand), findsNWidgets(3));
   });
 
   // The placeholder is no longer reachable from the registry: every registered
@@ -166,11 +166,6 @@ void main() {
         ),
       ),
       share: 0.20,
-      // Static and composed: the body is centred on purpose and there is no
-      // clock on this screen. The exemption is a name with a reason in
-      // kStaticScreensAllowedAir, and it is still measured - the longest single
-      // bare band has to stay under the same 20% this test has always used.
-      staticScreen: 'placeholder',
     );
 
     expect(find.text('قيد البناء'), findsOneWidget);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/features/minigames/bus/bus_game.dart';
 import 'package:family_quiz/features/minigames/intro/intro_beats.dart';
 import 'package:family_quiz/features/minigames/intro/mini_entrance.dart';
@@ -40,9 +41,10 @@ class _BusScreenState extends State<BusScreen> {
   MiniTheme get _theme => kMiniThemes['bus']!;
   Color get _accent => _theme.accent;
   BusGame? _game;
-  Timer? _clock;
+  GameTimer? _clock;
   int _left = 120;
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   /// Whether the sheet is still dealing itself in.
   bool _arriving = true;
@@ -54,7 +56,7 @@ class _BusScreenState extends State<BusScreen> {
   /// asks, the second one stops. A single stray tap used to throw the round away
   /// with no way back.
   bool _stopArmed = false;
-  Timer? _armTimer;
+  GameTimer? _armTimer;
   List<String> _names = <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
 
   @override
@@ -107,7 +109,7 @@ class _BusScreenState extends State<BusScreen> {
 
   void _runClock() {
     _clock?.cancel();
-    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _clock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       final BusGame? game = _game;
       if (game == null || !mounted || game.phase != BusPhase.play) {
         timer.cancel();
@@ -139,10 +141,7 @@ class _BusScreenState extends State<BusScreen> {
       builder: (BuildContext context) => Material(
         type: MaterialType.transparency,
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: _rulesPlate(game),
-          ),
+          child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: _rulesPlate(game)),
         ),
       ),
     );
@@ -200,7 +199,7 @@ class _BusScreenState extends State<BusScreen> {
     if (!force && !_stopArmed) {
       setState(() => _stopArmed = true);
       _armTimer?.cancel();
-      _armTimer = Timer(const Duration(seconds: 3), () {
+      _armTimer = GameTimer(const Duration(seconds: 3), () {
         if (mounted) {
           setState(() => _stopArmed = false);
         }
@@ -301,27 +300,27 @@ class _BusScreenState extends State<BusScreen> {
       enabled: _arriving,
       onDone: _introDone,
       child: ListenableBuilder(
-      listenable: game,
-      builder: (BuildContext context, Widget? child) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            AppSpacing.sm,
-            AppSpacing.gutter,
-            AppSpacing.lg,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              MiniEnterItem(index: 0, lift: 0.4, child: _header(game)),
-              const SizedBox(height: AppSpacing.sm),
-              Expanded(child: MiniEnterItem(index: 1, child: _middle(game))),
-              const SizedBox(height: AppSpacing.md),
-              MiniEnterItem(index: 2, lift: 0.7, child: _footer(game)),
-            ],
-          ),
-        );
-      },
+        listenable: game,
+        builder: (BuildContext context, Widget? child) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter,
+              AppSpacing.sm,
+              AppSpacing.gutter,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                MiniEnterItem(index: 0, lift: 0.4, child: _header(game)),
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(child: MiniEnterItem(index: 1, child: _middle(game))),
+                const SizedBox(height: AppSpacing.md),
+                MiniEnterItem(index: 2, lift: 0.7, child: _footer(game)),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -379,9 +378,7 @@ class _BusScreenState extends State<BusScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   MinigamesStrings.busRulesPointer,
-                  style: AppTypography.textTheme.bodySmall?.copyWith(
-                    color: AppColors.creamDim,
-                  ),
+                  style: AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.creamDim),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _toggleRow(game),
@@ -424,71 +421,73 @@ class _BusScreenState extends State<BusScreen> {
           child: Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: MiniPlate(
-            label: MinigamesStrings.busLetterLabel,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                SizedBox(
-                  height: letterHeight,
-                  child: LayoutBuilder(
-                        builder: (BuildContext context, BoxConstraints constraints) {
-                          final double size = fitSizeForBlock(
-                            game.letter,
-                            AppTypography.textTheme.displayLarge!,
-                            constraints.maxWidth * 0.84,
-                            constraints.maxHeight * 0.84,
-                            min: AppTypeSize.clock,
-                            max: AppTypeSize.scoreBoard * 3,
-                          );
-                          // The letter is the sheet's own mark, so it is built
-                          // by the paper's shape language rather than a pill:
-                          // a nearly square corner and a thin edge, and it
-                          // lands at the paper's beat instead of appearing.
-                          final double corner = _theme.shapes.radius;
-                          final double edge = _theme.shapes.border;
-                          return AnimatedSwitcher(
-                            duration: _theme.motion.step,
-                            switchInCurve: _theme.motion.arrive,
-                            switchOutCurve: _theme.motion.leave,
-                            child: DecoratedBox(
-                              key: ValueKey<String>(game.letter),
-                              decoration: BoxDecoration(
-                                // The letter is the sheet's own mark: it takes the
-                                // paper game's colour, its corner and its edge.
-                                color: _accent.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(corner),
-                                border: Border.all(color: _accent, width: edge),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  game.letter,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  style: AppTypography.textTheme.displayLarge?.copyWith(
-                                    fontSize: size,
-                                    height: 1,
-                                    fontWeight: _theme.type.heroWeight,
-                                    color: _accent,
-                                  ),
+              label: MinigamesStrings.busLetterLabel,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  SizedBox(
+                    height: letterHeight,
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints constraints) {
+                        final double size = fitSizeForBlock(
+                          game.letter,
+                          AppTypography.textTheme.displayLarge!,
+                          constraints.maxWidth * 0.84,
+                          constraints.maxHeight * 0.84,
+                          min: AppTypeSize.clock,
+                          max: AppTypeSize.scoreBoard * 3,
+                        );
+                        // The letter is the sheet's own mark, so it is built
+                        // by the paper's shape language rather than a pill:
+                        // a nearly square corner and a thin edge, and it
+                        // lands at the paper's beat instead of appearing.
+                        final double corner = _theme.shapes.radius;
+                        final double edge = _theme.shapes.border;
+                        return AnimatedSwitcher(
+                          duration: _theme.motion.step,
+                          switchInCurve: _theme.motion.arrive,
+                          switchOutCurve: _theme.motion.leave,
+                          child: DecoratedBox(
+                            key: ValueKey<String>(game.letter),
+                            decoration: BoxDecoration(
+                              // The letter is the sheet's own mark: it takes the
+                              // paper game's colour, its corner and its edge.
+                              color: _accent.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(corner),
+                              border: Border.all(color: _accent, width: edge),
+                            ),
+                            child: Center(
+                              child: Text(
+                                game.letter,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                style: AppTypography.textTheme.displayLarge?.copyWith(
+                                  fontSize: size,
+                                  height: 1,
+                                  fontWeight: _theme.type.heroWeight,
+                                  color: _accent,
                                 ),
                               ),
                             ),
-                          );
-                        },
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                // The seven boxes, as chips: the teams write one word for each,
-                // so they are the list to read while the letter is on the table.
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: <Widget>[for (final String category in game.categories) _chip(miniDisplay(category))],
-                ),
-              ],
-            ),
+                  const SizedBox(height: AppSpacing.md),
+                  // The seven boxes, as chips: the teams write one word for each,
+                  // so they are the list to read while the letter is on the table.
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: <Widget>[
+                      for (final String category in game.categories) _chip(miniDisplay(category)),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -511,10 +510,7 @@ class _BusScreenState extends State<BusScreen> {
         // A written label on the sheet, not a pill: the paper's corner and the
         // paper's edge weight, so the seven boxes read as part of the same sheet.
         borderRadius: BorderRadius.circular(_theme.shapes.radius),
-        border: Border.all(
-          color: AppColors.hairlineStrong,
-          width: _theme.shapes.border,
-        ),
+        border: Border.all(color: AppColors.hairlineStrong, width: _theme.shapes.border),
       ),
       child: Text(
         category,
@@ -651,9 +647,7 @@ class _BusScreenState extends State<BusScreen> {
               ? const SizedBox.shrink()
               : Text(
                   arNum(value),
-                  style: AppTypography.textTheme.headlineMedium?.copyWith(
-                    color: AppColors.cream,
-                  ),
+                  style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.cream),
                 ),
         ),
       ),
@@ -730,9 +724,7 @@ class _BusScreenState extends State<BusScreen> {
             Expanded(
               flex: 2,
               child: MiniAction(
-                label: _stopArmed
-                    ? MinigamesStrings.busStopConfirm
-                    : MinigamesStrings.busStop,
+                label: _stopArmed ? MinigamesStrings.busStopConfirm : MinigamesStrings.busStop,
                 onTap: _stop,
                 primary: !_stopArmed,
                 danger: _stopArmed,

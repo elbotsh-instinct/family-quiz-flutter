@@ -1,3 +1,4 @@
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_palette.dart';
@@ -62,14 +63,22 @@ class MillionaireMedalRow extends StatelessWidget {
         for (final MillionaireLifeline lifeline in lifelines)
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: _Medal(
-                key: Key('lifeline.${lifeline.name}'),
-                disc: disc,
-                label: labelOf(lifeline),
-                mark: markOf(lifeline),
-                used: isUsed(lifeline),
-                onTap: enabled && !isUsed(lifeline) ? () => onUse(lifeline) : null,
+              // 2, not 5: the four medals share the row's width, and 5 px a
+              // side left «الجمهور» 43 px of a 47.65 px word at 320, so the
+              // label was scaled down 10% to fit a gap the row did not need.
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: GameMotion(
+                event: isUsed(lifeline),
+                beat: MotionBeat.pulse,
+                onMount: false,
+                child: _Medal(
+                  key: Key('lifeline.${lifeline.name}'),
+                  disc: disc,
+                  label: labelOf(lifeline),
+                  mark: markOf(lifeline),
+                  used: isUsed(lifeline),
+                  onTap: enabled && !isUsed(lifeline) ? () => onUse(lifeline) : null,
+                ),
               ),
             ),
           ),
@@ -201,7 +210,7 @@ class _Medal extends StatelessWidget {
             // name is scaled down to the column instead of wrapping, so the row
             // keeps a height the layout can budget for.
             SizedBox(
-              width: disc + 10,
+              width: disc + 12,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

@@ -5,6 +5,11 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppFonts {
   static const String body = 'Cairo';
   static const String display = 'Baloo';
+
+  /// Answers only for characters the two families above do not carry: the ﷺ
+  /// ligature (U+FDFA), which appears 78 times in the bank and draws as an
+  /// empty box without it. Never a primary family.
+  static const List<String> fallback = <String>['NotoNaskhArabic'];
 }
 
 /// Explicit sizes for dense UI — board tiles, counters, badges — where a full
@@ -49,6 +54,7 @@ abstract final class AppTypography {
   static const TextTheme textTheme = TextTheme(
     displayLarge: TextStyle(
       fontFamily: AppFonts.display,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 40,
       height: 1.2,
       fontWeight: FontWeight.w700,
@@ -56,6 +62,7 @@ abstract final class AppTypography {
     ),
     displayMedium: TextStyle(
       fontFamily: AppFonts.display,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 30,
       height: 1.25,
       fontWeight: FontWeight.w700,
@@ -63,6 +70,7 @@ abstract final class AppTypography {
     ),
     headlineLarge: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 26,
       height: 1.3,
       fontWeight: FontWeight.w800,
@@ -70,6 +78,7 @@ abstract final class AppTypography {
     ),
     headlineMedium: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 22,
       height: 1.35,
       fontWeight: FontWeight.w800,
@@ -77,6 +86,7 @@ abstract final class AppTypography {
     ),
     titleLarge: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 19,
       height: 1.4,
       fontWeight: FontWeight.w800,
@@ -84,6 +94,7 @@ abstract final class AppTypography {
     ),
     titleMedium: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 16.5,
       height: 1.4,
       fontWeight: FontWeight.w600,
@@ -91,6 +102,7 @@ abstract final class AppTypography {
     ),
     bodyLarge: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 16,
       height: 1.55,
       fontWeight: FontWeight.w400,
@@ -98,6 +110,7 @@ abstract final class AppTypography {
     ),
     bodyMedium: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 14.5,
       height: 1.55,
       fontWeight: FontWeight.w400,
@@ -105,6 +118,7 @@ abstract final class AppTypography {
     ),
     bodySmall: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 13,
       height: 1.5,
       fontWeight: FontWeight.w400,
@@ -112,6 +126,7 @@ abstract final class AppTypography {
     ),
     labelLarge: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 15,
       height: 1.4,
       fontWeight: FontWeight.w600,
@@ -119,6 +134,7 @@ abstract final class AppTypography {
     ),
     labelMedium: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 13,
       height: 1.4,
       fontWeight: FontWeight.w600,
@@ -126,6 +142,7 @@ abstract final class AppTypography {
     ),
     labelSmall: TextStyle(
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: 11.5,
       height: 1.4,
       fontWeight: FontWeight.w600,
@@ -137,6 +154,7 @@ abstract final class AppTypography {
   static TextStyle display({double size = 34, Color color = AppColors.cream}) {
     return TextStyle(
       fontFamily: AppFonts.display,
+      fontFamilyFallback: AppFonts.fallback,
       fontSize: size,
       height: 1.25,
       fontWeight: FontWeight.w700,
@@ -147,6 +165,7 @@ abstract final class AppTypography {
   /// Small caps-ish label used above sections ("اختر الطور").
   static const TextStyle overline = TextStyle(
     fontFamily: AppFonts.body,
+    fontFamilyFallback: AppFonts.fallback,
     fontSize: 12,
     height: 1.4,
     fontWeight: FontWeight.w600,

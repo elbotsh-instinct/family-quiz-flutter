@@ -76,9 +76,9 @@ class HttpClientContentFetcher implements ContentFetcher {
         },
       );
     } on SocketException catch (error) {
-      throw ContentPackException('مش قادرين نوصل للسيرفر: ${error.message}');
-    } on TimeoutException {
-      throw const ContentPackException('السيرفر وقف يبعت، وقفنا التحميل');
+      throw ContentPackException('مش قادرين نوصل للسيرفر: ${error.message}', cause: error);
+    } on TimeoutException catch (error) {
+      throw ContentPackException('السيرفر وقف يبعت، وقفنا التحميل', cause: error);
     } finally {
       client.close(force: true);
     }
@@ -99,7 +99,7 @@ class HttpClientContentFetcher implements ContentFetcher {
       final int code = response.statusCode;
       if (code < 300 || code >= 400) {
         if (code != HttpStatus.ok) {
-          throw ContentPackException('تحميل المحتوى رجع $code من ${target.host}');
+          throw ContentPackException('تحميل المحتوى رجع $code من ${target.host}', status: code);
         }
         break;
       }
@@ -147,9 +147,20 @@ class ActivePack {
 
 /// A pack that could not be installed, or a pack the app could not read.
 class ContentPackException implements Exception {
-  const ContentPackException(this.message);
+  const ContentPackException(this.message, {this.status, this.cause});
 
   final String message;
+
+  /// The HTTP status the server answered with, when the failure was a status.
+  ///
+  /// The update checker needs it: 404 means "no release published yet", which is
+  /// a different thing from a network that is not there, and telling someone
+  /// their connection is broken when the release is simply absent sends them to
+  /// fix the wrong thing.
+  final int? status;
+
+  /// The exception underneath, when there was one.
+  final Object? cause;
 
   @override
   String toString() => 'ContentPackException($message)';

@@ -1,6 +1,7 @@
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,16 +28,22 @@ class QuizTeamBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Expanded(child: _card(0)),
+          Expanded(child: _card(context, 0)),
           const SizedBox(width: AppSpacing.sm),
-          Expanded(child: _card(1)),
+          Expanded(child: _card(context, 1)),
         ],
       ),
     );
   }
 
-  Widget _card(int index) {
+  Widget _card(BuildContext context, int index) {
     final QuizTeam team = game.team(index);
+    // On a short phone the cards were the tallest thing on the board and they
+    // grew as the screen shrank: the name wrapped to two lines, and the header
+    // pushed the seventh row of questions off the screen. Compact density is
+    // shorter, not smaller-everything: one line for the name, tighter padding,
+    // and the numbers that matter stay the size they were.
+    final bool dense = MediaQuery.sizeOf(context).width < 380;
     final bool active = game.turn == index && game.phase != QuizPhase.result;
     // Team identity, not selection: brass is the app's "this one is chosen"
     // colour and the review asked for it to mean only that, so the two teams
@@ -50,14 +57,23 @@ class QuizTeamBar extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.fast,
       curve: AppMotion.standard,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
+      padding: dense
+          ? const EdgeInsets.fromLTRB(10, 6, 10, 6)
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
       decoration: BoxDecoration(
-        color: active ? accent.withValues(alpha: 0.12) : AppColors.surface.withValues(alpha: 0.8),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: <Color>[
+            Color.lerp(AppColors.surface, accent, active ? .32 : .07)!,
+            AppColors.surface,
+          ],
+        ),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: active ? accent : AppColors.hairline, width: active ? 1.6 : 1),
         boxShadow: active
@@ -91,11 +107,15 @@ class QuizTeamBar extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       team.name,
-                      style: AppTypography.textTheme.titleMedium?.copyWith(
+                      style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: active ? AppColors.cream : AppColors.creamDim,
+                        // «الفريق الثاني» needs about 85 px at 16; the name
+                        // column has about 72 on a 320 screen. One line at 14
+                        // beats two lines at 16.
+                        fontSize: dense ? AppDense.medium : AppDense.large,
                       ),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (active)
@@ -103,7 +123,10 @@ class QuizTeamBar extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 1),
                         child: Text(
                           QuizStrings.yourTurn,
-                          style: AppTypography.textTheme.labelSmall?.copyWith(color: accent),
+                          style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+                            fontSize: AppDense.small,
+                            color: accent,
+                          ),
                         ),
                       ),
                   ],
@@ -112,7 +135,8 @@ class QuizTeamBar extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Text(
                 arabicDigits('${team.score}'),
-                style: AppTypography.textTheme.headlineMedium?.copyWith(
+                style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(
+                  fontSize: AppDense.title,
                   color: active ? accent : AppColors.cream,
                   fontWeight: FontWeight.w800,
                   height: 1,
@@ -129,12 +153,12 @@ class QuizTeamBar extends StatelessWidget {
                         ' · ${QuizStrings.answered} '
                         '${arabicDigits('$done')}/${arabicDigits('$total')}'
                         '${streak >= 3 ? ' · ${QuizStrings.onFire}' : ''}',
-              style: AppTypography.textTheme.labelSmall,
+              style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(fontSize: AppDense.small),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: AppSpacing.xs),
-            _pips(team, accent),
+            _pips(team, accent, dense: dense),
             const SizedBox(height: AppSpacing.xs),
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -151,33 +175,35 @@ class QuizTeamBar extends StatelessWidget {
     );
   }
 
-  Widget _pips(QuizTeam team, Color accent) {
+  Widget _pips(QuizTeam team, Color accent, {required bool dense}) {
     return Row(
       children: <Widget>[
-        _pip(Icons.list_rounded, team.choicesLeft, accent),
+        _pip(Icons.list_rounded, team.choicesLeft, accent, dense: dense),
         const SizedBox(width: AppSpacing.sm),
-        _pip(Icons.swap_horiz_rounded, team.changeLeft, accent),
+        _pip(Icons.swap_horiz_rounded, team.changeLeft, accent, dense: dense),
         const SizedBox(width: AppSpacing.sm),
-        _pip(Icons.lightbulb_outline_rounded, team.hintLeft, accent),
+        _pip(Icons.lightbulb_outline_rounded, team.hintLeft, accent, dense: dense),
       ],
     );
   }
 
-  Widget _pip(IconData icon, int left, Color accent) {
+  Widget _pip(IconData icon, int left, Color accent, {required bool dense}) {
     final bool spent = left < 1;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Icon(
           icon,
-          size: 12,
+          size: dense ? 13 : 12,
           color: spent ? AppColors.creamMuted.withValues(alpha: 0.45) : AppColors.creamDim,
         ),
         const SizedBox(width: 2),
         Text(
           spent ? '—' : '×${arabicDigits('$left')}',
-          style: AppTypography.textTheme.labelSmall?.copyWith(
-            fontSize: AppTypeSize.microPlus,
+          style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+            // The lifeline counters are read at arm's length by a family
+            // across a table; 10.5 px was a caption pretending to be a number.
+            fontSize: AppDense.small,
             color: spent ? AppColors.creamMuted.withValues(alpha: 0.45) : accent,
             fontWeight: FontWeight.w800,
           ),
@@ -233,14 +259,14 @@ class QuizSlimScoreBar extends StatelessWidget {
           Expanded(
             child: Text(
               team.name,
-              style: AppTypography.textTheme.labelLarge,
+              style: AppTypeSnap.of(AppTypography.textTheme.labelLarge),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           Text(
             arabicDigits('${team.score}'),
-            style: AppTypography.textTheme.titleLarge?.copyWith(color: accent, height: 1),
+            style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)?.copyWith(color: accent, height: 1),
           ),
         ],
       ),
@@ -265,17 +291,22 @@ class QuizRaceBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         child: SizedBox(
           height: 6,
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                flex: share,
-                child: const ColoredBox(color: AppColors.clay),
-              ),
-              Expanded(
-                flex: 100 - share,
-                child: ColoredBox(color: AppColors.sapphire.withValues(alpha: 0.75)),
-              ),
-            ],
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 50, end: share.toDouble()),
+            curve: Curves.easeOutCubic,
+            duration: gameMotionEnabled(context) ? AppMotion.slow : Duration.zero,
+            builder: (BuildContext context, double value, Widget? child) => Row(
+              children: <Widget>[
+                Expanded(
+                  flex: value.round(),
+                  child: const ColoredBox(color: AppColors.clay),
+                ),
+                Expanded(
+                  flex: 100 - value.round(),
+                  child: const ColoredBox(color: AppColors.sapphire),
+                ),
+              ],
+            ),
           ),
         ),
       ),

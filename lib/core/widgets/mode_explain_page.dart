@@ -5,6 +5,7 @@ import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/lesson_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One moment of a mode's explanation, as the visual body needs it.
@@ -168,8 +169,7 @@ class ModeExplainPage extends StatefulWidget {
   State<ModeExplainPage> createState() => _ModeExplainPageState();
 }
 
-class _ModeExplainPageState extends State<ModeExplainPage>
-    with SingleTickerProviderStateMixin {
+class _ModeExplainPageState extends State<ModeExplainPage> with SingleTickerProviderStateMixin {
   /// The pace when there is nothing to hear: one sentence every five seconds,
   /// which is slower than reading and slower than the recordings, so a family
   /// that muted the app still gets the whole explanation as text.
@@ -220,7 +220,7 @@ class _ModeExplainPageState extends State<ModeExplainPage>
       final Narrator narrator = Narration.newNarrator();
       _narrator = narrator;
       final Duration? length = await narrator.start(asset);
-      if (!mounted) {
+      if (!mounted || _finished) {
         unawaited(narrator.stop());
         return;
       }
@@ -228,7 +228,7 @@ class _ModeExplainPageState extends State<ModeExplainPage>
         _controller.duration = length;
       }
     }
-    if (!mounted) {
+    if (!mounted || _finished) {
       return;
     }
     _controller.forward(from: 0);
@@ -265,23 +265,58 @@ class _ModeExplainPageState extends State<ModeExplainPage>
         behavior: HitTestBehavior.opaque,
         onTap: _finish,
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (BuildContext context, Widget? child) {
-                final int count = _sentences.length;
-                final double at = _controller.value.clamp(0.0, 1.0);
-                return stage(
-                  context,
-                  ModeExplainFrame(
-                    title: widget.title,
-                    accent: widget.accent,
-                    sentences: _sentences,
-                    index: (at * count).floor().clamp(0, count - 1),
-                    progress: at,
-                    total: _controller.duration ?? Duration.zero,
-                    reduceMotion: _reduce,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.topCenter,
+                radius: 1.15,
+                colors: <Color>[Color.lerp(AppColors.ink, widget.accent, .26)!, AppColors.ink],
+              ),
+            ),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) {
+                final double pad = box.maxWidth < 360 || box.maxHeight < 670 ? 8 : 18;
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: Padding(
+                      padding: EdgeInsets.all(pad),
+                      child: Column(
+                        children: <Widget>[
+                          Expanded(
+                            child: RepaintBoundary(
+                              child: AnimatedBuilder(
+                                animation: _controller,
+                                builder: (BuildContext context, Widget? child) {
+                                  final int count = _sentences.length;
+                                  final double at = _controller.value.clamp(0.0, 1.0);
+                                  return stage(
+                                    context,
+                                    ModeExplainFrame(
+                                      title: widget.title,
+                                      accent: widget.accent,
+                                      sentences: _sentences,
+                                      index: (at * count).floor().clamp(0, count - 1),
+                                      progress: at,
+                                      total: _controller.duration ?? Duration.zero,
+                                      reduceMotion: _reduce,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          LessonControls(
+                            clock: _controller,
+                            voice: () => _narrator,
+                            color: widget.accent,
+                            restart: () => _controller.forward(from: 0),
+                            skip: _finish,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               },

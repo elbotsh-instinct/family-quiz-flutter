@@ -4,6 +4,7 @@ import 'package:family_quiz/core/audio/narration.dart';
 import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/lesson_controls.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
@@ -159,7 +160,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
       final Narrator narrator = Narration.newNarrator();
       _narrator = narrator;
       final Duration? length = await narrator.start(asset);
-      if (!mounted) {
+      if (!mounted || _finished) {
         unawaited(narrator.stop());
         return;
       }
@@ -171,7 +172,7 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
         return;
       }
     }
-    if (!mounted) {
+    if (!mounted || _finished) {
       return;
     }
     _startSilent();
@@ -270,7 +271,10 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
                 Expanded(
                   child: LayoutBuilder(
                     builder: (BuildContext context, BoxConstraints c) {
-                      final double scale = (c.maxHeight / 360).clamp(1.0, 2.2);
+                      final double scale = (c.maxHeight / 360).clamp(
+                        .78,
+                        (c.maxWidth / 190).clamp(1.0, 2.2),
+                      );
                       return SizedBox(
                         width: c.maxWidth,
                         height: c.maxHeight,
@@ -280,7 +284,14 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
                             // Less movement keeps the same pictures and the
                             // same captions, drawn at their finished state: the
                             // explanation still arrives, it just does not move.
-                            return beat.build(context, _reduce ? 1.0 : _controller.value, scale);
+                            final double t = _reduce ? 1.0 : _controller.value;
+                            final double enter = Curves.easeOutQuart.transform(
+                              (t * 5).clamp(0.0, 1.0),
+                            );
+                            return Transform.translate(
+                              offset: Offset((_index.isEven ? 1 : -1) * (1 - enter) * 22, 0),
+                              child: IgnorePointer(child: beat.build(context, t, scale)),
+                            );
                           },
                         ),
                       );
@@ -305,13 +316,29 @@ class _MiniIntroState extends State<MiniIntro> with SingleTickerProviderStateMix
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  MinigamesStrings.introSkip,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.textTheme.bodySmall?.copyWith(
-                    color: theme.captionMuted ?? AppColors.creamMuted,
+                if (widget.narrate)
+                  LessonControls(
+                    clock: _controller,
+                    voice: () => _narrator,
+                    color: id.accent,
+                    chapter: _index,
+                    count: widget.beats.length,
+                    skip: _skip,
+                    restart: () {
+                      setState(() => _index = 0);
+                      _controller
+                        ..duration = _holdAt(0)
+                        ..forward(from: 0);
+                    },
+                  )
+                else
+                  Text(
+                    MinigamesStrings.introSkip,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.textTheme.bodySmall?.copyWith(
+                      color: theme.captionMuted ?? AppColors.creamMuted,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -387,10 +414,7 @@ class DemoTapRing extends StatelessWidget {
           Container(
             width: size * 0.28,
             height: size * 0.28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colour.withValues(alpha: 0.9),
-            ),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: colour.withValues(alpha: 0.9)),
           ),
         ],
       ),
@@ -462,7 +486,12 @@ class DemoClock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int left = (total * (1 - t)).ceil().clamp(0, total);
-    return demoRise(t, identity.curve, s: s, MiniClock(left: left, total: total, size: size * s));
+    return demoRise(
+      t,
+      identity.curve,
+      s: s,
+      MiniClock(left: left, total: total, size: size * s),
+    );
   }
 }
 
@@ -567,7 +596,11 @@ class DemoLane extends StatelessWidget {
                   BoxShadow(color: identity.accent.withValues(alpha: 0.5), blurRadius: 18 * s),
                 ],
               ),
-              child: Icon(Icons.directions_walk_rounded, size: 18 * s, color: const Color(0xFF1A120C)),
+              child: Icon(
+                Icons.directions_walk_rounded,
+                size: 18 * s,
+                color: const Color(0xFF1A120C),
+              ),
             ),
           ),
         ],
@@ -648,7 +681,13 @@ class DemoPair extends StatelessWidget {
 
 /// A grid of cells filling in: the bus, and any game played on a board.
 class DemoGrid extends StatelessWidget {
-  const DemoGrid({super.key, required this.t, required this.identity, required this.cells, this.s = 1});
+  const DemoGrid({
+    super.key,
+    required this.t,
+    required this.identity,
+    required this.cells,
+    this.s = 1,
+  });
 
   final double t;
   final MiniIdentity identity;
@@ -676,9 +715,7 @@ class DemoGrid extends StatelessWidget {
                       ? Color.lerp(AppColors.surfaceRaised, identity.accent, 0.22)
                       : AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: filled ? identity.accent : AppColors.hairline,
-                  ),
+                  border: Border.all(color: filled ? identity.accent : AppColors.hairline),
                 ),
                 child: Opacity(
                   opacity: filled ? 1 : 0.35,
@@ -769,7 +806,13 @@ class DemoWords extends StatelessWidget {
 
 /// A number swinging up and stopping: the auction's own movement.
 class DemoRaise extends StatelessWidget {
-  const DemoRaise({super.key, required this.t, required this.identity, required this.values, this.s = 1});
+  const DemoRaise({
+    super.key,
+    required this.t,
+    required this.identity,
+    required this.values,
+    this.s = 1,
+  });
 
   final double t;
   final MiniIdentity identity;
@@ -792,7 +835,10 @@ class DemoRaise extends StatelessWidget {
             label: MinigamesStrings.introBidLabel,
             surface: Color.lerp(AppColors.surfaceRaised, identity.accent, 0.12),
             border: identity.accent.withValues(alpha: 0.6),
-            padding: EdgeInsets.symmetric(horizontal: AppSpacing.xxl * s, vertical: AppSpacing.xs * s),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.xxl * s,
+              vertical: AppSpacing.xs * s,
+            ),
             child: Text(
               MinigamesStrings.introNumber(values[at]),
               textAlign: TextAlign.center,

@@ -151,6 +151,18 @@ void main() {
     }
   });
 
+  test('cold playback and warmup share players and the latest tap wins', () async {
+    await Future.wait(<Future<void>>[
+      service.prepare(),
+      service.play(SoundCue.tap),
+      service.play(SoundCue.tap),
+    ]);
+    expect(players, hasLength(SoundCue.values.length));
+    expect(players.first.starts, 1);
+    await service.dispose();
+    expect(players.every((_FakeCuePlayer player) => !player.hasElement), isTrue);
+  });
+
   test('play rewinds and starts, and never waits on a seek', () async {
     await service.prepare();
     log.clear();
@@ -197,8 +209,11 @@ void main() {
     // The screen's call, awaited on its own. On the old service this returned
     // straight away because the boot pass had already claimed the work.
     await concurrent.prepare();
-    expect(built.length, SoundCue.values.length,
-        reason: 'the second caller waited for the pass it found running: $buildLog');
+    expect(
+      built.length,
+      SoundCue.values.length,
+      reason: 'the second caller waited for the pass it found running: $buildLog',
+    );
     await boot;
 
     expect(built.length, SoundCue.values.length, reason: 'one pass, not two: $buildLog');
@@ -229,13 +244,18 @@ void main() {
     );
 
     await healing.prepare();
-    expect(healing.withAudio.length, SoundCue.values.length - 1,
-        reason: 'the first cue failed to build: $buildLog');
+    expect(
+      healing.withAudio.length,
+      SoundCue.values.length - 1,
+      reason: 'the first cue failed to build: $buildLog',
+    );
 
     buildLog.clear();
     await healing.play(SoundCue.tap);
-    expect(buildLog.sublist(buildLog.length - 2), <String>['tap:stop', 'tap:resume'],
-        reason: 'the cue should be built and started on the play that needs it: $buildLog');
+    expect(buildLog.sublist(buildLog.length - 2), <String>[
+      'tap:stop',
+      'tap:resume',
+    ], reason: 'the cue should be built and started on the play that needs it: $buildLog');
     expect(healing.withAudio.length, SoundCue.values.length);
   });
 

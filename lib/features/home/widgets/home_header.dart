@@ -90,10 +90,11 @@ class _SettingsButton extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          // 48, not 44: the floor every control on this screen now shares.
           child: const SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(Icons.settings_rounded, size: 19, color: AppColors.creamDim),
+            width: 48,
+            height: 48,
+            child: Icon(Icons.settings_rounded, size: 20, color: AppColors.creamDim),
           ),
         ),
       ),

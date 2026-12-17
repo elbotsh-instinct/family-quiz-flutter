@@ -9,6 +9,14 @@ import 'package:family_quiz/core/l10n/numbers.dart';
 abstract final class QuizStrings {
   // ---- setup
   static const String setupTitle = 'الليلة نلعب إيه؟';
+
+  /// A saved night the bank can no longer open. It is shown where the night was
+  /// offered, not after a tap: the family is told why the card is not a night
+  /// they can continue, and offered the only thing left to do.
+  static const String resumeGoneTitle = 'السهرة المحفوظة مش هينفع نكملها';
+  static const String resumeGoneBody = 'أسئلتها اتغيّرت في النسخة الجديدة.';
+  static const String resumeGoneAction = 'ابدأ سهرة جديدة';
+  static const String resumeGoneToast = 'السهرة المحفوظة مش هينفع نكملها. ابدأ سهرة جديدة.';
   static const String categoriesTitle = 'التصنيفات';
 
   /// Arabic counted noun for «تصنيف»: singular, dual, the 3-10 plural, then the
@@ -78,10 +86,11 @@ abstract final class QuizStrings {
 
   // ---- board
   static const String turnOn = 'الدور على';
-  /// The verdict line: said about the team the host is reacting to, not about
-  /// whose turn it is next.
-  static const String answeredRight = 'أجاب صح';
-  static const String answeredWrong = 'أخطأ';
+
+  /// The board's one line: the team, and nothing else. «يختار سؤال» was doing
+  /// the grid's job and wrapping a word onto a second line at 320, which cost
+  /// a whole row of height on the smallest phone.
+  static const String turnShort = 'دور';
   static const String picks = 'يختار سؤال';
   static const String remaining = 'متبقي';
   static const String pickAlt = 'اختار سؤال بديل من نفس الكاتيجوري';
@@ -131,6 +140,9 @@ abstract final class QuizStrings {
   static const String chainPlus = '+';
   static const String challengeBadge = 'تحدي';
 
+  /// The stake on the steal panel: a value with a caption, not a sentence.
+  static const String challengeStake = 'نص النقط';
+
   /// The half of the challenge rule the board's own note buries at the end of a
   /// paragraph: a team that takes the challenge and misses it loses nothing.
   /// The explanation says it on the frame where the half crosses over.
@@ -157,6 +169,11 @@ abstract final class QuizStrings {
   static const String lfChoicesSub = 'النقط تنزل للنص';
   static const String lfHintSub = '-٥ نقاط';
   static const String lfChangeSub = 'سؤال بديل';
+  /// Said on the card itself while the options are still behind the lifeline.
+  /// A player who expects four choices and sees none has no way to know they
+  /// are one button away, and the card said nothing at all.
+  static const String choicesBehindLifeline = 'الاختيارات من زرار «اختيارات»';
+  static const String choicesSpent = 'الاختيارات خلصت';
   static const String lfChoiceDesc =
       'بتظهر 4 اختيارات للسؤال، بس النقط بتتنصّف. كل فريق معاه مرتين. مش شغالة في «من أنا».';
   static const String lfChangeDesc =

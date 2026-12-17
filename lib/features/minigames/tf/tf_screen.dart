@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
@@ -54,8 +55,9 @@ class _TfScreenState extends State<TfScreen> {
   /// must not dispose it, or a second pump of the same screen would use a
   /// disposed notifier.
   bool _ownsGame = false;
-  Timer? _beat;
+  GameTimer? _beat;
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
@@ -142,11 +144,12 @@ class _TfScreenState extends State<TfScreen> {
       return;
     }
     _beat?.cancel();
-    _beat = Timer(const Duration(milliseconds: 1500), () {
+    _beat = GameTimer(const Duration(milliseconds: 1500), () {
       if (!mounted) {
         return;
       }
       game.settle();
+      if (game.phase != TfPhase.finished) MiniSound.fire(MiniCue.tfFlip);
       if (game.phase == TfPhase.finished) {
         MiniSound.fire(MiniCue.gameWin);
       }
@@ -263,7 +266,9 @@ class _TfScreenState extends State<TfScreen> {
                   const SizedBox(height: AppSpacing.md),
                   for (int i = 0; i < game.players.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(height: AppSpacing.sm),
-                    Expanded(child: MiniEnterItem(index: 2 + i, child: _playerRow(game, i))),
+                    Expanded(
+                      child: MiniEnterItem(index: 2 + i, child: _playerRow(game, i)),
+                    ),
                   ],
                 ],
               ),
@@ -295,10 +300,7 @@ class _TfScreenState extends State<TfScreen> {
           // them. A card sized to its content and centred in the same space left
           // 26% of the screen as background above it.
           Expanded(
-            child: MiniPlate(
-              fill: true,
-              child: SizedBox.expand(child: _finishCard(game)),
-            ),
+            child: MiniPlate(fill: true, child: SizedBox.expand(child: _finishCard(game))),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -321,8 +323,9 @@ class _TfScreenState extends State<TfScreen> {
   static TextStyle get _verdictStyle => AppTypography.textTheme.titleMedium!;
 
   Widget _statementCard(TfGame game, {required double boardMax}) {
-    final TextStyle counterStyle =
-        AppTypography.textTheme.labelSmall!.copyWith(color: AppColors.brass);
+    final TextStyle counterStyle = AppTypography.textTheme.labelSmall!.copyWith(
+      color: AppColors.brass,
+    );
     final String counter = MinigamesStrings.tfCounter(game.index + 1, game.total);
     // The counter's line and the verdict's reserved line are spent before the
     // statement gets one. The counter is measured rather than guessed at: a
@@ -394,9 +397,7 @@ class _TfScreenState extends State<TfScreen> {
                 // out means the words sized to the box are the words that land in
                 // it: without this the statement overflowed its card by 703 px at
                 // 1.5 scale.
-                style: style.copyWith(
-                  fontSize: size / MediaQuery.textScalerOf(context).scale(1),
-                ),
+                style: style.copyWith(fontSize: size / MediaQuery.textScalerOf(context).scale(1)),
               ),
               // The verdict keeps its line whether or not there is one: the
               // statement plate used to grow the moment a player tapped, and the
@@ -660,9 +661,7 @@ class _TfScreenState extends State<TfScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
           for (final TfPlayer player in game.players)
-            Expanded(
-              child: _scoreTile(player, isWinner: winner != null && player == winner),
-            ),
+            Expanded(child: _scoreTile(player, isWinner: winner != null && player == winner)),
         ],
       ),
     );

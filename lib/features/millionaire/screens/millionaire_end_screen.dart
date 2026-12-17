@@ -1,3 +1,6 @@
+import 'package:family_quiz/core/widgets/round_review.dart';
+import 'package:family_quiz/core/widgets/victory_burst.dart';
+import 'package:family_quiz/features/millionaire/millionaire_bank.dart';
 import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/millionaire_money.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
@@ -48,9 +51,10 @@ class _MillionaireEndScreenState extends State<MillionaireEndScreen>
   @override
   void initState() {
     super.initState();
-    widget.sfx?.play(
-      widget.game.outcome == MillionaireOutcome.lost ? MillionaireCue.wrong : MillionaireCue.bank,
-    );
+    // A loss already sounded at the reveal. Only a payout gets a second cue.
+    if (widget.game.outcome != MillionaireOutcome.lost) {
+      widget.sfx?.play(MillionaireCue.bank);
+    }
     _cheque.forward();
   }
 
@@ -83,12 +87,32 @@ class _MillionaireEndScreenState extends State<MillionaireEndScreen>
   Color get _accent {
     return switch (game.outcome) {
       MillionaireOutcome.won => MillionairePalette.amber,
-      MillionaireOutcome.walked => MillionairePalette.green,
+      MillionaireOutcome.walked => MillionairePalette.amberLit,
       MillionaireOutcome.lost || MillionaireOutcome.none => MillionairePalette.coral,
     };
   }
 
   /// The rung the money was actually kept at, when it is one of the havens.
+  List<ReviewEntry> _review() {
+    final List<MillionaireQuestion> questions = game.completedQuestions;
+    return <ReviewEntry>[
+      for (final (int i, MillionaireQuestion q) in questions.indexed)
+        ReviewEntry(
+          heading: q.prompt,
+          success: i < questions.length - 1 || game.outcome != MillionaireOutcome.lost,
+          detail: <String>[
+            if (i == questions.length - 1 &&
+                game.outcome == MillionaireOutcome.lost &&
+                game.chosen != null &&
+                q.choices.asMap().containsKey(game.chosen))
+              'اختيارك  ${q.choices[game.chosen!]}',
+            'الإجابة  ${q.answer}',
+            millionaireMoneyWithPound(kMillionaireAmounts[i]),
+          ].join('\n'),
+        ),
+    ];
+  }
+
   int? get _bankedRung {
     if (game.banked <= 0) {
       return null;
@@ -109,85 +133,98 @@ class _MillionaireEndScreenState extends State<MillionaireEndScreen>
     final bool narrow = size.width < 360;
     final double stageHeight = size.height * (narrow ? 0.17 : 0.30);
 
-    return MillionaireRoom(
-      stageHeight: stageHeight,
-      // Nothing is being held back any more: the run is over, so the set keeps
-      // its full light and only the outcome colour changes.
-      dim: const AlwaysStoppedAnimation<double>(1),
-      level: game.rung,
-      beat: 0,
-      backdropAlignment: narrow ? const Alignment(0, 0.25) : Alignment.topCenter,
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(18, stageHeight * (narrow ? 0.42 : 0.55), 18, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                _title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _accent,
-                  fontSize: narrow ? 24 : 30,
-                  fontWeight: FontWeight.w900,
-                  height: 1.2,
-                  shadows: const <Shadow>[
-                    Shadow(
-                      color: MillionairePalette.titleShadow,
-                      blurRadius: 10,
-                      offset: Offset(0, 2),
+    return VictoryBurst(
+      active: game.outcome == MillionaireOutcome.won,
+      child: MillionaireRoom(
+        stageHeight: stageHeight,
+        // Nothing is being held back any more: the run is over, so the set keeps
+        // its full light and only the outcome colour changes.
+        dim: const AlwaysStoppedAnimation<double>(1),
+        level: game.rung,
+        beat: 0,
+        backdropAlignment: narrow ? const Alignment(0, 0.25) : Alignment.topCenter,
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(18, stageHeight * (narrow ? 0.42 : 0.55), 18, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  _title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _accent,
+                    fontSize: narrow ? 24 : 30,
+                    fontWeight: FontWeight.w900,
+                    height: 1.2,
+                    shadows: const <Shadow>[
+                      Shadow(
+                        color: MillionairePalette.titleShadow,
+                        blurRadius: 10,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: narrow ? 10 : 16),
+                AnimatedBuilder(
+                  animation: _cheque,
+                  builder: (BuildContext context, Widget? child) {
+                    final double t = MillionaireTiming.chequeCurve.transform(_cheque.value);
+                    return Opacity(
+                      key: kMillionaireChequeKey,
+                      opacity: _cheque.value.clamp(0.0, 1.0),
+                      child: Transform.translate(offset: Offset(0, -34 * (1 - t)), child: child),
+                    );
+                  },
+                  child: _Cheque(
+                    amount: millionaireMoneyWithPound(game.banked),
+                    // The note explains the number; when the outcome's own line
+                    // says the same words as the title, it is a stutter, not an
+                    // explanation.
+                    note: _note == _title ? null : _note,
+                    rung: MillionaireStrings.rung(game.rung, kMillionaireRungCount),
+                    accent: _accent,
+                    narrow: narrow,
+                  ),
+                ),
+                SizedBox(height: narrow ? 10 : 16),
+                Expanded(
+                  child: MillionaireLadderCard(
+                    litRung: game.rung,
+                    bankedRung: _bankedRung,
+                    accent: _accent,
+                    dimAbove: game.outcome != MillionaireOutcome.won,
+                  ),
+                ),
+                SizedBox(height: narrow ? 10 : 14),
+                LozengePlate(
+                  label: MillionaireStrings.playAgain,
+                  prominent: true,
+                  height: narrow ? 48 : 54,
+                  fontSize: narrow ? 15 : 16,
+                  onTap: widget.onPlayAgain,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    Expanded(child: RoundReview(entries: _review())),
+                    Expanded(
+                      child: LozengePlate(
+                        label: MillionaireStrings.exit,
+                        // 44, not 42: a 320 px phone gave the way out a target
+                        // two pixels under the floor, which is the only control
+                        // on the screen that ends the run.
+                        height: narrow ? 44 : 46,
+                        fontSize: narrow ? 13 : 14,
+                        opacity: 0.9,
+                        onTap: widget.onExit,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              SizedBox(height: narrow ? 10 : 16),
-              AnimatedBuilder(
-                animation: _cheque,
-                builder: (BuildContext context, Widget? child) {
-                  final double t = MillionaireTiming.chequeCurve.transform(_cheque.value);
-                  return Opacity(
-                    key: kMillionaireChequeKey,
-                    opacity: _cheque.value.clamp(0.0, 1.0),
-                    child: Transform.translate(offset: Offset(0, -34 * (1 - t)), child: child),
-                  );
-                },
-                child: _Cheque(
-                  amount: millionaireMoneyWithPound(game.banked),
-                  // The note explains the number; when the outcome's own line
-                  // says the same words as the title, it is a stutter, not an
-                  // explanation.
-                  note: _note == _title ? null : _note,
-                  rung: MillionaireStrings.rung(game.rung, kMillionaireRungCount),
-                  accent: _accent,
-                  narrow: narrow,
-                ),
-              ),
-              SizedBox(height: narrow ? 10 : 16),
-              Expanded(
-                child: MillionaireLadderCard(
-                  litRung: game.rung,
-                  bankedRung: _bankedRung,
-                  accent: _accent,
-                  dimAbove: game.outcome != MillionaireOutcome.won,
-                ),
-              ),
-              SizedBox(height: narrow ? 10 : 14),
-              LozengePlate(
-                label: MillionaireStrings.playAgain,
-                prominent: true,
-                height: narrow ? 48 : 54,
-                fontSize: narrow ? 15 : 16,
-                onTap: widget.onPlayAgain,
-              ),
-              const SizedBox(height: 8),
-              LozengePlate(
-                label: MillionaireStrings.exit,
-                height: narrow ? 42 : 46,
-                fontSize: narrow ? 13 : 14,
-                opacity: 0.9,
-                onTap: widget.onExit,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -5,6 +5,7 @@ import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/bank_picture.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
@@ -55,21 +56,21 @@ class _RoadScreenState extends State<RoadScreen> {
   /// must not dispose it, or a second pump of the same screen would use a
   /// disposed notifier.
   bool _ownsGame = false;
-  Timer? _beat;
+  GameTimer? _beat;
 
   /// False until the two names are in, so the race never starts on a default
   /// nobody chose.
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
-
 
   /// Set when a tier had no question left to deal, so the dial can say so.
   String? _tierNote;
 
   /// The question's countdown. The race is the pressure here, so the clock is
   /// one per question and it stops the moment the answer is in.
-  Timer? _clock;
+  GameTimer? _clock;
   int _left = RoadGame.questionSeconds;
   List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
@@ -192,7 +193,7 @@ class _RoadScreenState extends State<RoadScreen> {
   void _runClock() {
     _clock?.cancel();
     setState(() => _left = RoadGame.questionSeconds);
-    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _clock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       final RoadGame? game = _game;
       if (game == null || !mounted || game.phase != RoadPhase.question) {
         timer.cancel();
@@ -228,14 +229,14 @@ class _RoadScreenState extends State<RoadScreen> {
   void _afterAnswer(RoadGame game, {required bool right}) {
     _beat?.cancel();
     if (game.phase == RoadPhase.finished) {
-      _beat = Timer(const Duration(milliseconds: 700), () {
+      _beat = GameTimer(const Duration(milliseconds: 700), () {
         MiniSound.fire(MiniCue.roadWin);
       });
       return;
     }
     // Long enough to read the answer on a wrong one, short enough to keep a
     // family's turn moving on a right one.
-    _beat = Timer(Duration(milliseconds: right ? 900 : 1400), () {
+    _beat = GameTimer(Duration(milliseconds: right ? 900 : 1400), () {
       if (mounted) {
         game.settle();
       }
@@ -252,7 +253,8 @@ class _RoadScreenState extends State<RoadScreen> {
       theme: kMiniThemes['road']!,
       child: MiniIntroReplay(
         identity: identity,
-        visible: _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
+        visible:
+            _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
         onReplay: () => setState(() {
           _intro = true;
         }),
@@ -339,7 +341,9 @@ class _RoadScreenState extends State<RoadScreen> {
                       children: <Widget>[
                         for (int i = 0; i < game.racers.length; i++) ...<Widget>[
                           if (i > 0) const SizedBox(height: AppSpacing.sm),
-                          Expanded(child: MiniEnterItem(index: 2, lift: 0.6, child: _lane(game, i))),
+                          Expanded(
+                            child: MiniEnterItem(index: 2, lift: 0.6, child: _lane(game, i)),
+                          ),
                         ],
                       ],
                     ),
