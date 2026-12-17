@@ -1,7 +1,35 @@
 # 2A handoff
 
-Branch `phase2/2a-foundation`, cut from `ed851a03` (the green CI commit). Three
-commits on top of it:
+Branch `phase2/2a-foundation`, cut from `ed851a03` (the green CI commit). It is
+fifty commits long now, through 2B, 2C and most of 2D; the table below is what
+2A itself added, and the section after it is where the branch actually stands.
+
+## State at 2D, read this first
+
+* **The audit is clean where it matters.** No surface, at any of the nine sizes,
+  has a tap target under 44 px, a hit-area overlap, or a text cut by a fixed box.
+  What is left is content below the fold of a scroll view and one deliberate
+  peek (setup's filter row). Numbers in `notes/2a-audit.md`.
+* **`clipped` has three kinds now**, and only one is a defect: `scroll: null`
+  (cut by a fixed box — always wrong), `scroll: vertical` (below the fold) and
+  `scroll: horizontal` (a peek off a sideways row). Before the split the counter
+  reported the setup screen's deliberate fade as broken.
+* **The type floor is 12** and it holds on every surface this branch owns. What
+  is left below it is millionaire-start and millionaire-end's own hand-written
+  sizes (9, 10, 11, 12.5, 13.5) and the question screen's fractional scaled
+  sizes: that is the parked millionaire type pass, waiting on the Astra question.
+* **The host's breath samples, it does not rebuild.** 15 rebuilds in 60 frames,
+  down from 60, with a band test (6% to 25% of the frame must change over half a
+  second) so a frozen host fails and a thrashing one fails too.
+* **The frame meter is in the app**, behind a long-press on the build number in
+  الإعدادات: worst frame, average over the last few seconds, one copyable line.
+  It has never been read on a device; that is what the next play session is for.
+* **A capture is not a gate.** `capture` is a tag in `dart_test.yaml` for the
+  motion capture, which writes 148 PNGs and cannot finish in a suite's window.
+  `golden` is deliberately NOT tagged out: a tag may skip work that cannot gate
+  and never work that can.
+
+Three commits on top of `ed851a03` were 2A's own:
 
 | commit | what |
 |---|---|
@@ -61,7 +89,7 @@ Each is one entry in the `surfaces` list in `test/visual/audit_capture_test.dart
   "radii": [10, 12, 16],
   "textCount": 139,
   "clipped": [{"text": "نجوم وكواكب", "rect": {"x": -27.23, "y": 324.28, "w": 76.23, "h": 36},
-               "fontSize": 13.0, "inScrollable": true}],
+               "fontSize": 13.0, "inScrollable": true, "scroll": "horizontal"}],
   "tapTargetCount": 15, "tapTargetsUnder44": 2,
   "smallestTapTargets": [{"w": 49, "h": 28, "x": 20, "y": 65.5, "kind": "GestureDetector"}],
   "overlaps": [{"a": {...}, "b": {...}, "area": 440.07}],
@@ -80,8 +108,9 @@ All of them are in `notes/2a-audit.md` with tables. The ones not to re-derive:
 ten text sizes on quiz setup, twelve on the board, thirteen on the question;
 tap targets under 44 px (character pick 11 of 12, board 4 of 26, home 5 of 10);
 the board is the only surface that overflows a `RenderFlex`, and only at 150 %
-and 200 % text; every "clipped" box is below the fold in a scroll view, not a
-cut; the 320x568 cut title does not reproduce.
+and 200 % text. The "every clipped box is below the fold" line is now known to be
+wrong in two ways: some of them were peeks off a sideways row, and the field did
+not say which. `scroll` says which. The 320x568 cut title does not reproduce.
 
 ## Harness behaviour that is not obvious from the code
 
