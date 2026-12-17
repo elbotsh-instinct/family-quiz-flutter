@@ -533,6 +533,14 @@ class UpdateDownloader {
         Stream<List<int>> bytes;
         bool append = false;
         final ApkRangeOpener? ranged = openFrom;
+        // The row is told what the phone already holds before the server is
+        // asked anything. Asking takes a redirect and a set of headers, and on
+        // mobile data that is a second or two of the row reading zero while the
+        // bytes are right there on disk - which is indistinguishable from a
+        // download starting over, and is what he reported.
+        if (have > 0) {
+          yield UpdateDownloadProgress(received: have, total: asset.bytes);
+        }
         if (have > 0 && ranged != null) {
           final ApkRangeResponse response = await ranged(asset.url, have);
           if (response.unsatisfiable) {
@@ -566,9 +574,6 @@ class UpdateDownloader {
           have = 0;
         }
         final int total = asset.bytes;
-        if (have > 0) {
-          yield UpdateDownloadProgress(received: have, total: total);
-        }
         sink = target.openWrite(mode: append ? FileMode.append : FileMode.write);
         final _Sha256Accumulator digest = _Sha256Accumulator();
         final _SpeedMeter meter = _SpeedMeter(now: clock.now());

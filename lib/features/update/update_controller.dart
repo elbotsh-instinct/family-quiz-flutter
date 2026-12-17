@@ -511,7 +511,14 @@ class UpdateController extends ChangeNotifier {
     final DownloadControl control = DownloadControl();
     _control = control;
     _restartedThisDownload = false;
-    _show(UpdateDownloading(received: 0, total: total));
+    // The row opens at the bytes already on the phone, not at zero. It is a
+    // file length, not a network call, so the number is true before anything is
+    // sent - and a download that continues is never shown as one starting over.
+    final int onDisk = await downloader.partialBytes(asset);
+    if (generation != _generation || _disposed) {
+      return;
+    }
+    _show(UpdateDownloading(received: onDisk, total: total));
     unawaited(_rememberDownload(last));
     await _subscription?.cancel();
     final Completer<void> done = Completer<void>();
