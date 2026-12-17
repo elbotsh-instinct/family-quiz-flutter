@@ -2,7 +2,6 @@
 library;
 
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:family_quiz/app/app.dart';
@@ -10,8 +9,12 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/routes.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
+import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
+import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/quiz/widgets/quiz_board_grid.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_launch_player.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,6 +41,23 @@ void main() {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+
+    // The Millionaire reads its saved run through path_provider. A phone has
+    // that plugin; this harness does not, and without an answer the mode shows
+    // its "questions not ready" screen - a harness fault that a video would
+    // report as an app state. The channel is answered with a temp directory, the
+    // same way millionaire_mode_test points the store at one.
+    final Directory savedRun = Directory.systemTemp.createTempSync('walk_store');
+    const MethodChannel pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    final TestDefaultBinaryMessenger messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(pathProvider, (MethodCall call) async => savedRun.path);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(pathProvider, null);
+      if (savedRun.existsSync()) {
+        savedRun.deleteSync(recursive: true);
+      }
+    });
 
     final Directory out = Directory('build/video');
     if (out.existsSync()) {
@@ -99,47 +119,73 @@ void main() {
     await frames(45);
     // 2. into the quiz
     await tapText('كويز العيلة', settle: 30);
-    // 3. the start button lives at the foot of the setup screen, below the fold:
-    // scroll to it the way a player would, then press it.
-    await tester.scrollUntilVisible(find.textContaining('يلا نبدأ').first, 240,
-        scrollable: find.byType(Scrollable).last, maxScrolls: 20);
-    await frames(18);
+    // 3. start the night. The start bar is pinned to the foot of the screen, so
+    // nothing has to be scrolled into reach to press it.
     final Finder start = find.textContaining('يلا نبدأ');
-    if (start.evaluate().isNotEmpty) {
-      await tester.tap(start.first, warnIfMissed: false);
-      await frames(36);
-    } else {
-      debugPrint('WALK no start button');
+    expect(start, findsWidgets, reason: 'the start bar is not on the screen');
+    await tester.tapAt(tester.getCenter(start.first));
+    await frames(30);
+
+    // The game opens with the launch intro, which is pushed over the board as an
+    // opaque route: the board is not in the tree until it finishes and pops
+    // itself. Capturing the intro is part of the walk; waiting for it is not
+    // optional, because everything after this frame depends on it being gone.
+    int waited = 0;
+    while (find.byType(QuizLaunchPlayer).evaluate().isNotEmpty && waited < 40) {
+      await frames(3);
+      waited += 1;
     }
-    // 4. a cell on the board: the tiles are InkWells inside the grid
+    expect(find.byType(QuizLaunchPlayer), findsNothing, reason: 'the launch intro never finished');
+    await frames(12);
+    expect(find.byType(QuizBoardGrid), findsOneWidget, reason: 'the board never arrived after the intro');
+    // The board is a beat of the night, not a transition: hold it long enough to
+    // be read before the first cell is tapped.
+    await frames(18);
+
+    // 4. a cell on the board, tapped at its own centre
     final Finder tiles = find.descendant(
       of: find.byType(QuizBoardGrid),
       matching: find.byType(InkWell),
     );
-    if (tiles.evaluate().isNotEmpty) {
-      await tester.tap(tiles.first, warnIfMissed: false);
-      await frames(36);
-    } else {
-      debugPrint('WALK no board tiles');
-    }
+    expect(tiles, findsWidgets, reason: 'the board grid has no tappable tiles');
+    await tester.tap(tiles.first);
+    await frames(30);
+
     // 5. the question: pick an answer, then capture the locked state
     await tester.tapAt(const Offset(206, 600));
     await frames(30);
     await tester.tapAt(const Offset(206, 830));
     await frames(30);
 
-    // 6. back out and into the Millionaire, whose start button is on screen
+    // 6. back out to the top. The walk ends where it began, on the home
+    // screen, so the last frame is a screen the family will actually live in
+    // rather than a mode's placeholder.
     final NavigatorState nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     nav.pop();
-    await frames(20);
-    await tapText('مسابقات المليونير', settle: 26);
-    await tapText('ابدأ اللعب', settle: 24);
-    // 7. back to the top
-    final Finder back = find.byTooltip('رجوع');
-    if (back.evaluate().isNotEmpty) {
-      await tester.tap(back.first, warnIfMissed: false);
-      await frames(25);
+    await frames(24);
+    expect(find.textContaining('ليلة الألعاب'), findsWidgets,
+        reason: 'the walk did not come back to the home screen');
+    await frames(16);
+
+    // 7. the Millionaire, which is a mode on the same home screen. Its start
+    // screen takes a name and its own run has to appear, so a mode that cannot
+    // start fails here instead of becoming a frame nobody questions.
+    await tapText('مسابقات المليونير', settle: 24);
+    final Finder name = find.byType(TextField);
+    if (name.evaluate().isNotEmpty) {
+      await tester.enterText(name.first, 'يوسف');
+      await frames(9);
     }
+    await tapText(MillionaireStrings.start, settle: 30);
+    expect(find.byType(MillionaireQuestionScreen), findsOneWidget,
+        reason: 'the Millionaire did not start a run');
+    await frames(21);
+    nav.pop();
+    await frames(24);
+    expect(find.textContaining('ليلة الألعاب'), findsWidgets,
+        reason: 'the walk did not come back to the home screen');
+    await frames(15);
+
     debugPrint('WALK captured $shot frames');
     expect(shot, greaterThan(30));
   }, tags: 'capture');
