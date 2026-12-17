@@ -437,8 +437,19 @@ Future<AuditFrame> captureSurface(
     final bool smallPainter = (widget is CustomPaint || widget is Icon) &&
         object.size.width <= 320 &&
         object.size.height <= 320;
-    final bool content =
-        widget is RichText || widget is Image || _isTapTarget(widget) || smallPainter;
+    // A painted surface is content too. The team pills are Containers with a
+    // fill and a border, and no text or tap target of their own beyond the
+    // label inside: measuring only the label left the pill boxes out of the
+    // map, so a gap that the eye reads as 8 px was reported as 24.5. A box
+    // that fills nearly the whole screen is the room's background, not content.
+    final bool roomBackground =
+        object.size.width >= width * 0.9 && object.size.height >= height * 0.9;
+    final bool painted = !roomBackground && _paintsSurface(widget);
+    final bool content = widget is RichText ||
+        widget is Image ||
+        _isTapTarget(widget) ||
+        smallPainter ||
+        painted;
     if (!content) {
       continue;
     }
@@ -582,4 +593,27 @@ void resetAuditView(WidgetTester tester) {
   tester.view.resetPhysicalSize();
   tester.view.resetDevicePixelRatio();
   tester.platformDispatcher.clearTextScaleFactorTestValue();
+}
+
+/// Whether a widget paints a visible box of its own: a fill that is not
+/// transparent, or a border. A plain Container with no decoration does not.
+bool _paintsSurface(Widget widget) {
+  Decoration? decoration;
+  if (widget is DecoratedBox) {
+    decoration = widget.decoration;
+  } else if (widget is Material) {
+    if (widget.type == MaterialType.transparency) {
+      return false;
+    }
+    if ((widget.color ?? const Color(0x00000000)).a == 0) {
+      return false;
+    }
+    return true;
+  }
+  if (decoration is! BoxDecoration) {
+    return false;
+  }
+  final bool hasBorder = decoration.border != null && decoration.border!.isUniform;
+  final Color? fill = decoration.color;
+  return hasBorder || (fill != null && fill.a > 0);
 }

@@ -211,6 +211,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           children: <Widget>[
             QuizSlimScoreBar(game: game),
             SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
+            _headerBlock(context, current, compact),
+            SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
             Expanded(
               child: Stack(
                 children: <Widget>[
@@ -246,7 +248,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                               // place on this screen where empty space belongs to
                               // something - instead of a gap between the reveal
                               // button and the lifelines below it.
-                              mainAxisAlignment: MainAxisAlignment.end,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
                                 _card(context, current, compact),
@@ -328,17 +330,19 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     );
   }
 
-  Widget _card(BuildContext context, QuizCurrent current, bool compact) {
-    final Question question = current.question;
+  /// The header block: what the question is, what it is worth, whose turn it
+  /// is and how long is left. One block at the top of the screen, because they
+  /// are one thought - and because they were two blocks with 170 px of nothing
+  /// between them when the timer lived inside the card.
+  Widget _headerBlock(BuildContext context, QuizCurrent current, bool compact) {
     final QuizTeam team = game.team(current.team);
-    final QuizCategoryStyle style = QuizCategoryStyle.of(question.category);
-
+    final QuizCategoryStyle style = QuizCategoryStyle.of(current.question.category);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
           children: <Widget>[
-            _categoryChip(style, QuizCategoryTable.labelFor(question.category), compact: compact),
+            _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: compact),
             SizedBox(width: compact ? AppSpacing.xs : AppSpacing.sm),
             // The dots are decoration; in compact the points pill already says
             // which tier this is, and the row has no room for both.
@@ -370,7 +374,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         if (!compact) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // The ring is 96 tall and the line beside it is one line: level them
+            // on the middle, or the team's name floats at the top of a column
+            // of nothing.
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Expanded(child: _whoLine(current, team, compact: false)),
               ...<Widget>[
@@ -387,6 +394,16 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             ],
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _card(BuildContext context, QuizCurrent current, bool compact) {
+    final Question question = current.question;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
         if (!compact) ...<Widget>[
           const SizedBox(height: AppSpacing.xs),
           Text(
