@@ -199,7 +199,11 @@ void main() {
     final int first = _segment == 'after' ? installedFrom : 0;
     final int last = _segment == 'after' ? timeline.length : installedFrom;
 
-    Directory(_frameDir).createSync(recursive: true);
+    // Only touch the disk when a directory was asked for: on a plain
+    // `flutter test` there is no FRAME_DIR, and creating '' throws.
+    if (_frameDir.isNotEmpty) {
+      Directory(_frameDir).createSync(recursive: true);
+    }
     final RenderRepaintBoundary boundary =
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
 

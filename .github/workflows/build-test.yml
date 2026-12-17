@@ -8,6 +8,11 @@ name: build-test
 # The release workflow is deliberately not used for this. It unpacks the release
 # keystore and refuses to build without it, which is right for a release and
 # wrong for a check.
+#
+# Two jobs, on purpose. "does the suite pass" and "does the APK build" are two
+# separate answers, and one must not be able to hide the other: the first run of
+# this workflow went red in the tests, which skipped the build, so a red test
+# left no Android answer at all. `build` now runs whatever the tests did.
 
 on:
   workflow_dispatch:
@@ -18,7 +23,7 @@ permissions:
   contents: read
 
 jobs:
-  build-test:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,18 +65,46 @@ jobs:
           fi
           exit $STATUS
 
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-${{ github.sha }}
+          path: test-report.json
+          if-no-files-found: warn
+
+  build:
+    # The Android answer, independent of the test answer.
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
       - name: Build the debug APK
         # Debug, not release: a release build without the real keystore is a
         # debug-signed file that every installed phone rejects, and building one
         # here would be a lie about what the pipeline can produce.
         run: flutter build apk --debug
 
-      - name: Keep the APK and the test report
+      - name: Keep the APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-test-${{ github.sha }}
-          path: |
-            build/app/outputs/flutter-apk/app-debug.apk
-            test-report.json
+          name: debug-apk-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: warn
