@@ -44,13 +44,41 @@ class BankImageResolver implements BankImages {
     };
   }
 
+  /// The refs the pack holds, read from the directory once.
+  ///
+  /// [has] is asked from `build`, and a `File.existsSync` per question per
+  /// rebuild is a disk call in the frame path. A pack's contents are fixed once
+  /// it is installed, so one listing is the whole truth for the life of this
+  /// resolver; the listing is taken on the first question that needs it, not at
+  /// construction, so building the resolver stays cheap.
+  Set<String>? _packRefs;
+
+  Set<String> get _refs {
+    final Set<String>? known = _packRefs;
+    if (known != null) {
+      return known;
+    }
+    final Directory? root = packImageRoot;
+    final Set<String> scanned = <String>{};
+    if (root != null && root.existsSync()) {
+      for (final FileSystemEntity entity in root.listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.webp')) {
+          continue;
+        }
+        final String path = entity.path;
+        final int cut = path.lastIndexOf('.webp');
+        scanned.add(path.substring(root.path.length + 1, cut));
+      }
+    }
+    return _packRefs = scanned;
+  }
+
   File? _packFile(String ref) {
     final Directory? root = packImageRoot;
-    if (root == null) {
+    if (root == null || !_refs.contains(ref)) {
       return null;
     }
-    final File file = File('${root.path}/$ref.webp');
-    return file.existsSync() ? file : null;
+    return File('${root.path}/$ref.webp');
   }
 
   @override

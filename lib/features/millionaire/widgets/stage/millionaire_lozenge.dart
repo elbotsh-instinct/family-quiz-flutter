@@ -311,7 +311,7 @@ class _LozengeBevel extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Path path = const LozengeShape().getClip(size);
+    final Path path = LozengeShape(point: point).getClip(size);
     final Rect bounds = Offset.zero & size;
     canvas.drawPath(
       path,
@@ -340,5 +340,6 @@ class _LozengeBevel extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LozengeBevel old) => old.rim != rim || old.raised != raised;
+  bool shouldRepaint(_LozengeBevel old) =>
+      old.point != point || old.rim != rim || old.raised != raised;
 }

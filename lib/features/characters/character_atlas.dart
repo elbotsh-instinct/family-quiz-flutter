@@ -98,9 +98,14 @@ class CharacterAtlas {
 
 /// Decodes atlases once and keeps them.
 class CharacterAtlasCache {
-  CharacterAtlasCache();
+  CharacterAtlasCache({Future<ui.Image> Function(CharacterId id)? decodeImage})
+    : _decodeImage = decodeImage ?? _decodeAsset;
 
   static final CharacterAtlasCache instance = CharacterAtlasCache();
+
+  /// How a character's pixels are produced. The real one decodes the bundled
+  /// asset; a test hands in its own so it can count decodes and hold an image.
+  final Future<ui.Image> Function(CharacterId id) _decodeImage;
 
   final Map<CharacterId, CharacterAtlas> _loaded = <CharacterId, CharacterAtlas>{};
   final Map<CharacterId, Future<CharacterAtlas>> _inFlight =
@@ -110,17 +115,34 @@ class CharacterAtlasCache {
 
   bool get isEmpty => _loaded.isEmpty;
 
+  /// The atlas for [id], decoded at most once even when two screens ask at the
+  /// same time. The second caller waits on the first decode instead of starting
+  /// a second one: two decodes of one file is two `ui.Image`s, and only one of
+  /// them can live in [_loaded] - the other is GPU memory nothing can free.
   Future<CharacterAtlas> load(CharacterId id) {
     final CharacterAtlas? ready = _loaded[id];
     if (ready != null) {
       return Future<CharacterAtlas>.value(ready);
     }
-    final Future<CharacterAtlas> pending = _decode(id).then((CharacterAtlas atlas) {
+    final Future<CharacterAtlas>? pending = _inFlight[id];
+    if (pending != null) {
+      return pending;
+    }
+    final Future<CharacterAtlas> shared = _decode(id).then((CharacterAtlas atlas) {
       _loaded[id] = atlas;
       return atlas;
     });
-    _inFlight[id] = pending;
-    return pending.whenComplete(() => _inFlight.remove(id));
+    _inFlight[id] = shared;
+    final Future<CharacterAtlas> settled = shared.whenComplete(() {
+      // Only this decode clears its own slot: a later load that already replaced
+      // it must not be removed by a slow predecessor finishing.
+      // removeWhere, not remove: the map holds futures and this call must not
+      // look like one more future to wait on.
+      _inFlight.removeWhere(
+        (CharacterId key, Future<CharacterAtlas> value) => identical(value, shared),
+      );
+    });
+    return settled;
   }
 
   Future<void> preload(Iterable<CharacterId> ids) async {
@@ -142,16 +164,32 @@ class CharacterAtlasCache {
     if (!id.hasAtlas) {
       throw MissingCharacterAtlas(id);
     }
+    final ui.Image image = await _decodeImage(id);
+    try {
+      return CharacterAtlas(
+        id: id,
+        image: image,
+        geometry: AtlasGeometry.forSize(id, image.width, image.height),
+      );
+    } on Object {
+      // A file that is not one of the two grids has no atlas to hand back, and
+      // the image it was decoded into is already allocated: disposing here is
+      // the only place that can free it.
+      image.dispose();
+      rethrow;
+    }
+  }
+
+  static Future<ui.Image> _decodeAsset(CharacterId id) async {
     final ByteData data = await rootBundle.load(id.atlasAsset);
     final ui.Codec codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
-    final ui.FrameInfo frame = await codec.getNextFrame();
-    final ui.Image image = frame.image;
-    return CharacterAtlas(
-      id: id,
-      image: image,
-      geometry: AtlasGeometry.forSize(id, image.width, image.height),
-    );
+    try {
+      final ui.FrameInfo frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec.dispose();
+    }
   }
 }

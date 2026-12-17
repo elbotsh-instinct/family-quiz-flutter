@@ -32,8 +32,9 @@ class MillionaireEndScreen extends StatefulWidget {
   final VoidCallback onPlayAgain;
   final VoidCallback onExit;
 
-  /// The show's sound. Silent until core has audio; the cue is called here so
-  /// the end of a run has its own sound the day the player lands.
+  /// The show's sound. The ending cue belongs to this screen and nowhere else:
+  /// the question screen hands the run over the moment it finishes, so a cue
+  /// played there lands on top of this one.
   final MillionaireSfx? sfx;
 
   @override

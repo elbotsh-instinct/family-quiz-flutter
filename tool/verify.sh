@@ -75,7 +75,9 @@ rm -f "$CLAIMED" "$EXPECTED"
 
 # --- analyze -----------------------------------------------------------------
 echo '== analyze'
-flutter analyze || { echo 'VERDICT      FAILED: analyze'; exit 1; }
+# The flags analysis_options.yaml promises, so the file that says "the gate runs
+# it with --fatal-infos --fatal-warnings" is telling the truth.
+flutter analyze --fatal-infos --fatal-warnings || { echo 'VERDICT      FAILED: analyze'; exit 1; }
 
 REPORTS=$(mktemp -d)
 trap 'rm -rf "$REPORTS"' EXIT
