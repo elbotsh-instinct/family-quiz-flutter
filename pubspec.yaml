@@ -79,6 +79,14 @@ flutter:
           weight: 600
         - asset: assets/fonts/Cairo-800.ttf
           weight: 800
+    # Noto Naskh Arabic: fallback only. Cairo and Baloo carry no glyph for
+    # U+FDFA (the ﷺ ligature), and a missing glyph draws as an empty box. This
+    # family is never primary; it answers only for characters the two above do
+    # not have, so the look of every other glyph is unchanged.
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-400.ttf
+          weight: 400
     # Baloo Bhaijaan 2: display / titles only. Rounded and warm, and it shapes
     # Arabic joins cleanly at large sizes (Reem Kufi did not — the ع and ي
     # collided in "العيلة").

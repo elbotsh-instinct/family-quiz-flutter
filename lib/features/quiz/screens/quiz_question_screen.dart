@@ -1006,6 +1006,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             '+${arabicDigits('${current.challengePoints}')}',
             style: AppTypeSnap.of(AppTypography.textTheme.displayMedium)?.copyWith(
               fontFamily: AppFonts.body,
+              fontFamilyFallback: AppFonts.fallback,
               fontSize: roomy ? AppType.display : AppType.question,
               height: AppType.heightOf(roomy ? AppType.display : AppType.question),
               color: AppColors.warning,
@@ -1061,6 +1062,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 // far side of a table.
                 style: AppTypeSnap.of(AppTypography.textTheme.displayMedium)?.copyWith(
                   fontFamily: AppFonts.body,
+                  fontFamilyFallback: AppFonts.fallback,
                   // 40 on a tall phone, 24 on a short one. At 32 the panel was
                   // mostly empty green with a word in it: the space was painted
                   // rather than used. 40 is the display rung and it holds a

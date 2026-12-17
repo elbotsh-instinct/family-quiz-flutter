@@ -76,6 +76,7 @@ class InfoPill extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: 'Cairo',
+              fontFamilyFallback: AppFonts.fallback,
               fontSize: AppTypeSize.tinyPlus,
               height: 1.4,
               fontWeight: FontWeight.w600,
