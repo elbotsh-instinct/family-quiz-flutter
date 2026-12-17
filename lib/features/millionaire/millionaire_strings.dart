@@ -22,8 +22,13 @@ abstract final class MillionaireStrings {
 
   // ---- start
   static const String startTitle = 'من سيربح المليون؟';
+  // «نقطتين», not «تلات نقاط»: the ladder marks two havens and the engine pays
+  // two. kMillionaireSafeRungs is {5, 10, 15} and 15 is the top rung - reaching
+  // it is winning, not falling back to it - so a run can only ever be caught by
+  // 32,000 or 1,000. The sentence said three, the picture under it said two, and
+  // the engine paid two. A test holds the three together now.
   static const String startBody =
-      '15 سؤال، تلات نقاط أمان، وسلّم واحد. لو غلطت بتنزل لأقرب نقطة أمان.';
+      '15 سؤال، نقطتين أمان، وسلّم واحد. لو غلطت بتنزل لأقرب نقطة أمان.';
   static const String nameLabel = 'اكتب اسمك';
   static const String namePlaceholder = 'مثال: يوسف';
   static const String nameHint = 'لو سيبت الاسم فاضي هنندهك «بطلنا».';
