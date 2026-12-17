@@ -27,6 +27,12 @@ import 'package:material_ui/material_ui.dart';
 /// The screen owns the lock and the reveal choreography and nothing else. The
 /// run itself is [MillionaireGame]: it decides what a pick, a lock and a reveal
 /// mean, and this screen only decides how they look and how long they take.
+/// The gap between the medals row and the bottom of the screen, above whatever
+/// the system reserves for itself.
+const double kMillionaireMedalsGap = 34;
+
+/// Where the medals row and the confirm bubble start on the left, clear of the
+/// ladder rail.
 class MillionaireQuestionScreen extends StatefulWidget {
   const MillionaireQuestionScreen({super.key, required this.game, this.sfx});
 
@@ -115,7 +121,6 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   /// What the host is saying about the lifeline that was just spent. Null when
   String? _hostLine;
   String? _lastQuestionId;
-  bool _banked = false;
   int? _climbFrom;
   int? _climbTo;
   int? _lastChosen;
@@ -138,6 +143,14 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _lastQuestionId = _game.question?.id;
     _lastChosen = _game.chosen;
     _lastPhase = _game.phase;
+    // A run restored in the silence has no phase change left to hear: the reveal
+    // is scheduled by the transition into `locked`, and a screen built on a run
+    // that is already locked never sees that transition, so the question stood
+    // there with the plates dead and nothing on the way. The beat starts from the
+    // state here instead of from the change.
+    if (_game.phase == MillionairePhase.locked) {
+      _beginLockedBeat();
+    }
     _sfx.play(MillionaireCue.questionIn);
     _bars.addStatusListener(_onBarsDone);
     _game.addListener(_onGameChanged);
@@ -235,18 +248,24 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
         _bubble.status != AnimationStatus.forward) {
       _bubble.forward();
     }
-    if (phase == MillionairePhase.finished && !_banked) {
-      _banked = true;
-      _sfx.play(MillionaireCue.bank);
-    }
-    if (phase == MillionairePhase.locked && _silenceTimer == null && !_revealing) {
-      _bubble.reverse();
-      _dim.forward();
-      _breathe.repeat(reverse: true);
-      _beat.repeat();
-      _silenceTimer = Timer(MillionaireTiming.silence, _startReveal);
+    if (phase == MillionairePhase.locked) {
+      _beginLockedBeat();
     }
     setState(() {});
+  }
+
+  /// The silence: the room dims, the host leans in, the heartbeat starts, and the
+  /// answer turns on its own. Reached from the transition into `locked` and from
+  /// a screen built on a run that is already locked.
+  void _beginLockedBeat() {
+    if (_silenceTimer != null || _revealing) {
+      return;
+    }
+    _bubble.reverse();
+    _dim.forward();
+    _breathe.repeat(reverse: true);
+    _beat.repeat();
+    _silenceTimer = Timer(MillionaireTiming.silence, _startReveal);
   }
 
   void _resetBeats() {
@@ -846,7 +865,11 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       Positioned(
         left: contentLeft,
         right: 12,
-        bottom: 34,
+        // The medals sit a fixed gap above the bottom edge of the screen, and the
+        // gesture bar is not part of that edge: 34 was standing in for the inset,
+        // which is right on a device with none and puts the row under the bar on
+        // every phone that has one.
+        bottom: MediaQuery.viewPaddingOf(context).bottom + kMillionaireMedalsGap,
         child: _game.phase == MillionairePhase.revealed && _game.isCorrect
             ? Row(
                 children: <Widget>[

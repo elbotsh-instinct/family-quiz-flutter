@@ -282,11 +282,7 @@ class ContentPackStore {
       if (!file.isFile) {
         continue;
       }
-      final String name = file.name;
-      if (name.contains('..') || name.startsWith('/')) {
-        throw ContentPackException('مسار مرفوض جوه المحتوى: $name');
-      }
-      final File target = File('${staging.path}/$name');
+      final File target = _entryTarget(staging, file.name);
       await target.parent.create(recursive: true);
       await target.writeAsBytes(file.content as List<int>);
     }
@@ -382,4 +378,29 @@ class ContentPackStore {
       await _activeFile.delete();
     }
   }
+  /// The file a zip entry names inside [root], or an exception when the name
+  /// would land anywhere else.
+  ///
+  /// An entry name is text the pack's author chose, so it is treated as a path
+  /// that has to stay inside the staging directory rather than as a string that
+  /// must not contain a particular pair of characters: `a..b.webp` is a name a
+  /// pack may legitimately use, and `..\..\x` is not, whatever separator the
+  /// reader happens to run on.
+  File _entryTarget(Directory root, String name) {
+    final bool absolute = name.startsWith('/') || name.startsWith(r'\');
+    final bool windowsDrive = RegExp(r'^[A-Za-z]:').hasMatch(name);
+    final bool windowsSeparator = name.contains(r'\');
+    final List<String> segments = name.split('/');
+    final bool climbs = segments.any((String part) => part == '..' || part == '.');
+    if (name.isEmpty || absolute || windowsDrive || windowsSeparator || climbs) {
+      throw ContentPackException('مسار مرفوض جوه المحتوى: $name');
+    }
+    final String prefix = root.path.endsWith('/') ? root.path : '${root.path}/';
+    final File target = File('$prefix$name');
+    if (!target.path.startsWith(prefix)) {
+      throw ContentPackException('مسار مرفوض جوه المحتوى: $name');
+    }
+    return target;
+  }
+
 }
