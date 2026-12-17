@@ -342,11 +342,29 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       children: <Widget>[
         Row(
           children: <Widget>[
-            _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: compact),
+            // The tier dots are not decoration and not a copy of the points:
+            // the points pill shows what the question is worth *now*, which
+            // halves with «اختيارات» and drops 5 with a hint, so a 30-point
+            // question that has been halved and hinted reads 10 and the tier is
+            // gone. The dots say the tier itself. They are on both sizes; in
+            // compact they sit under the category chip, in the column the ring
+            // already makes tall, so they cost no height there.
+            if (compact)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: true),
+                  const SizedBox(height: 3),
+                  _difficultyDots(current.tier.index),
+                ],
+              )
+            else ...<Widget>[
+              _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: false),
+              const SizedBox(width: AppSpacing.sm),
+              _difficultyDots(current.tier.index),
+            ],
             SizedBox(width: compact ? AppSpacing.xs : AppSpacing.sm),
-            // The dots are decoration; in compact the points pill already says
-            // which tier this is, and the row has no room for both.
-            if (!compact) _difficultyDots(current.tier.index),
             if (compact)
               Expanded(
                 child: Padding(
