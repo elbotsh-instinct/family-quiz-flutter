@@ -971,8 +971,13 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 // far side of a table.
                 style: AppTypography.textTheme.displayMedium?.copyWith(
                   fontFamily: AppFonts.body,
-                  fontSize: roomy ? AppType.screenTitle : AppType.question,
-                  height: AppType.heightOf(roomy ? AppType.screenTitle : AppType.question),
+                  // 40 on a tall phone, 24 on a short one. At 32 the panel was
+                  // mostly empty green with a word in it: the space was painted
+                  // rather than used. 40 is the display rung and it holds a
+                  // sentence at 412; a short phone keeps 24 because the band
+                  // there is 241 px and the card has to stay inside it.
+                  fontSize: roomy ? AppType.display : AppType.question,
+                  height: AppType.heightOf(roomy ? AppType.display : AppType.question),
                   color: AppColors.cream,
                   fontWeight: FontWeight.w800,
                 ),
