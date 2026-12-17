@@ -133,13 +133,16 @@ class CharacterAtlasCache {
       return atlas;
     });
     _inFlight[id] = shared;
-    return shared.whenComplete(() {
+    final Future<CharacterAtlas> settled = shared.whenComplete(() {
       // Only this decode clears its own slot: a later load that already replaced
       // it must not be removed by a slow predecessor finishing.
-      if (identical(_inFlight[id], shared)) {
-        _inFlight.remove(id);
-      }
+      // removeWhere, not remove: the map holds futures and this call must not
+      // look like one more future to wait on.
+      _inFlight.removeWhere(
+        (CharacterId key, Future<CharacterAtlas> value) => identical(value, shared),
+      );
     });
+    return settled;
   }
 
   Future<void> preload(Iterable<CharacterId> ids) async {

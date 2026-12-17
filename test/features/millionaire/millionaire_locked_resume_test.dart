@@ -96,4 +96,4 @@ void main() {
     );
     expect(sfx.cues, contains(MillionaireCue.reveal), reason: 'and the beat really ran');
   });
-
+}

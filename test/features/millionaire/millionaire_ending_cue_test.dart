@@ -46,7 +46,7 @@ class _Recorder implements MillionaireSfx {
 
 /// The ending cue belongs to the end screen.
 ///
-/// The mode hands a finished run straight to [MillionaireEndScreen], which plays
+/// The mode hands a finished run straight to MillionaireEndScreen, which plays
 /// the cue for the outcome it actually is: applause for a win or a walk, the
 /// sting for a fall. The question screen used to play `bank` on every ending -
 /// applause on a fall - and then the end screen played its own cue on top of it.
@@ -58,6 +58,14 @@ void main() {
     await CharacterAtlasCache.instance.preload(<CharacterId>[CharacterId.host]);
     bank = MillionaireBank.parse(File(kMillionaireBankAsset).readAsStringSync());
   });
+
+  Future<void> runTheBeat(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(MillionaireTiming.silence);
+    await tester.pump(MillionaireTiming.flash);
+    await tester.pump(MillionaireTiming.wrongHold + MillionaireTiming.revealHold);
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 
   testWidgets('a run that finishes on screen plays no ending cue here', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(412, 915) * 2;
@@ -84,5 +92,4 @@ void main() {
     // of that one, and on a fall it is the wrong sound altogether.
     expect(sfx.cues, isNot(contains(MillionaireCue.bank)));
   });
-}
 }
