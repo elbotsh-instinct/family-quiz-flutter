@@ -1014,15 +1014,33 @@ class QuizGame extends ChangeNotifier {
     }
   }
 
-  bool restore(QuizSnapshot saved) {
-    if (saved.bankVersion != bank.version ||
-        saved.teams.length > 2 ||
+  /// Whether this night can still be played on this bank.
+  ///
+  /// The bank version is not the question. It moves with almost every release
+  /// (v528 shipped 0.1.22, v529 shipped 0.2.0), so a night written by the
+  /// previous build is the ordinary update, not a file from another game. What
+  /// decides is whether anything of the night is still here: a category the bank
+  /// no longer carries is dropped by name, and a question it no longer has
+  /// leaves the board standing. Only a night with nothing left is refused, and
+  /// the screen that offers it is expected to say so instead of showing nothing.
+  static bool canRestore(QuestionBank bank, QuizSnapshot saved) {
+    if (saved.teams.length > 2 ||
         saved.log.any(
           (QuizLogEntry entry) =>
               entry.team < 0 ||
               entry.team > 1 ||
               (entry.stealTeam != null && entry.stealTeam != 0 && entry.stealTeam != 1),
         )) {
+      return false;
+    }
+    final Set<String> available = <String>{
+      for (final BankCategory category in bank.categories) category.name,
+    };
+    return saved.categories.any(available.contains);
+  }
+
+  bool restore(QuizSnapshot saved) {
+    if (!canRestore(bank, saved)) {
       return false;
     }
     final Set<String> available = <String>{

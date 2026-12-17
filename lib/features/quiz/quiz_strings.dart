@@ -9,6 +9,14 @@ import 'package:family_quiz/core/l10n/numbers.dart';
 abstract final class QuizStrings {
   // ---- setup
   static const String setupTitle = 'الليلة نلعب إيه؟';
+
+  /// A saved night the bank can no longer open. It is shown where the night was
+  /// offered, not after a tap: the family is told why the card is not a night
+  /// they can continue, and offered the only thing left to do.
+  static const String resumeGoneTitle = 'السهرة المحفوظة مش هينفع نكملها';
+  static const String resumeGoneBody = 'أسئلتها اتغيّرت في النسخة الجديدة.';
+  static const String resumeGoneAction = 'ابدأ سهرة جديدة';
+  static const String resumeGoneToast = 'السهرة المحفوظة مش هينفع نكملها. ابدأ سهرة جديدة.';
   static const String categoriesTitle = 'التصنيفات';
 
   /// Arabic counted noun for «تصنيف»: singular, dual, the 3-10 plural, then the

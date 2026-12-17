@@ -132,6 +132,16 @@ class _QuizRootState extends State<QuizRoot> with WidgetsBindingObserver {
     if (resume != null) {
       _introPlayed = _game!.restore(resume);
       _savedLogLength = _game!.log.length;
+      if (!_introPlayed) {
+        // The card offered a night this build cannot open. Landing the family on
+        // a fresh board with no word about the night they left is the same
+        // silence as losing it, so say it once, after the first frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _showToast(QuizStrings.resumeGoneToast);
+          }
+        });
+      }
     }
     _game!.addListener(_onGameChanged);
     _syncClock();
