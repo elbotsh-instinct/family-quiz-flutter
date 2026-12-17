@@ -864,32 +864,6 @@ class MillionaireExplainStage extends StatelessWidget {
                       ),
                     ),
                   ),
-                // The gap between the two stations, said out loud: the rungs
-                // between them are the thing that is not safe, and four is what
-                // there are (٦ to ٩). It sits in the column between the plates,
-                // where the emptiness was.
-                Positioned(
-                  top: topOf(10) + rowH * 2.1,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: _at(
-                        MillionaireExplainBeats.tenth + 0.3,
-                        MillionaireExplainBeats.tenth + 0.8,
-                      ),
-                      child: Text(
-                        '٤ أسئلة بلا محطة',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.textTheme.labelSmall?.copyWith(
-                          fontSize: AppTypeSize.tiny * s,
-                          color: MillionairePalette.dim,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
               ],
             );
           },

@@ -80,23 +80,54 @@ Future<(Uint8List, int, int)> _pixels(WidgetTester tester) async {
   return (bytes, w, h);
 }
 
-bool _rowMatches(Uint8List a, Uint8List b, int width, int y) {
-  final int start = y * width * 4;
-  for (int i = start; i < start + width * 4; i++) {
-    if (a[i] != b[i]) {
-      return false;
-    }
-  }
-  return true;
+/// What a row is, and why there are three numbers.
+///
+/// `bare` is main's rule: a row is bare when every pixel of it matches the room.
+/// It is kept because 50 of 867 was counted that way, and dropping it would make
+/// the two trees incomparable.
+///
+/// It is also not enough on this piece, and that is the finding. A row with the
+/// ladder on its left edge and the host on its right edge counts as content from
+/// edge to edge, however empty the middle is - so a frame with a third of its
+/// area bare measured 12.9%. `most` is the same scan with a row allowed 10% of
+/// differing pixels, and `area` is the plain question the eye asks: what share
+/// of the stage's pixels match the room. A piece can pass the first and fail the
+/// second, and the second is the one a family sees.
+class _Bare {
+  const _Bare(this.rows, this.longest, this.most, this.area);
+
+  /// Rows identical to the room, edge to edge (main's rule).
+  final int rows;
+
+  /// Longest run of those rows.
+  final int longest;
+
+  /// Rows that are at least 90% room.
+  final int most;
+
+  /// Share of the stage's pixels that are room.
+  final double area;
 }
 
-/// Bare rows and the longest bare run, against [reference].
-(int, int) _measure(Uint8List frame, Uint8List reference, int width, int height) {
+_Bare _measure(Uint8List frame, Uint8List reference, int width, int height) {
   int bare = 0;
   int run = 0;
   int longest = 0;
+  int most = 0;
+  int samePixels = 0;
+  final int rowBytes = width * 4;
   for (int y = 0; y < height; y++) {
-    if (_rowMatches(frame, reference, width, y)) {
+    int differing = 0;
+    final int start = y * rowBytes;
+    for (int i = start; i < start + rowBytes; i += 4) {
+      if (frame[i] != reference[i] ||
+          frame[i + 1] != reference[i + 1] ||
+          frame[i + 2] != reference[i + 2]) {
+        differing++;
+      }
+    }
+    samePixels += width - differing;
+    if (differing == 0) {
       bare++;
       run++;
       if (run > longest) {
@@ -105,8 +136,11 @@ bool _rowMatches(Uint8List a, Uint8List b, int width, int y) {
     } else {
       run = 0;
     }
+    if (differing <= width ~/ 10) {
+      most++;
+    }
   }
-  return (bare, longest);
+  return _Bare(bare, longest, most, samePixels / (width * height));
 }
 
 void main() {
@@ -124,7 +158,40 @@ void main() {
     return _pixels(tester);
   }
 
+  // Warm the image cache before any measurement.
+  //
+  // The studio's wall is an Image.asset, and it decodes during the runAsync
+  // capture and not before it: the first pump of a file draws a floor with no
+  // wall on it. A reference taken on that pump has no wall, and then every wall
+  // row of every frame after it differs from the reference and is counted as
+  // content - which is how a frame with a third of the screen empty measured
+  // 12.5% bare. Two throwaway shots leave the cache hot for both sides.
+  Future<void> warm(WidgetTester tester) async {
+    await shot(
+      tester,
+      MillionaireExplainStage(
+        seconds: 0,
+        title: 'مسابقات المليونير',
+        accent: AppColors.brass,
+        sentence: '',
+        sentenceIndex: 0,
+        bare: true,
+      ),
+    );
+    await shot(
+      tester,
+      MillionaireExplainStage(
+        seconds: 0,
+        title: 'مسابقات المليونير',
+        accent: AppColors.brass,
+        sentence: '',
+        sentenceIndex: 0,
+      ),
+    );
+  }
+
   testWidgets('quiz explainer: bare rows', (WidgetTester tester) async {
+    await warm(tester);
     final List<String> clauses = QuizExplainCaption.clausesOf(<String>[QuizStrings.explainer]);
     String line(double at) =>
         clauses[QuizExplainCaption.indexAt(at).clamp(0, clauses.length - 1)];
@@ -144,6 +211,8 @@ void main() {
 
     int bareTotal = 0;
     int bareZeroRef = 0;
+    int mostTotal = 0;
+    double areaTotal = 0;
     int moments = 0;
     int worst = 0;
     double worstAt = 0;
@@ -170,33 +239,41 @@ void main() {
         ),
       );
       expect((w, h), (zw, zh));
-      final (int bare, int longest) = _measure(frame, room, w, h);
-      final (int bare0, _) = _measure(frame, zeroRef, w, h);
-      bareTotal += bare;
-      bareZeroRef += bare0;
+      final _Bare m = _measure(frame, room, w, h);
+      final _Bare m0 = _measure(frame, zeroRef, w, h);
+      bareTotal += m.rows;
+      bareZeroRef += m0.rows;
+      mostTotal += m.most;
+      areaTotal += m.area;
       moments++;
-      if (bare > worst) {
-        worst = bare;
+      if (m.rows > worst) {
+        worst = m.rows;
         worstAt = at;
       }
-      debugPrint('BARE quiz t=${at.toStringAsFixed(2)} rows=$bare of $h '
-          '(${(bare / h * 100).toStringAsFixed(1)}%) longest=$longest '
-          'zeroRef=$bare0');
+      debugPrint('BARE quiz t=${at.toStringAsFixed(2)} rows=${m.rows} of $h '
+          '(${(m.rows / h * 100).toStringAsFixed(1)}%) most=${m.most} '
+          'area=${(m.area * 100).toStringAsFixed(1)}% longest=${m.longest} '
+          'zeroRef=${m0.rows}');
     }
     final int rows = zh * moments;
-    debugPrint('BARE quiz SUMMARY ${(bareTotal / rows * 100).toStringAsFixed(1)}% '
-        '($bareTotal of $rows rows over $moments moments), worst $worst rows at '
+    debugPrint('BARE quiz SUMMARY rows ${(bareTotal / rows * 100).toStringAsFixed(1)}% '
+        '($bareTotal of $rows rows over $moments moments), 90%-room rows '
+        '${(mostTotal / rows * 100).toStringAsFixed(1)}%, area bare '
+        '${(areaTotal / moments * 100).toStringAsFixed(1)}%, worst $worst rows at '
         '${worstAt.toStringAsFixed(2)}; zero-reference instrument '
         '${(bareZeroRef / rows * 100).toStringAsFixed(1)}%');
   });
 
   testWidgets('millionaire explainer: bare rows', (WidgetTester tester) async {
+    await warm(tester);
     final List<String> clauses =
         MillionaireExplainCaption.clausesOf(<String>[MillionaireStrings.explainer]);
     String line(double at) =>
         clauses[MillionaireExplainCaption.indexAt(at).clamp(0, clauses.length - 1)];
 
     int bareTotal = 0;
+    int mostTotal = 0;
+    double areaTotal = 0;
     int moments = 0;
     int worst = 0;
     double worstAt = 0;
@@ -222,19 +299,25 @@ void main() {
           sentenceIndex: MillionaireExplainCaption.indexAt(at),
         ),
       );
-      final (int bare, int longest) = _measure(frame, room, w, h);
-      bareTotal += bare;
+      final _Bare m = _measure(frame, room, w, h);
+      bareTotal += m.rows;
+      mostTotal += m.most;
+      areaTotal += m.area;
       moments++;
-      if (bare > worst) {
-        worst = bare;
+      if (m.rows > worst) {
+        worst = m.rows;
         worstAt = at;
       }
-      debugPrint('BARE millionaire t=${at.toStringAsFixed(2)} rows=$bare of $h '
-          '(${(bare / h * 100).toStringAsFixed(1)}%) longest=$longest');
+      debugPrint('BARE millionaire t=${at.toStringAsFixed(2)} rows=${m.rows} of $h '
+          '(${(m.rows / h * 100).toStringAsFixed(1)}%) most=${m.most} '
+          'area=${(m.area * 100).toStringAsFixed(1)}% longest=${m.longest}');
     }
     final int rows = 867 * moments;
-    debugPrint('BARE millionaire SUMMARY '
+    debugPrint('BARE millionaire SUMMARY rows '
         '${(bareTotal / rows * 100).toStringAsFixed(1)}% ($bareTotal of $rows rows '
-        'over $moments moments), worst $worst rows at ${worstAt.toStringAsFixed(2)}');
+        'over $moments moments), 90%-room rows '
+        '${(mostTotal / rows * 100).toStringAsFixed(1)}%, area bare '
+        '${(areaTotal / moments * 100).toStringAsFixed(1)}%, worst $worst rows at '
+        '${worstAt.toStringAsFixed(2)}');
   });
 }
