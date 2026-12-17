@@ -169,7 +169,7 @@ void main() {
   Future<void> warm(WidgetTester tester) async {
     await shot(
       tester,
-      MillionaireExplainStage(
+      const MillionaireExplainStage(
         seconds: 0,
         title: 'مسابقات المليونير',
         accent: AppColors.brass,
@@ -180,7 +180,7 @@ void main() {
     );
     await shot(
       tester,
-      MillionaireExplainStage(
+      const MillionaireExplainStage(
         seconds: 0,
         title: 'مسابقات المليونير',
         accent: AppColors.brass,

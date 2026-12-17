@@ -8,7 +8,6 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/widgets/millionaire_explain_stage.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_ladder_rail.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
