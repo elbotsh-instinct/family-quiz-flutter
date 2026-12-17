@@ -51,23 +51,30 @@ class QuizLifelineBar extends StatelessWidget {
 
     return Row(
       children: <Widget>[
-        Expanded(
-          child: _Lifeline(
-            icon: Icons.list_rounded,
-            label: QuizStrings.lfChoices,
-            sub: QuizStrings.lfChoicesSub,
-            remaining: team.choicesLeft,
-            state: current.halved
-                ? _LifelineState.active
-                : choicesUsable
-                ? _LifelineState.available
-                : _LifelineState.spent,
-            onTap: onChoices,
-            onExplain: () => onExplain(0),
-            dense: dense,
+        // Absent, not greyed, when the item cannot use it: «من أنا» has no
+        // choices, and a «صح أم خطأ» item carries its two options in its own
+        // text. A disabled button in that slot reads as "you spent this",
+        // which is untrue, and a bar of three where one can never be pressed
+        // is a bar the family stops reading.
+        if (game.choicesAllowed) ...<Widget>[
+          Expanded(
+            child: _Lifeline(
+              icon: Icons.list_rounded,
+              label: QuizStrings.lfChoices,
+              sub: QuizStrings.lfChoicesSub,
+              remaining: team.choicesLeft,
+              state: current.halved
+                  ? _LifelineState.active
+                  : choicesUsable
+                  ? _LifelineState.available
+                  : _LifelineState.spent,
+              onTap: onChoices,
+              onExplain: () => onExplain(0),
+              dense: dense,
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.sm),
+        ],
         Expanded(
           child: _Lifeline(
             icon: Icons.swap_horiz_rounded,

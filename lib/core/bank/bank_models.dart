@@ -115,6 +115,21 @@ class Question {
   bool get hasHint => hint != null && hint!.isNotEmpty;
   bool get isPicture => images.isNotEmpty;
 
+  /// True when the two options are the verdict words themselves, as every
+  /// «صح أم خطأ» item in the bank is.
+  ///
+  /// The question text already names both answers ("صح أم خطأ؟ ..."), so the
+  /// choices lifeline has nothing to reveal on these items: buying it would
+  /// halve the points to show «صح» and «خطأ», which the player can already see
+  /// in the prompt. The options are drawn free instead, and the lifeline is not
+  /// offered at all. Matched on the options rather than the category name, so
+  /// the rule follows the item and not the shelf it sits on.
+  bool get optionsAreVerdicts =>
+      choices.length == 2 && choices.contains(_trueWord) && choices.contains(_falseWord);
+
+  static const String _trueWord = 'صح';
+  static const String _falseWord = 'خطأ';
+
   @override
   bool operator ==(Object other) => other is Question && other.id == id;
 

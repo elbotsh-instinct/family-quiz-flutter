@@ -486,7 +486,11 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             ),
           if (question.images.isNotEmpty) _images(question, compact: compact),
         ],
-        if (current.halved) ...<Widget>[
+        // The choices show when the lifeline bought them, and free on a
+        // «صح أم خطأ» item whose two options are already in its text: there is
+        // nothing to pay to reveal, and a card with no way to answer is worse
+        // than one with the answer on it.
+        if (current.halved || question.optionsAreVerdicts) ...<Widget>[
           SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
           GameMotion(
             event: question.id,

@@ -353,10 +353,17 @@ class QuizGame extends ChangeNotifier {
 
   /// Lifelines that the current question cannot use at all: «من أنا» has no
   /// choices and no hint, and a question without hint text cannot sell one.
+  ///
+  /// A «صح أم خطأ» item is excluded from the choices lifeline too. Its two
+  /// options are in the question text, so the lifeline reveals nothing and its
+  /// only effect would be to halve the points for free knowledge. The options
+  /// are drawn without it, and the button is absent rather than greyed - the
+  /// same way «من أنا» omits it.
   bool get choicesAllowed =>
       _current != null &&
       _current!.question.format != QuestionFormat.whoAmI &&
-      _current!.question.choices.isNotEmpty;
+      _current!.question.choices.isNotEmpty &&
+      !_current!.question.optionsAreVerdicts;
 
   bool get hintAllowed => _current != null && _current!.question.format != QuestionFormat.whoAmI;
 
