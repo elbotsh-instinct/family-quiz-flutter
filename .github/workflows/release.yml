@@ -141,11 +141,22 @@ jobs:
         # required APK, and on a file it cannot hash - all three before anything
         # is published, because a manifest that disagrees with its APK is a phone
         # that downloads and then refuses to install.
+        #
+        # 0.2.1: this step died in under a second and printed nothing anyone
+        # outside could read - one annotation saying "exit code 1" and no line.
+        # Every lookup below now reports what it saw as an annotation, because
+        # annotations are readable through the API without admin rights while the
+        # job log is not, and a red that names nothing is the defect this repo
+        # spent a day removing from the bank gate. The diagnostics are warnings,
+        # not errors, so a green run does not look red.
         run: |
           set -euo pipefail
           OUT="build/app/outputs/flutter-apk"
-          cp "$OUT"/app-*-release.apk .
-          cp "$OUT/app-release.apk" .
+          diag() { echo "::warning::diag $*"; }
+          diag "tag=${GITHUB_REF_NAME} pubspec=$(grep '^version:' pubspec.yaml || echo MISSING)"
+          diag "apk dir contents: $(ls -1 "$OUT" 2>/dev/null | tr '\n' ' ')"
+          cp "$OUT"/app-*-release.apk . || { echo "::error::cp of the per-ABI APKs failed; $OUT holds: $(ls -1 "$OUT" 2>/dev/null | tr '\n' ' ')"; exit 1; }
+          cp "$OUT/app-release.apk" . || { echo "::error::cp of the universal APK failed"; exit 1; }
           NOTES=()
           if [ -f RELEASE_NOTES.md ]; then
             NOTES=(--notes-file RELEASE_NOTES.md)
@@ -153,10 +164,40 @@ jobs:
           # The platform's own answer about what is inside the APK: the manifest
           # is written from pubspec, and this proves the two agree before a phone
           # is ever told about the release.
-          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
-          "$AAPT" dump badging "$OUT/app-arm64-v8a-release.apk" > badging.txt
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)
+          if [ -z "$AAPT" ]; then
+            echo "::error::no aapt2 under ${ANDROID_HOME:-<unset>}/build-tools; that directory holds: $(ls -1 "${ANDROID_HOME:-/nonexistent}"/build-tools 2>/dev/null | tr '\n' ' ')"
+            exit 1
+          fi
+          diag "aapt2=$AAPT"
+          # 0.2.1: this step used to dump badging on the arm64 split, whose versionCode is 25*1000+2 = 25002
+          # (build.gradle.kts says so in a comment), and compare it with pubspec's 25. It failed on that
+          # comparison in under a second, before hashing anything, and printed to stderr where no one could
+          # read it. Two things change: the manifest's witness is the universal APK, which carries the base
+          # versionCode, and every APK is checked against every other so a mixed set cannot ship.
+          if ! "$AAPT" dump badging "$OUT/app-release.apk" > badging.txt 2>/tmp/aapt.err; then
+            echo "::error::aapt2 dump badging failed on the universal APK: $(tr '\n' ' ' </tmp/aapt.err | cut -c1-600)"
+            exit 1
+          fi
           head -1 badging.txt
-          bash tools/release/make_update_json.sh \
+          diag "badging: $(head -1 badging.txt)"
+          first_code=""
+          mismatch=0
+          report=""
+          for apk in "$OUT"/app-*-release.apk "$OUT/app-release.apk"; do
+            line=$("$AAPT" dump badging "$apk" 2>/dev/null | head -1 || true)
+            code=$(printf '%s' "$line" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+            name=$(printf '%s' "$line" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+            report="$report $(basename "$apk")=versionCode:$code,versionName:$name"
+            [ -n "$first_code" ] || first_code="$code"
+            [ "$code" = "$first_code" ] || mismatch=1
+          done
+          diag "every APK:$report"
+          if [ -z "$first_code" ] || [ "$mismatch" -ne 0 ]; then
+            echo "::error::the APKs do not all carry one versionCode:$report"
+            exit 1
+          fi
+          if ! bash tools/release/make_update_json.sh \
             --pubspec pubspec.yaml \
             --tag "${GITHUB_REF_NAME}" \
             --apk-dir "$OUT" \
@@ -164,7 +205,10 @@ jobs:
             --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --repository "${GITHUB_REPOSITORY}" \
             --badging-file badging.txt \
-            "${NOTES[@]}"
+            "${NOTES[@]}" 2>/tmp/muj.err; then
+            echo "::error::make_update_json failed: $(tr '\n' ' ' </tmp/muj.err | cut -c1-900)"
+            exit 1
+          fi
           cat update.json
 
       - name: Keep the manifest and the APKs from a dry run
