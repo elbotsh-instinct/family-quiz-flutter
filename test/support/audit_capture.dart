@@ -250,7 +250,46 @@ String _hex(Color colour) {
 
 Rect _rectOf(RenderObject object) {
   final RenderBox box = object as RenderBox;
-  return box.localToGlobal(Offset.zero) & box.size;
+  // The size has to come through the transform too. A text scaled down by a
+  // FittedBox is painted at the scale, but its layout size is the size it would
+  // have had unscaled - so position alone said the topic word ran 24 px off the
+  // screen when the ink was comfortably inside the plate.
+  return MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+}
+
+/// [auditRectOf] and [auditClippedBy] are the two halves of the clip rule, and
+/// they are public so a test can hold them both ways: a scaled text that fits
+/// must not read as clipped, and a text in a box narrower than its ink must.
+@visibleForTesting
+Rect auditRectOf(RenderObject object) => _rectOf(object);
+
+@visibleForTesting
+Rect? auditClippedBy(Element element, Rect rect) => _clippedBy(element, rect);
+
+/// The box that actually cuts the text off, if any ancestor clips it.
+///
+/// The screen edge is one way to lose a word; a fixed box that is smaller than
+/// its content is the other, and it is the one the audit calls `scroll: null`.
+/// Both are defects; only the first used to be detected.
+Rect? _clippedBy(Element element, Rect rect) {
+  Rect? cutter;
+  element.visitAncestorElements((Element ancestor) {
+    final RenderObject? object = ancestor.renderObject;
+    if (object is RenderClipRect || object is RenderClipRRect || object is RenderClipPath) {
+      if (object is RenderBox && object.hasSize) {
+        final Rect clip = MatrixUtils.transformRect(
+          object.getTransformTo(null),
+          Offset.zero & object.size,
+        );
+        if (!clip.inflate(0.5).contains(rect.topLeft) || !clip.inflate(0.5).contains(rect.bottomRight)) {
+          cutter = clip;
+          return false;
+        }
+      }
+    }
+    return true;
+  });
+  return cutter;
 }
 
 /// One private-use character and nothing else: a Material icon's glyph.
@@ -433,7 +472,15 @@ Future<AuditFrame> captureSurface(
         colours.add(_hex(style!.color!));
       }
       final Rect rect = _rectOf(object);
-      if (rect.top < -0.5 || rect.left < -0.5 || rect.bottom > height + 0.5 || rect.right > width + 0.5) {
+      // Only a text that nothing scrolls can be "cut by a fixed box". Inside a
+      // scroll view a text that runs past its viewport is the peek the audit
+      // already names as `scroll: horizontal` or `vertical`, and calling that a
+      // clip turned every sideways chip row into 26 defects.
+      final String? axis = _scrollAxisOf(element);
+      final Rect? cutter = axis == null ? _clippedBy(element, rect) : null;
+      final bool offScreen =
+          rect.top < -0.5 || rect.left < -0.5 || rect.bottom > height + 0.5 || rect.right > width + 0.5;
+      if (offScreen || cutter != null) {
         final String text = object.text.toPlainText();
         clipped.add(<String, Object?>{
           'text': text.length > 48 ? '${text.substring(0, 48)}…' : text,
@@ -447,7 +494,8 @@ Future<AuditFrame> captureSurface(
           'inScrollable': _insideScrollable(element),
           // null means nothing scrolls it: the text is cut by a fixed box, and
           // that is the only one of the three that is always a defect.
-          'scroll': _scrollAxisOf(element),
+          'scroll': axis,
+          'by': offScreen ? 'screen' : 'box',
         });
       }
     }
