@@ -146,6 +146,7 @@ class AuditFrame {
     required this.clipped,
     required this.tapTargets,
     required this.overlaps,
+    required this.verticalGaps,
     required this.imageShare,
     required this.failures,
     required this.edgeInk,
@@ -171,6 +172,11 @@ class AuditFrame {
   /// Pairs of tap targets whose rectangles intersect. Two things a finger can
   /// hit in the same place is a defect the picture alone does not name.
   final List<Map<String, Object?>> overlaps;
+
+  /// Runs of rows with no content box in them, in logical pixels. Measured from
+  /// the render tree rather than from the pixels: a background gradient makes
+  /// "empty" a judgement call on a picture, and a box is a fact.
+  final List<Map<String, Object?>> verticalGaps;
   final double imageShare;
   final List<String> failures;
 
@@ -200,6 +206,7 @@ class AuditFrame {
         .map((AuditTapTarget t) => t.toJson())
         .toList(),
     'overlaps': overlaps,
+    'verticalGaps': verticalGaps,
     'imageShare': _r(imageShare),
     'failures': failures,
     'edgeInk': edgeInk,
@@ -414,6 +421,52 @@ Future<AuditFrame> captureSurface(
     }
   }
 
+  // Every content box's vertical span, so the gaps between them can be named.
+  final List<List<double>> spans = <List<double>>[];
+  for (final Element element in tester.allElements) {
+    final RenderObject? object = element.renderObject;
+    if (object is! RenderBox || !object.hasSize) {
+      continue;
+    }
+    final Widget widget = element.widget;
+    // Text, pictures and things a finger can hit. Not painters: the room's own
+    // background is a CustomPaint over the whole screen, and counting it would
+    // make every screen look full.
+    // A small painter is a drawn control (the timer ring); a full-screen one is
+    // the room's background and is not content.
+    final bool smallPainter = (widget is CustomPaint || widget is Icon) &&
+        object.size.width <= 320 &&
+        object.size.height <= 320;
+    final bool content =
+        widget is RichText || widget is Image || _isTapTarget(widget) || smallPainter;
+    if (!content) {
+      continue;
+    }
+    final Rect rect = _rectOf(object);
+    if (rect.height < 1 || rect.width < 1) {
+      continue;
+    }
+    spans.add(<double>[rect.top, rect.bottom]);
+  }
+  spans.sort((List<double> a, List<double> b) => a[0].compareTo(b[0]));
+  final List<Map<String, Object?>> verticalGaps = <Map<String, Object?>>[];
+  double cursor = 0;
+  for (final List<double> span in spans) {
+    if (span[0] - cursor >= 24) {
+      verticalGaps.add(<String, Object?>{
+        'from': _r(cursor),
+        'to': _r(span[0]),
+        'height': _r(span[0] - cursor),
+      });
+    }
+    if (span[1] > cursor) {
+      cursor = span[1];
+    }
+  }
+  if (height - cursor >= 24) {
+    verticalGaps.add(<String, Object?>{'from': _r(cursor), 'to': _r(height), 'height': _r(height - cursor)});
+  }
+
   final List<Map<String, Object?>> overlaps = <Map<String, Object?>>[];
   for (int i = 0; i < targets.length; i++) {
     for (int j = i + 1; j < targets.length; j++) {
@@ -504,6 +557,7 @@ Future<AuditFrame> captureSurface(
     clipped: clipped,
     tapTargets: targets,
     overlaps: overlaps,
+    verticalGaps: verticalGaps,
     imageShare: imageArea / (width * height),
     failures: failures,
     edgeInk: edgeInk,
