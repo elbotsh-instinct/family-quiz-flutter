@@ -1,0 +1,71 @@
+name: test
+
+# A read-only workflow. It looks at the code and says whether it is green, and it can do nothing else: no secrets, no
+# signing keystore, no release, no writes. The publishing path lives in release.yml, which only runs from a v* tag or a
+# deliberate dispatch, and it carries contents: write and the family keystore.
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # The version the project pins in .fvmrc and in release.yml. Not `channel: stable` on its own: the goldens are
+          # drawn by one Skia, and a floating channel lets the reference images and the toolchain drift apart without a
+          # commit.
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --fatal-infos
+
+      - name: Test
+        # tee so a red can be named after the fact: the expanded reporter prints the
+        # failing test on an [E] line, and the job log needs admin rights to read.
+        run: |
+          set +e
+          flutter test --reporter expanded 2>&1 | tee "$RUNNER_TEMP/flutter-test.log"
+          STATUS=${PIPESTATUS[0]}
+          exit $STATUS
+
+      - name: Name the failing tests
+        if: always()
+        run: |
+          LOG="$RUNNER_TEMP/flutter-test.log"
+          {
+            echo "### flutter test"
+            if [ -s "$LOG" ]; then
+              grep -E '\[E\]' "$LOG" | sed -E 's/^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?: //' | sort -u | head -40 | sed 's/^/- /'
+              echo
+              echo '```'
+              tail -3 "$LOG"
+              echo '```'
+            else
+              echo "no test log was written"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-log
+          path: ${{ runner.temp }}/flutter-test.log
+          if-no-files-found: warn
