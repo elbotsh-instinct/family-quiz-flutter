@@ -16,3 +16,6 @@ tags:
   live:
     description: Talks to the published site; never part of the default run.
     skip: "live: run it deliberately with `flutter test --run-skipped -t live`"
+  audit:
+    description: Renders every surface at every size for the Phase 2 audit.
+    skip: "audit: run it deliberately with `flutter test --run-skipped -t audit test/visual/audit_capture_test.dart`"

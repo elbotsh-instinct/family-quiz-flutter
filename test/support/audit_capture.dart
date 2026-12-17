@@ -1,0 +1,531 @@
+/// The audit instrument: render a real screen at a real size, write the picture
+/// and walk the render tree for the facts a picture cannot be argued with.
+///
+/// This is not a test suite. Nothing here asserts, because an audit that fails
+/// on a bad layout stops measuring the rest of them; the facts go into
+/// `build/audit/before/index.json` and the document reads them. It is tagged
+/// `audit` and skipped in the default run (`dart_test.yaml`), and its PNGs live
+/// under `build/`, which is git-ignored: they are evidence for the gallery, not
+/// fixtures a golden may depend on.
+///
+/// Two rules the previous lane paid for and this file keeps:
+///  * the tree is torn down between captures (`pumpWidget(SizedBox)` in the
+///    caller), because pumping the same widget type twice keeps its State and a
+///    Scrollable then carries one size's offset into the next capture;
+///  * `pumpAndSettle` is never used, because a host that breathes schedules a
+///    frame for ever. Fixed pumps only.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/theme/app_theme.dart';
+import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/widgets/warm_background.dart';
+import 'package:flutter/foundation.dart' show FlutterExceptionHandler;
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'test_harness.dart' show settleImages;
+
+
+
+/// Where the BEFORE set is written. Under `build/`, so it is never committed
+/// and never mistaken for a golden baseline.
+const String kAuditOutDir = 'build/audit/before';
+
+/// One viewport the audit renders at. Logical pixels; the capture is taken at
+/// 1:1 so the PNG's pixel size is the size a person sees.
+@immutable
+class AuditSize {
+  const AuditSize(this.label, this.width, this.height);
+
+  final String label;
+  final double width;
+  final double height;
+
+  Size get size => Size(width, height);
+}
+
+/// Nine sizes, smallest phone to tablet in both orientations.
+///
+/// 320x568 is the floor the app has to survive; 412x915 is the size the design
+/// is drawn against; the two tablet entries are the family tablet he actually
+/// plays on, held landscape as well as portrait because a board is the one
+/// screen a family turns sideways.
+const List<AuditSize> kAuditSizes = <AuditSize>[
+  AuditSize('320x568', 320, 568),
+  AuditSize('360x640', 360, 640),
+  AuditSize('360x800', 360, 800),
+  AuditSize('390x844', 390, 844),
+  AuditSize('412x915', 412, 915),
+  AuditSize('430x932', 430, 932),
+  AuditSize('600x960', 600, 960),
+  AuditSize('960x600', 960, 600),
+  AuditSize('1280x800', 1280, 800),
+];
+
+/// The app's own chrome, built exactly as `FamilyQuizApp` builds it: one theme,
+/// Arabic locale, RTL forced at the root, and the same text-scale clamp. The
+/// clamp matters: the real app cannot reach 200% (it stops at 160%), so an
+/// audit that measured 200% without it would report a layout the player never
+/// sees.
+Widget auditFrame(Widget child, {required AppState state, ModeAccent accent = ModeAccent.brass}) {
+  return AppScope(
+    state: state,
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.dark(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.dark,
+      locale: const Locale('ar', 'EG'),
+      supportedLocales: const <Locale>[Locale('ar', 'EG'), Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (BuildContext context, Widget? inner) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: MediaQuery.withClampedTextScaling(
+            minScaleFactor: 0.9,
+            maxScaleFactor: 1.6,
+            child: inner ?? const SizedBox.shrink(),
+          ),
+        );
+      },
+      home: Scaffold(
+        backgroundColor: AppColors.ink,
+        body: WarmBackground(accent: accent, child: SafeArea(child: child)),
+      ),
+    ),
+  );
+}
+
+/// One measured tap target: the smallest thing a finger has to hit.
+class AuditTapTarget {
+  AuditTapTarget({
+    required this.width,
+    required this.height,
+    required this.left,
+    required this.top,
+    required this.kind,
+  });
+
+  final double width;
+  final double height;
+  final double left;
+  final double top;
+  final String kind;
+
+  bool get under44 => width < 44 || height < 44;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'w': _r(width),
+    'h': _r(height),
+    'x': _r(left),
+    'y': _r(top),
+    'kind': kind,
+  };
+}
+
+/// One frame of the audit: a screen at a size, its picture, and its facts.
+class AuditFrame {
+  AuditFrame({
+    required this.id,
+    required this.title,
+    required this.size,
+    required this.textScale,
+    required this.png,
+    required this.textSizes,
+    required this.textColours,
+    required this.radii,
+    required this.textCount,
+    required this.clipped,
+    required this.tapTargets,
+    required this.overlaps,
+    required this.imageShare,
+    required this.failures,
+    required this.edgeInk,
+    this.note,
+  });
+
+  final String id;
+  final String title;
+  final AuditSize size;
+  final double textScale;
+  final String png;
+  final List<double> textSizes;
+  final List<String> textColours;
+  final List<double> radii;
+  final int textCount;
+
+  /// Text whose box leaves the viewport. `inScrollable` says whether the text
+  /// sits inside a scroll view, where being past the edge is content below the
+  /// fold rather than a cut.
+  final List<Map<String, Object?>> clipped;
+  final List<AuditTapTarget> tapTargets;
+
+  /// Pairs of tap targets whose rectangles intersect. Two things a finger can
+  /// hit in the same place is a defect the picture alone does not name.
+  final List<Map<String, Object?>> overlaps;
+  final double imageShare;
+  final List<String> failures;
+
+  /// Bright pixels touching each boundary of the picture. A cut title leaves
+  /// ink in row 0; a card half off the side leaves ink in column 0.
+  final Map<String, int> edgeInk;
+  final String? note;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'title': title,
+    'size': size.label,
+    'width': size.width,
+    'height': size.height,
+    'textScale': textScale,
+    'png': png,
+    'textSizes': textSizes,
+    'textColours': textColours,
+    'radii': radii,
+    'textCount': textCount,
+    'clipped': clipped,
+    'tapTargetCount': tapTargets.length,
+    'tapTargetsUnder44': tapTargets.where((AuditTapTarget t) => t.under44).length,
+    'smallestTapTargets': (List<AuditTapTarget>.of(tapTargets)
+          ..sort((AuditTapTarget a, AuditTapTarget b) => (a.width * a.height).compareTo(b.width * b.height)))
+        .take(8)
+        .map((AuditTapTarget t) => t.toJson())
+        .toList(),
+    'overlaps': overlaps,
+    'imageShare': _r(imageShare),
+    'failures': failures,
+    'edgeInk': edgeInk,
+    if (note != null) 'note': note,
+  };
+}
+
+/// Every frame captured in this run, in capture order. Written to
+/// `build/audit/before/index.json` after each capture, so a run that dies
+/// half-way still leaves a usable index for what it did capture.
+final List<AuditFrame> auditIndex = <AuditFrame>[];
+
+double _r(double value) => double.parse(value.toStringAsFixed(2));
+
+String _hex(Color colour) {
+  final int value = colour.toARGB32();
+  return '#${value.toRadixString(16).padLeft(8, '0').toUpperCase()}';
+}
+
+Rect _rectOf(RenderObject object) {
+  final RenderBox box = object as RenderBox;
+  return box.localToGlobal(Offset.zero) & box.size;
+}
+
+bool _insideScrollable(Element element) {
+  bool found = false;
+  element.visitAncestorElements((Element ancestor) {
+    if (ancestor.widget is Scrollable) {
+      found = true;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
+String _targetKind(Widget widget) {
+  if (widget is ButtonStyleButton) {
+    return widget.runtimeType.toString();
+  }
+  if (widget is IconButton) {
+    return 'IconButton';
+  }
+  if (widget is InkWell) {
+    return 'InkWell';
+  }
+  if (widget is GestureDetector) {
+    return 'GestureDetector';
+  }
+  if (widget is ListTile) {
+    return 'ListTile';
+  }
+  if (widget is Semantics) {
+    return 'Semantics';
+  }
+  return widget.runtimeType.toString();
+}
+
+bool _isTapTarget(Widget widget) {
+  if (widget is InkWell || widget is InkResponse || widget is GestureDetector) {
+    return true;
+  }
+  if (widget is ButtonStyleButton || widget is IconButton || widget is ListTile) {
+    return true;
+  }
+  if (widget is Semantics && widget.properties.onTap != null) {
+    return true;
+  }
+  return false;
+}
+
+/// Renders [build] at [size], writes the PNG, and returns the frame's facts.
+Future<AuditFrame> captureSurface(
+  WidgetTester tester, {
+  required String id,
+  required String title,
+  required AuditSize size,
+  required Future<Widget> Function() build,
+  double textScale = 1.0,
+  String? note,
+}) async {
+  Directory(kAuditOutDir).createSync(recursive: true);
+
+  tester.view.physicalSize = size.size;
+  tester.view.devicePixelRatio = 1.0;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+
+  final List<String> failures = <String>[];
+  final FlutterExceptionHandler? previous = FlutterError.onError;
+  FlutterError.onError = (FlutterErrorDetails details) {
+    failures.add(details.exceptionAsString().split('\n').first);
+  };
+
+  final GlobalKey boundaryKey = GlobalKey();
+  final Widget surface = await build();
+  try {
+    await tester.pumpWidget(RepaintBoundary(key: boundaryKey, child: surface));
+    await tester.pump(const Duration(milliseconds: 16));
+    // Asset-backed screens draw nothing until the bytes arrive, and the decode
+    // is real async work the fake clock never finishes.
+    await settleImages(tester);
+    for (int i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  } finally {
+    FlutterError.onError = previous;
+  }
+  final Object? pending = tester.takeException();
+  if (pending != null) {
+    failures.add('$pending'.split('\n').first);
+  }
+
+  // ---- facts, read off the tree that just painted -------------------------
+  final Set<double> sizes = <double>{};
+  final Set<String> colours = <String>{};
+  final Set<double> radii = <double>{};
+  final List<Map<String, Object?>> clipped = <Map<String, Object?>>[];
+  final List<AuditTapTarget> targets = <AuditTapTarget>[];
+  final Set<String> seenRects = <String>{};
+  int textCount = 0;
+  double imageArea = 0;
+
+  final double width = size.width;
+  final double height = size.height;
+
+  for (final Element element in tester.allElements) {
+    final Widget widget = element.widget;
+    final RenderObject? object = element.renderObject;
+
+    if (widget is ClipRRect && widget.borderRadius is BorderRadius) {
+      radii.add((widget.borderRadius as BorderRadius).topLeft.x);
+    }
+    if (widget is DecoratedBox) {
+      final Decoration decoration = widget.decoration;
+      if (decoration is BoxDecoration && decoration.borderRadius is BorderRadius) {
+        radii.add((decoration.borderRadius! as BorderRadius).topLeft.x);
+      }
+    }
+    if (widget is Material && widget.shape is RoundedRectangleBorder) {
+      final BorderRadiusGeometry corners =
+          (widget.shape! as RoundedRectangleBorder).borderRadius;
+      if (corners is BorderRadius) {
+        radii.add(corners.topLeft.x);
+      }
+    }
+
+    if (object is RenderParagraph && object.hasSize) {
+      textCount += 1;
+      final TextStyle? style = object.text.style;
+      final double? fontSize = style?.fontSize;
+      if (fontSize != null) {
+        sizes.add(fontSize);
+      }
+      if (style?.color != null) {
+        colours.add(_hex(style!.color!));
+      }
+      final Rect rect = _rectOf(object);
+      if (rect.top < -0.5 || rect.left < -0.5 || rect.bottom > height + 0.5 || rect.right > width + 0.5) {
+        final String text = object.text.toPlainText();
+        clipped.add(<String, Object?>{
+          'text': text.length > 48 ? '${text.substring(0, 48)}…' : text,
+          'rect': <String, double>{
+            'x': _r(rect.left),
+            'y': _r(rect.top),
+            'w': _r(rect.width),
+            'h': _r(rect.height),
+          },
+          'fontSize': fontSize,
+          'inScrollable': _insideScrollable(element),
+        });
+      }
+    }
+
+    if (object is RenderImage && object.hasSize) {
+      imageArea += object.size.width * object.size.height;
+    }
+
+    if (_isTapTarget(widget) && object is RenderBox && object.hasSize) {
+      // A tile scrolled past the edge of its list still reports the rectangle it
+      // would occupy. Cut it to the viewport it is actually painted in, or the
+      // button below the list looks like it is sitting on top of the tile.
+      Rect rect = _rectOf(object);
+      Rect? viewport;
+      element.visitAncestorElements((Element ancestor) {
+        final RenderObject? box = ancestor.renderObject;
+        if (ancestor.widget is Scrollable && box is RenderBox && box.hasSize) {
+          viewport = _rectOf(box);
+          return false;
+        }
+        return true;
+      });
+      if (viewport != null) {
+        rect = rect.intersect(viewport!);
+        if (rect.width <= 0 || rect.height <= 0) {
+          continue;
+        }
+      }
+      final String key = '${_r(rect.left)},${_r(rect.top)},${_r(rect.width)},${_r(rect.height)}';
+      // InkWell builds a GestureDetector of its own, so the same rectangle is
+      // reached twice; one rectangle is one target.
+      if (seenRects.add(key)) {
+        targets.add(
+          AuditTapTarget(
+            width: rect.width,
+            height: rect.height,
+            left: rect.left,
+            top: rect.top,
+            kind: _targetKind(widget),
+          ),
+        );
+      }
+    }
+  }
+
+  final List<Map<String, Object?>> overlaps = <Map<String, Object?>>[];
+  for (int i = 0; i < targets.length; i++) {
+    for (int j = i + 1; j < targets.length; j++) {
+      final AuditTapTarget a = targets[i];
+      final AuditTapTarget b = targets[j];
+      final double overlapW =
+          (a.left + a.width < b.left + b.width ? a.left + a.width : b.left + b.width) -
+          (a.left > b.left ? a.left : b.left);
+      final double overlapH =
+          (a.top + a.height < b.top + b.height ? a.top + a.height : b.top + b.height) -
+          (a.top > b.top ? a.top : b.top);
+      // A card with a button inside it is nesting, not ambiguity: one rect
+      // contains the other, and the inner one wins the touch. Only a partial
+      // overlap leaves a finger unsure what it is hitting.
+      bool contains(AuditTapTarget outer, AuditTapTarget inner) =>
+          inner.left >= outer.left - 0.5 &&
+          inner.top >= outer.top - 0.5 &&
+          inner.left + inner.width <= outer.left + outer.width + 0.5 &&
+          inner.top + inner.height <= outer.top + outer.height + 0.5;
+      if (overlapW > 2 && overlapH > 2 && !contains(a, b) && !contains(b, a)) {
+        overlaps.add(<String, Object?>{
+          'a': a.toJson(),
+          'b': b.toJson(),
+          'area': _r(overlapW * overlapH),
+        });
+      }
+    }
+  }
+
+  // ---- the picture --------------------------------------------------------
+  final RenderRepaintBoundary boundary =
+      boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  late Uint8List png;
+  await tester.runAsync(() async {
+    final ui.Image shot = await boundary.toImage(pixelRatio: 1);
+    final ByteData? data = await shot.toByteData(format: ui.ImageByteFormat.png);
+    shot.dispose();
+    png = data!.buffer.asUint8List();
+  });
+
+  // ---- ink at the edges ---------------------------------------------------
+  // The render tree cannot answer "is the title cut": a paragraph's box can sit
+  // inside the viewport while its glyphs paint above it. The pixels can. A row
+  // or column of bright pixels on the boundary means something is drawn off the
+  // screen there.
+  final Map<String, int> edgeInk = <String, int>{'top': 0, 'bottom': 0, 'left': 0, 'right': 0};
+  await tester.runAsync(() async {
+    final ui.Codec codec = await ui.instantiateImageCodec(png);
+    final ui.Image decoded = (await codec.getNextFrame()).image;
+    final ByteData? pixels = await decoded.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final int w = decoded.width;
+    final int h = decoded.height;
+    decoded.dispose();
+    if (pixels != null) {
+      final Uint8List rgba = pixels.buffer.asUint8List();
+      bool bright(int x, int y) {
+        final int i = (y * w + x) * 4;
+        return rgba[i] + rgba[i + 1] + rgba[i + 2] > 360;
+      }
+
+      for (int x = 0; x < w; x++) {
+        if (bright(x, 0)) edgeInk['top'] = edgeInk['top']! + 1;
+        if (bright(x, h - 1)) edgeInk['bottom'] = edgeInk['bottom']! + 1;
+      }
+      for (int y = 0; y < h; y++) {
+        if (bright(0, y)) edgeInk['left'] = edgeInk['left']! + 1;
+        if (bright(w - 1, y)) edgeInk['right'] = edgeInk['right']! + 1;
+      }
+    }
+  });
+
+  final String stem = textScale == 1.0 ? '$id@${size.label}' : '$id@${size.label}@${(textScale * 100).round()}';
+  final String path = '$kAuditOutDir/$stem.png';
+  File(path).writeAsBytesSync(png);
+
+  final List<double> sortedSizes = sizes.toList()..sort();
+  final List<double> sortedRadii = radii.toList()..sort();
+  final AuditFrame frame = AuditFrame(
+    id: id,
+    title: title,
+    size: size,
+    textScale: textScale,
+    png: path,
+    textSizes: sortedSizes,
+    textColours: colours.toList()..sort(),
+    radii: sortedRadii,
+    textCount: textCount,
+    clipped: clipped,
+    tapTargets: targets,
+    overlaps: overlaps,
+    imageShare: imageArea / (width * height),
+    failures: failures,
+    edgeInk: edgeInk,
+    note: note,
+  );
+
+  auditIndex.add(frame);
+  File('$kAuditOutDir/index.json').writeAsStringSync(
+    const JsonEncoder.withIndent('  ').convert(
+      <String, Object?>{
+        'sizes': kAuditSizes.map((AuditSize s) => s.label).toList(),
+        'captures': auditIndex.length,
+        'frames': auditIndex.map((AuditFrame f) => f.toJson()).toList(),
+      },
+    ),
+  );
+  return frame;
+}
+
+/// Clears the viewport overrides a capture set, so the next test starts clean.
+void resetAuditView(WidgetTester tester) {
+  tester.view.resetPhysicalSize();
+  tester.view.resetDevicePixelRatio();
+  tester.platformDispatcher.clearTextScaleFactorTestValue();
+}
