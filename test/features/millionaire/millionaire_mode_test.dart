@@ -9,6 +9,7 @@ import 'package:family_quiz/features/millionaire/millionaire_store.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_start_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,6 +76,35 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
   }
+
+  testWidgets('a saved-run store that cannot be reached still opens on the start screen', (
+    WidgetTester tester,
+  ) async {
+    usePhone(tester);
+    await tester.pumpWidget(
+      frame(
+        MillionaireRoot(
+          bankLoader: () async => bankJson,
+          // What a harness without platform plugins does to this store, and what
+          // a phone with a broken support directory would do: the read throws.
+          store: MillionaireStore(
+            directory: () async => throw MissingPluginException('no implementation'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(MillionaireStartScreen), findsOneWidget);
+    expect(
+      find.text(MillionaireStrings.waiting),
+      findsNothing,
+      reason: 'an unreadable store was reported as the questions being missing',
+    );
+  });
 
   testWidgets('opens on the start screen and starts a run', (WidgetTester tester) async {
     usePhone(tester);
