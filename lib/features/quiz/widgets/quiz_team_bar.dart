@@ -28,16 +28,22 @@ class QuizTeamBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Expanded(child: _card(0)),
+          Expanded(child: _card(context, 0)),
           const SizedBox(width: AppSpacing.sm),
-          Expanded(child: _card(1)),
+          Expanded(child: _card(context, 1)),
         ],
       ),
     );
   }
 
-  Widget _card(int index) {
+  Widget _card(BuildContext context, int index) {
     final QuizTeam team = game.team(index);
+    // On a short phone the cards were the tallest thing on the board and they
+    // grew as the screen shrank: the name wrapped to two lines, and the header
+    // pushed the seventh row of questions off the screen. Compact density is
+    // shorter, not smaller-everything: one line for the name, tighter padding,
+    // and the numbers that matter stay the size they were.
+    final bool dense = MediaQuery.sizeOf(context).width < 380;
     final bool active = game.turn == index && game.phase != QuizPhase.result;
     // Team identity, not selection: brass is the app's "this one is chosen"
     // colour and the review asked for it to mean only that, so the two teams
@@ -51,12 +57,14 @@ class QuizTeamBar extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.fast,
       curve: AppMotion.standard,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
+      padding: dense
+          ? const EdgeInsets.fromLTRB(10, 6, 10, 6)
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topRight,
@@ -102,8 +110,12 @@ class QuizTeamBar extends StatelessWidget {
                       style: AppTypography.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: active ? AppColors.cream : AppColors.creamDim,
+                        // «الفريق الثاني» needs about 85 px at 16; the name
+                        // column has about 72 on a 320 screen. One line at 14
+                        // beats two lines at 16.
+                        fontSize: dense ? 14 : null,
                       ),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (active)
@@ -142,7 +154,7 @@ class QuizTeamBar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: AppSpacing.xs),
-            _pips(team, accent),
+            _pips(team, accent, dense: dense),
             const SizedBox(height: AppSpacing.xs),
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -159,33 +171,35 @@ class QuizTeamBar extends StatelessWidget {
     );
   }
 
-  Widget _pips(QuizTeam team, Color accent) {
+  Widget _pips(QuizTeam team, Color accent, {required bool dense}) {
     return Row(
       children: <Widget>[
-        _pip(Icons.list_rounded, team.choicesLeft, accent),
+        _pip(Icons.list_rounded, team.choicesLeft, accent, dense: dense),
         const SizedBox(width: AppSpacing.sm),
-        _pip(Icons.swap_horiz_rounded, team.changeLeft, accent),
+        _pip(Icons.swap_horiz_rounded, team.changeLeft, accent, dense: dense),
         const SizedBox(width: AppSpacing.sm),
-        _pip(Icons.lightbulb_outline_rounded, team.hintLeft, accent),
+        _pip(Icons.lightbulb_outline_rounded, team.hintLeft, accent, dense: dense),
       ],
     );
   }
 
-  Widget _pip(IconData icon, int left, Color accent) {
+  Widget _pip(IconData icon, int left, Color accent, {required bool dense}) {
     final bool spent = left < 1;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Icon(
           icon,
-          size: 12,
+          size: dense ? 13 : 12,
           color: spent ? AppColors.creamMuted.withValues(alpha: 0.45) : AppColors.creamDim,
         ),
         const SizedBox(width: 2),
         Text(
           spent ? '—' : '×${arabicDigits('$left')}',
           style: AppTypography.textTheme.labelSmall?.copyWith(
-            fontSize: AppTypeSize.microPlus,
+            // The lifeline counters are read at arm's length by a family
+            // across a table; 10.5 px was a caption pretending to be a number.
+            fontSize: dense ? 12 : AppTypeSize.microPlus,
             color: spent ? AppColors.creamMuted.withValues(alpha: 0.45) : accent,
             fontWeight: FontWeight.w800,
           ),

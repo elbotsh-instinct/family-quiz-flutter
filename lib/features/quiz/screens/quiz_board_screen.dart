@@ -45,18 +45,21 @@ class QuizBoardScreen extends StatelessWidget {
     final double screenHeight = MediaQuery.sizeOf(context).height;
     final double rowsNeed =
         game.categories.length * _rowFloor + (game.categories.length - 1) * AppSpacing.sm;
+    // At 320 the seventh row was 16 px below the fold. The stage's floor is
+    // part of the chrome that has to give, not the grid.
+    final double hostFloor = MediaQuery.sizeOf(context).width < 380 ? .10 : .13;
     final double hostHeight = math.max(
-      screenHeight * .13,
+      screenHeight * hostFloor,
       math.min(screenHeight * .21, screenHeight - _chromeAboveGrid - rowsNeed),
     );
     return ScreenFrame.contentOnly(
       padding: false,
       content: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
-          AppSpacing.sm,
+          MediaQuery.sizeOf(context).width < 380 ? 4 : AppSpacing.sm,
           AppSpacing.md,
-          AppSpacing.sm,
+          MediaQuery.sizeOf(context).width < 380 ? 4 : AppSpacing.sm,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -157,7 +160,9 @@ class QuizBoardScreen extends StatelessWidget {
                               ),
                               style: TextButton.styleFrom(
                                 padding: EdgeInsets.zero,
-                                visualDensity: VisualDensity.compact,
+                                // 32 px of ink was under the floor; the row
+                                // grows to 44 without moving the words.
+                                minimumSize: const Size(0, 44),
                               ),
                             ),
                           ],
@@ -175,7 +180,11 @@ class QuizBoardScreen extends StatelessWidget {
                           }
                         : null,
                     iconSize: 18,
-                    visualDensity: VisualDensity.compact,
+                    // 44, not the 40 a compact IconButton gives: the audit
+                    // measured 34x32 of ink here, the smallest target on the
+                    // board and the one a family hits by accident.
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    padding: EdgeInsets.zero,
                     tooltip: QuizStrings.undo,
                     icon: const Icon(Icons.undo_rounded, color: AppColors.creamDim),
                   ),
