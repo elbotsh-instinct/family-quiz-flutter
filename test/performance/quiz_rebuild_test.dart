@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/widgets/game_ui.dart';
@@ -5,6 +8,7 @@ import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/referee/referee_figure.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -105,9 +109,15 @@ void hostTickerTests() {
   });
 }
 
-/// What one frame of the host's breath costs.
+/// What one frame of the host's breath costs, and whether he is still alive.
+///
+/// The breath is a slow sine over a sixty-second cycle and it used to rebuild
+/// its subtree on every frame - 60 rebuilds in 60 frames, measured. It now
+/// samples every 50 ms: 15 in 60 frames, measured the same way. The second test
+/// is the one that matters as much as the number: a throttle that freezes him
+/// would score better and be worse.
 void hostFrameTests() {
-  testWidgets('the breath rebuilds the host subtree every frame', (WidgetTester tester) async {
+  testWidgets('the breath samples its subtree, not every frame', (WidgetTester tester) async {
     RefereeFigure.motionEnabled = true;
     addTearDown(() => RefereeFigure.motionEnabled = false);
     await tester.pumpWidget(
@@ -133,6 +143,58 @@ void hostFrameTests() {
     for (final MapEntry<String, int> entry in worst.take(5)) {
       debugPrint('BREATH ${entry.value} x ${entry.key}');
     }
-    expect(total, greaterThanOrEqualTo(0));
+    expect(total, greaterThan(0), reason: 'the host stopped breathing entirely');
+    expect(
+      total,
+      lessThanOrEqualTo(20),
+      reason: 'the breath is sampling more often than the gate allows: $total in 60 frames',
+    );
   });
+
+  testWidgets('and he is still moving: two frames half a second apart differ', (
+    WidgetTester tester,
+  ) async {
+    RefereeFigure.motionEnabled = true;
+    addTearDown(() => RefereeFigure.motionEnabled = false);
+    const Key key = Key('breath.moves');
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: RepaintBoundary(
+              key: key,
+              child: SizedBox(height: 240, child: HostFigure(beat: CharacterBeat.waiting, height: 240)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final Uint8List before = await _rgba(tester, key);
+    await tester.pump(const Duration(milliseconds: 500));
+    final Uint8List after = await _rgba(tester, key);
+
+    int changed = 0;
+    for (int i = 0; i < before.length; i += 4) {
+      if (before[i] != after[i] || before[i + 1] != after[i + 1] || before[i + 2] != after[i + 2]) {
+        changed += 1;
+      }
+    }
+    final double share = changed / (before.length / 4);
+    debugPrint('BREATH pixel change over 500 ms: ${(share * 100).toStringAsFixed(2)}%');
+    expect(share, greaterThan(0.001), reason: 'the host is frozen: ${(share * 100).toStringAsFixed(3)}% changed');
+  });
+}
+
+Future<Uint8List> _rgba(WidgetTester tester, Key key) async {
+  final RenderRepaintBoundary boundary = tester.renderObject(find.byKey(key)) as RenderRepaintBoundary;
+  late Uint8List bytes;
+  await tester.runAsync(() async {
+    final ui.Image image = await boundary.toImage(pixelRatio: 1);
+    final ByteData? data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    bytes = data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    image.dispose();
+  });
+  return bytes;
 }

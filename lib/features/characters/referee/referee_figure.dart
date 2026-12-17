@@ -86,6 +86,17 @@ class _RefereeFigureState extends State<RefereeFigure> with TickerProviderStateM
 
   late RefereePose _from = _clip.stance;
 
+  /// The breath is a slow sine over a sixty-second cycle. Sampling it sixty
+  /// times a second rebuilt this subtree sixty times a second to draw a change
+  /// nobody can see; one sample every fifty milliseconds is well past the point
+  /// where a slow breath reads as motion, and it is a quarter of the work.
+  ///
+  /// The clip clock and the crossfade are NOT gated: a clip is a short, real
+  /// movement and a 140 ms crossfade sampled every 50 ms would step.
+  static const Duration breathSample = Duration(milliseconds: 50);
+
+  late final _BreathGate _breath = _BreathGate(_ambient, breathSample);
+
   bool get _moving => widget.motion && RefereeFigure.motionEnabled && widget.progress == null;
 
   @override
@@ -139,6 +150,7 @@ class _RefereeFigureState extends State<RefereeFigure> with TickerProviderStateM
 
   @override
   void dispose() {
+    _breath.dispose();
     _ambient.dispose();
     _clipClock.dispose();
     _blend.dispose();
@@ -175,7 +187,9 @@ class _RefereeFigureState extends State<RefereeFigure> with TickerProviderStateM
     // the drawing did not. A listener that rebuilds this one subtree is the
     // fix: measured at 0.00% pixel change over 200 ms of ticks before, 6.46%
     // at the same moment when a rebuild forced a fresh sample.
-    final Listenable? clock = _moving ? Listenable.merge(<Listenable>[_ambient, _clipClock, _blend]) : null;
+    final Listenable? clock = _moving
+        ? Listenable.merge(<Listenable>[_breath, _clipClock, _blend])
+        : null;
     Widget drawn() => CustomPaint(size: box, painter: _LiveRefereePainter(pose: _poseNow(), small: small));
     Widget figure = RepaintBoundary(
       child: clock == null ? drawn() : ListenableBuilder(listenable: clock, builder: (BuildContext context, Widget? child) => drawn()),
@@ -206,4 +220,49 @@ class _LiveRefereePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LiveRefereePainter old) => old.pose != pose || old.small != small;
+}
+
+/// Forwards a ticker's notifications no more than once per interval.
+///
+/// The pose is still sampled from the same curve at the same phase - only the
+/// number of times the subtree is rebuilt changes. The interval is measured on
+/// the animation's own elapsed time rather than a Stopwatch, so it behaves the
+/// same under a test's fake clock as on a phone.
+class _BreathGate extends ChangeNotifier {
+  _BreathGate(this._source, this._interval) {
+    _source.addListener(_onTick);
+  }
+
+  final AnimationController _source;
+  final Duration _interval;
+  Duration _last = Duration.zero;
+
+  void _onTick() {
+    final Duration? now = _source.lastElapsedDuration;
+    // A ticker that has not reported an elapsed time yet passes through: the
+    // figure must be drawn on its first frame, not fifty milliseconds later.
+    if (now != null) {
+      // The sixty-second breath cycle repeats, and its elapsed time starts again
+      // from zero at the wrap. Without this the gate would compare against the
+      // old mark and go quiet for the rest of the cycle - a host who stops
+      // breathing once a minute, which is exactly the defect a throttle must
+      // not introduce.
+      if (now < _last) {
+        _last = now;
+        notifyListeners();
+        return;
+      }
+      if (now - _last < _interval) {
+        return;
+      }
+      _last = now;
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _source.removeListener(_onTick);
+    super.dispose();
+  }
 }
