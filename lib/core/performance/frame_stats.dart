@@ -1,7 +1,9 @@
 import 'dart:collection';
+import 'dart:io' show Platform;
 
 import 'dart:ui' show FramePhase;
 
+import 'package:family_quiz/core/app_info.dart';
 import 'package:flutter/scheduler.dart';
 
 /// Frame timing the player can read off their own phone.
@@ -91,12 +93,30 @@ class FrameStats {
   /// Kept in Latin digits and plain words: it is a diagnostic that leaves the
   /// app into a chat, not a sentence a family reads at the table.
   String line() {
+    final String where = '${AppInfo.versionLabel}+${AppInfo.build} · ${platformLabel()}';
     if (_recent.isEmpty) {
-      return 'frames 0 · no data yet';
+      return '$where · frames 0 · no data yet';
     }
-    return 'frames ${_recent.length} · build ${averageBuildMs.toStringAsFixed(1)} ms · '
+    return '$where · frames ${_recent.length} · build ${averageBuildMs.toStringAsFixed(1)} ms · '
         'raster ${averageRasterMs.toStringAsFixed(1)} ms · '
         'worst ${worstMs.toStringAsFixed(1)} ms';
+  }
+
+  /// The phone, as much of it as the app knows without a dependency.
+  ///
+  /// A number that arrives three days later without the build it was taken on,
+  /// or the system it was taken under, is not a fact anyone can act on. The model
+  /// would need a plugin, and a dependency for a label is not a trade worth
+  /// making: two different OS lines from the family already tell us whether they
+  /// play on more than one phone.
+  static String platformLabel() {
+    final String system = Platform.operatingSystem.toLowerCase();
+    final String version = Platform.operatingSystemVersion.trim();
+    final String first = version.isEmpty ? '' : version.split(' ').first;
+    // On a desktop the version string is the system name again ("linux Linux"),
+    // and repeating it reads like a bug in the meter rather than a label.
+    final String tail = first.isEmpty || first.toLowerCase() == system ? '' : ' $first';
+    return '$system$tail';
   }
 
   /// Forgets the window, so a measurement taken after a change is not diluted
