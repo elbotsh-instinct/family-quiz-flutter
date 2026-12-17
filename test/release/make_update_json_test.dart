@@ -1,3 +1,11 @@
+/// The manifest writer is a bash script, so this file cannot run on a host with
+/// no bash. This is a platform tag, not a skip and not a deletion: the tests run
+/// on Linux and macOS and on CI, which is where a release actually happens.
+/// Windows has no supported path to the release pipeline, and `docs/TESTING.md`
+/// says so out loud instead of leaving nine silent passes.
+@TestOn('!windows')
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

@@ -32,8 +32,19 @@ void main() {
   });
 
   tearDown(() async {
-    if (folder.existsSync()) {
-      folder.deleteSync(recursive: true);
+    // A controller can still be finishing a write when the test ends. On Windows
+    // that shows up as PathAccessException on a busy directory; here it would be
+    // a delete racing a write. The folder is scratch either way.
+    for (int attempt = 0; attempt < 3; attempt++) {
+      if (!folder.existsSync()) {
+        return;
+      }
+      try {
+        folder.deleteSync(recursive: true);
+        return;
+      } on FileSystemException {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
     }
   });
 
