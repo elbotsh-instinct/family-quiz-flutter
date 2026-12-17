@@ -12,8 +12,9 @@ sealed class ContentView {
 
   String get message;
 
-  /// Only a visible state puts anything on the home screen: a check nobody
-  /// asked for must not announce itself when it fails.
+  /// Only a visible state puts anything on screen. The row is in settings, not
+  /// over the game, so a failure may be visible: what must never happen is a
+  /// pack that failed to arrive and a screen that says nothing about it.
   bool get visible;
 }
 
@@ -65,7 +66,7 @@ class ContentFailed extends ContentView {
   final String reason;
 
   @override
-  String get message => 'المحتوى الجديد مش نزل: $reason';
+  String get message => 'ما قدرناش نفحص الأسئلة الجديدة · بنلعب بالبنك اللي معانا';
 
   @override
   bool get visible => true;
@@ -75,8 +76,11 @@ String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
 /// Checks for a newer content pack and installs it.
 ///
-/// Runs at launch on its own, quietly: a failure is recorded in [view] only for
-/// a caller that wants to show it, and never announced on the home screen.
+/// Runs at launch on its own, quietly: nothing is ever announced over the game.
+/// A failure is still recorded in [view], because the settings sheet shows the
+/// bank's own line and a check that failed silently there is a person looking at
+/// an old bank with no way to know why. The row lives in settings and nowhere
+/// else, so recording the failure puts nothing in front of a player.
 class ContentUpdater extends ChangeNotifier {
   ContentUpdater({required this.checker, required this.store, this.activeRound});
 
@@ -115,10 +119,7 @@ class ContentUpdater extends ChangeNotifier {
   }
 
   /// Check and, if the published pack is newer, install it.
-  ///
-  /// [announce] is false for the launch-time check: a pack that fails to arrive
-  /// there leaves the screen exactly as it was.
-  Future<void> run({bool announce = false}) async {
+  Future<void> run() async {
     if (_running || _disposed) {
       return;
     }
@@ -131,23 +132,19 @@ class ContentUpdater extends ChangeNotifier {
       }
       switch (check) {
         case ContentCheckFailed(:final String reason):
-          if (announce) {
-            _show(ContentFailed(reason));
-          }
+          // Recorded, not announced: the row that reads it is in settings.
+          _show(ContentFailed(reason));
         case ContentUpToDate():
-          if (announce) {
-            _show(const ContentQuiet());
-          }
+          // The one thing that clears a recorded failure.
+          _show(const ContentQuiet());
         case ContentAvailable(:final ContentManifest manifest):
           if (activeRound?.call() ?? false) {
             // Nothing is downloaded and nothing is activated: the pack waits
             // for the next launch, when no round is open.
-            if (announce) {
-              _show(const ContentQuiet());
-            }
+            _show(const ContentQuiet());
             return;
           }
-          await _install(manifest, announce: announce);
+          await _install(manifest);
       }
     } finally {
       if (generation == _generation) {
@@ -156,7 +153,7 @@ class ContentUpdater extends ChangeNotifier {
     }
   }
 
-  Future<void> _install(ContentManifest manifest, {required bool announce}) async {
+  Future<void> _install(ContentManifest manifest) async {
     final int generation = _generation;
     _show(ContentDownloading(received: 0, total: manifest.archive.bytes));
     try {
@@ -174,11 +171,7 @@ class ContentUpdater extends ChangeNotifier {
       }
       _show(ContentInstalled(manifest.version));
     } on Object catch (error) {
-      if (announce) {
-        _show(ContentFailed('$error'));
-      } else {
-        _show(const ContentQuiet());
-      }
+      _show(ContentFailed('$error'));
     }
   }
 
