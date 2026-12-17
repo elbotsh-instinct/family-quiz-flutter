@@ -1,0 +1,59 @@
+name: capture
+
+# The motion capture, run somewhere that is not the suite.
+#
+# `test/features/millionaire/millionaire_motion_capture_test.dart` writes 148 PNG
+# frames through toByteData and cannot finish inside a test run's window, so it
+# is tagged `capture` and skipped by default. A test skipped by default is a test
+# that never runs, and this repository has already paid for that once: the bank
+# repo's gate sat red from 13 December because every push cancelled its CI, and
+# nothing was checking it and nobody knew.
+#
+# So it runs here, on every push, in a workflow of its own:
+#
+#   * separate from test.yml, so it cannot slow or block the gate;
+#   * continue-on-error, so a capture that breaks is visible as a failed run and
+#     does not stop anything from landing.
+#
+# If it ever has to gate something, it stops being a capture and moves into
+# test.yml instead. The rule is in dart_test.yaml too: a tag may skip work that
+# cannot gate, and may never skip work that can.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Capture the motion frames
+        run: flutter test --tags capture --reporter expanded
+
+      - name: Keep the frames when something went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: motion-frames
+          path: build/motion_frames
+          if-no-files-found: ignore
+          retention-days: 7
