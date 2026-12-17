@@ -220,19 +220,24 @@ by a dense `visualDensity`.
   was never built the way the app builds it. The frames mirror `app.dart`
   exactly (same theme, locale, RTL, text clamp) for that reason.
 
-## Tests that cannot pass in the window they are given
+## The capture that could not pass in any window
 
-`test/features/millionaire/millionaire_motion_capture_test.dart` renders 40
-frames at 12 fps and does not complete inside a two-minute command window. It is
-not a regression and it is not caused by whatever was changed last: it was run
-against the tree with the change stashed and it did not complete there either,
-reporting `loading ... (did not complete)`.
+`test/features/millionaire/millionaire_motion_capture_test.dart` writes 148 PNG
+frames through `toByteData` and cannot finish inside a suite's window. It sat in
+the default run and did not complete, which reads in a log exactly like a
+failure and lands on whoever holds the branch when it shows up.
 
-The failure mode is the bad one for a shared tree, because a run that outlives
-its window reads as a red test in a log, and whoever is holding the branch when
-it shows up gets blamed for it. The fix, when it is taken, is to derive the
-frame budget from the work rather than a fixed count - the friend-note test was
-shortened the same way - or to mark it as a manual capture rather than a gate.
+It is a capture, not a gate, so it is tagged `capture` in `dart_test.yaml` and
+skipped by default, the way `audit` and `live` are. The rule from the golden
+tag applies: a tag may skip work that cannot gate, and may never skip work that
+can - `golden` stopped being skipped for exactly that reason.
+
+Run it deliberately:
+
+    flutter test --run-skipped -t capture test/features/millionaire/millionaire_motion_capture_test.dart
+
+After: `test/features/millionaire` completes in about a minute, 132 passed and
+1 skipped, where it used to outlast a two-minute window.
 
 ## What the pictures find that the instrument cannot
 

@@ -19,3 +19,10 @@ tags:
   audit:
     description: Renders every surface at every size for the Phase 2 audit.
     skip: "audit: run it deliberately with `flutter test --run-skipped -t audit test/visual/audit_capture_test.dart`"
+  # A capture, not a gate: it writes 148 PNGs through toByteData and cannot
+  # finish inside any window a suite gives it. It sat in the default run and did
+  # not complete, which reads in a log exactly like a failure and lands on
+  # whoever holds the branch when it shows up.
+  capture:
+    description: Writes motion frames to build/ for a clip; never part of the default run.
+    skip: "capture: run it deliberately with `flutter test --run-skipped -t capture test/features/millionaire/millionaire_motion_capture_test.dart`"
