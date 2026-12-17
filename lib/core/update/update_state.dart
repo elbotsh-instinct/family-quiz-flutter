@@ -66,6 +66,10 @@ enum UpdatePhase {
 const Map<UpdatePhase, Set<UpdatePhase>> kUpdateTransitions = <UpdatePhase, Set<UpdatePhase>>{
   UpdatePhase.idle: <UpdatePhase>{
     UpdatePhase.checking,
+    // A launch that finds an unfinished download on disk goes straight to the
+    // paused state: the bytes are there, and "continue" is the only honest
+    // thing to offer.
+    UpdatePhase.paused,
     // A launch check reports its answer without ever showing "checking": the
     // row goes from naming the version to the answer in one step, and a person
     // who never pressed a button should not see a spinner flash.

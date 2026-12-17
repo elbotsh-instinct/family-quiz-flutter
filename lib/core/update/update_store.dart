@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:family_quiz/core/update/update_manifest.dart';
 import 'package:family_quiz/core/update/version.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +19,7 @@ class PendingInstall {
     required this.build,
     required this.sha256,
     required this.requestedAt,
+    this.notes,
   });
 
   final AppVersion version;
@@ -25,11 +27,17 @@ class PendingInstall {
   final String sha256;
   final DateTime requestedAt;
 
+  /// What the release said was new, kept so the first launch on the new build
+  /// can show it without a network - the phone may install an update and then go
+  /// offline for a week.
+  final String? notes;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'version': version.toString(),
     'build': build,
     'sha256': sha256,
     'requestedAt': requestedAt.toUtc().toIso8601String(),
+    'notes': notes,
   };
 
   static PendingInstall? fromJson(Object? raw) {
@@ -53,7 +61,115 @@ class PendingInstall {
     if (when == null) {
       return null;
     }
-    return PendingInstall(version: parsed, build: build, sha256: sha, requestedAt: when.toUtc());
+    final Object? notes = raw['notes'];
+    return PendingInstall(
+      version: parsed,
+      build: build,
+      sha256: sha,
+      requestedAt: when.toUtc(),
+      notes: notes is String && notes.trim().isNotEmpty ? notes.trim() : null,
+    );
+  }
+}
+
+/// What to show once after an update lands: the version and what it said was new.
+@immutable
+class WhatsNew {
+  const WhatsNew({required this.version, required this.notes});
+
+  final AppVersion version;
+  final ReleaseNotes notes;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'version': version.toString(),
+    'notes': notes.toJson(),
+  };
+
+  static WhatsNew? fromJson(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final Object? version = raw['version'];
+    final ReleaseNotes? notes = ReleaseNotes.parse(raw['notes']);
+    if (version is! String || notes == null) {
+      return null;
+    }
+    try {
+      return WhatsNew(version: AppVersion.parse(version), notes: notes);
+    } on FormatException {
+      return null;
+    }
+  }
+}
+
+/// A download that was started and has not been proven yet.
+///
+/// Written when the first byte is asked for, so a launch after the app was
+/// closed (or after a reboot) can offer to continue from what is already on the
+/// phone instead of starting a 24 MB download again.
+@immutable
+class PendingDownload {
+  const PendingDownload({
+    required this.version,
+    required this.build,
+    required this.sha256,
+    required this.bytes,
+    required this.url,
+    this.abi,
+    required this.startedAt,
+  });
+
+  final AppVersion version;
+  final int build;
+  final String sha256;
+  final int bytes;
+  final String url;
+  final String? abi;
+  final DateTime startedAt;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'version': version.toString(),
+    'build': build,
+    'sha256': sha256,
+    'bytes': bytes,
+    'url': url,
+    'abi': abi,
+    'startedAt': startedAt.toUtc().toIso8601String(),
+  };
+
+  static PendingDownload? fromJson(Object? raw) {
+    if (raw is! Map) {
+      return null;
+    }
+    final Object? version = raw['version'];
+    final Object? build = raw['build'];
+    final Object? sha = raw['sha256'];
+    final Object? bytes = raw['bytes'];
+    final Object? url = raw['url'];
+    final Object? at = raw['startedAt'];
+    if (version is! String || build is! int || sha is! String || bytes is! int || url is! String) {
+      return null;
+    }
+    final AppVersion parsed;
+    try {
+      parsed = AppVersion.parse(version);
+    } on FormatException {
+      return null;
+    }
+    final DateTime? when = at is String ? DateTime.tryParse(at) : null;
+    if (when == null) {
+      return null;
+    }
+    final Object? abi = raw['abi'];
+    return PendingDownload(
+      version: parsed,
+      build: build,
+      sha256: sha,
+      bytes: bytes,
+      url: url,
+      abi: abi is String ? abi : null,
+      startedAt: when.toUtc(),
+    );
   }
 }
 
@@ -66,6 +182,8 @@ class UpdateRecord {
     this.latestVersion,
     this.latestBuild = 0,
     this.pending,
+    this.download,
+    this.whatsNew,
   });
 
   /// When a check last completed, successfully or not. Shown as "last check".
@@ -82,6 +200,12 @@ class UpdateRecord {
   /// The install Android was handed and has not been seen to complete.
   final PendingInstall? pending;
 
+  /// A download that is still unfinished, if there is one.
+  final PendingDownload? download;
+
+  /// What to show once, after an install that was proven.
+  final WhatsNew? whatsNew;
+
   UpdateRecord copyWith({
     DateTime? lastCheckAt,
     bool? lastCheckSucceeded,
@@ -89,12 +213,18 @@ class UpdateRecord {
     int? latestBuild,
     PendingInstall? pending,
     bool clearPending = false,
+    PendingDownload? download,
+    bool clearDownload = false,
+    WhatsNew? whatsNew,
+    bool clearWhatsNew = false,
   }) => UpdateRecord(
     lastCheckAt: lastCheckAt ?? this.lastCheckAt,
     lastCheckSucceeded: lastCheckSucceeded ?? this.lastCheckSucceeded,
     latestVersion: latestVersion ?? this.latestVersion,
     latestBuild: latestBuild ?? this.latestBuild,
     pending: clearPending ? null : (pending ?? this.pending),
+    download: clearDownload ? null : (download ?? this.download),
+    whatsNew: clearWhatsNew ? null : (whatsNew ?? this.whatsNew),
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -103,6 +233,8 @@ class UpdateRecord {
     'latestVersion': latestVersion?.toString(),
     'latestBuild': latestBuild,
     'pending': pending?.toJson(),
+    'download': download?.toJson(),
+    'whatsNew': whatsNew?.toJson(),
   };
 
   static UpdateRecord fromJson(Object? raw) {
@@ -126,6 +258,8 @@ class UpdateRecord {
       latestVersion: latest,
       latestBuild: build is int && build >= 0 ? build : 0,
       pending: PendingInstall.fromJson(raw['pending']),
+      download: PendingDownload.fromJson(raw['download']),
+      whatsNew: WhatsNew.fromJson(raw['whatsNew']),
     );
   }
 }

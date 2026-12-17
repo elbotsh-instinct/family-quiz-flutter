@@ -169,7 +169,10 @@ class UpdateReady extends UpdateView {
   String get message => switch (step) {
     InstallStep.waiting => 'التحديث $version جاهز للتركيب',
     InstallStep.started => 'شاشة التركيب اتفتحت · التحديث $version',
-    InstallStep.needsPermission => 'لازم تسمح لليلة الألعاب إنها تركّب تطبيقات، وبعدها اضغط ثبّت',
+    // The only button in this state opens Android's settings, so the sentence
+    // says exactly that and nothing about a button that is not there.
+    InstallStep.needsPermission =>
+      'افتح الإعدادات واسمح لليلة الألعاب إنها تركّب تطبيقات، ولما ترجع هتقدر تثبّت',
   };
 }
 
@@ -284,6 +287,7 @@ class UpdateController extends ChangeNotifier {
     this.verifier,
     this.packageName = 'com.elbotsh.family_quiz',
     this.minCheckInterval = const Duration(minutes: 10),
+    this.freeBytes,
   }) {
     _view = UpdateIdle(current);
   }
@@ -310,6 +314,14 @@ class UpdateController extends ChangeNotifier {
   /// return from a game is a request nobody asked for.
   final Duration minCheckInterval;
 
+  /// Room left on the phone, from the platform. Null means the download runs
+  /// without the check, which is what a build with no probe gets.
+  final Future<int?> Function(Directory folder)? freeBytes;
+
+  /// How long a pending install is believed. After that the record is dropped:
+  /// an install that never happened must not sit in the file for ever.
+  static const Duration pendingInstallMaxAge = Duration(days: 7);
+
   late UpdateView _view;
   UpdateCheck? _lastCheck;
   StreamSubscription<UpdateDownload>? _subscription;
@@ -322,6 +334,30 @@ class UpdateController extends ChangeNotifier {
   int _generation = 0;
 
   DateTime? _lastCheckAt;
+
+  /// What to show once, after an install that was proven.
+  WhatsNew? _whatsNew;
+
+  /// The release notes of the update that just landed, until they are dismissed.
+  WhatsNew? get whatsNew => _whatsNew;
+
+  /// Dismissed by the person. Written to the record so it is never shown twice,
+  /// and it never needs a network: the text came with the install.
+  Future<void> dismissWhatsNew() async {
+    if (_whatsNew == null) {
+      return;
+    }
+    // The row closes first and the record is written after: a dismissal is a
+    // thing the person did, and it must not wait on a disk.
+    _whatsNew = null;
+    notifyListeners();
+    final UpdateStore? saved = store;
+    if (saved == null) {
+      return;
+    }
+    final UpdateRecord record = await saved.read();
+    await saved.write(record.copyWith(clearWhatsNew: true));
+  }
 
   /// Whether this download had to start again from zero because the server
   /// would not continue it. Held for the whole attempt so the line stays put
@@ -476,10 +512,11 @@ class UpdateController extends ChangeNotifier {
     _control = control;
     _restartedThisDownload = false;
     _show(UpdateDownloading(received: 0, total: total));
+    unawaited(_rememberDownload(last));
     await _subscription?.cancel();
     final Completer<void> done = Completer<void>();
     _subscription = downloader
-        .download(asset, version: last.latest, control: control)
+        .download(asset, version: last.latest, control: control, freeBytes: freeBytes)
         .listen(
           (UpdateDownload step) {
             if (generation != _generation || _disposed) {
@@ -532,6 +569,9 @@ class UpdateController extends ChangeNotifier {
                   }),
                 );
               case UpdateDownloadFailed(:final bool noSpace, :final bool corrupt):
+                // The reason is the technical cause (an HTTP status, a byte
+                // count, an exception); the row shows the Arabic class line.
+                debugPrint('update: download failed (${step.reason})');
                 _show(
                   UpdateFailed(
                     step.message,
@@ -570,6 +610,12 @@ class UpdateController extends ChangeNotifier {
     await done.future;
     if (identical(_control, control)) {
       _control = null;
+    }
+    // A proven file is no longer a pending download. Awaited rather than fired
+    // and forgotten: the record and the row have to agree by the time the
+    // download future completes.
+    if (_view is UpdateReady) {
+      await _forgetDownload();
     }
   }
 
@@ -696,6 +742,39 @@ class UpdateController extends ChangeNotifier {
     return null;
   }
 
+  Future<void> _rememberDownload(UpdateAvailable offer) async {
+    final UpdateStore? saved = store;
+    if (saved == null) {
+      return;
+    }
+    final UpdateRecord previous = await saved.read();
+    await saved.write(
+      previous.copyWith(
+        download: PendingDownload(
+          version: offer.latest,
+          build: offer.build,
+          sha256: offer.asset.sha256,
+          bytes: offer.asset.bytes,
+          url: offer.asset.url.toString(),
+          abi: offer.abi,
+          startedAt: clock.now().toUtc(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _forgetDownload() async {
+    final UpdateStore? saved = store;
+    if (saved == null) {
+      return;
+    }
+    final UpdateRecord previous = await saved.read();
+    if (previous.download == null) {
+      return;
+    }
+    await saved.write(previous.copyWith(clearDownload: true));
+  }
+
   Future<void> _rememberPendingInstall(AppVersion version) async {
     final UpdateStore? saved = store;
     final UpdateAvailable? available = offer;
@@ -710,6 +789,7 @@ class UpdateController extends ChangeNotifier {
           build: available.build,
           sha256: available.asset.sha256,
           requestedAt: clock.now().toUtc(),
+          notes: available.notes?.toJsonString(),
         ),
       ),
     );
@@ -717,30 +797,77 @@ class UpdateController extends ChangeNotifier {
 
   /// Called once per launch, before anything else touches the row.
   ///
-  /// If the previous session handed a build to the installer and this launch is
-  /// running that build, the update worked, and the row may say so. Anything
-  /// else - the same build, a different one - leaves the record alone or clears
-  /// it: a claim of success is only made against the running version.
+  /// Three things are settled here, in this order:
+  ///
+  /// 1. An install that was handed to Android last session and is now the
+  ///    running build: the update worked, and the row says so once.
+  /// 2. A record that can never come true - the running build is newer than the
+  ///    one that was handed over (he installed something else), or it is older
+  ///    than [pendingInstallMaxAge] - is dropped, and nothing is claimed.
+  /// 3. A download that was cut off by the app closing or a reboot: the bytes
+  ///    are on disk under the asset's own hash, so the row offers to continue
+  ///    from them instead of downloading the file again.
   Future<void> confirmPendingInstall() async {
     final UpdateStore? saved = store;
     if (saved == null) {
       return;
     }
-    final UpdateRecord record = await saved.read();
-    final PendingInstall? pending = record.pending;
+    UpdateRecord record = await saved.read();
     _lastCheckAt = record.lastCheckAt;
-    if (pending == null) {
+    _whatsNew = record.whatsNew;
+
+    final PendingInstall? pending = record.pending;
+    if (pending != null) {
+      final bool running = pending.version == current;
+      final bool superseded =
+          pending.version.compareTo(current) < 0 || pending.build < currentBuild;
+      final bool stale =
+          clock.now().toUtc().difference(pending.requestedAt) > pendingInstallMaxAge;
+      if (running) {
+        final ReleaseNotes? notes = ReleaseNotes.fromJsonString(pending.notes);
+        record = record.copyWith(
+          clearPending: true,
+          whatsNew: notes == null ? null : WhatsNew(version: pending.version, notes: notes),
+        );
+        await saved.write(record);
+        _whatsNew = notes == null ? null : WhatsNew(version: pending.version, notes: notes);
+        _show(UpdateInstalled(pending.version));
+        return;
+      }
+      if (superseded || stale) {
+        record = record.copyWith(clearPending: true);
+        await saved.write(record);
+      }
+    }
+
+    final PendingDownload? download = record.download;
+    if (download == null) {
       return;
     }
-    final bool running = pending.version == current;
-    if (!running) {
-      // Not this build. Either the install did not happen, or it happened and
-      // this is a launch that cannot see it yet; either way the record stays
-      // until a launch on the new build clears it.
+    if (download.version.compareTo(current) <= 0 || download.build <= currentBuild) {
+      await saved.write(record.copyWith(clearDownload: true));
       return;
     }
-    await saved.write(record.copyWith(clearPending: true));
-    _show(UpdateInstalled(pending.version));
+    final UpdateAsset asset = UpdateAsset(
+      url: Uri.parse(download.url),
+      sha256: download.sha256,
+      bytes: download.bytes,
+    );
+    final int have = await downloader.partialBytes(asset);
+    if (have <= 0 || have >= download.bytes) {
+      if (have <= 0) {
+        await saved.write(record.copyWith(clearDownload: true));
+      }
+      return;
+    }
+    _lastCheck = UpdateAvailable(
+      current: current,
+      latest: download.version,
+      build: download.build,
+      asset: asset,
+      abi: download.abi,
+    );
+    _show(UpdatePaused(received: have, total: download.bytes));
   }
 
   /// Called when the app comes back to the foreground.

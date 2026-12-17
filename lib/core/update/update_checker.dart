@@ -81,8 +81,8 @@ class UpdateAvailable extends UpdateCheck {
   /// The ABI the asset is for, or null when it is the universal build.
   final String? abi;
 
-  /// What is new, when the release says.
-  final String? notes;
+  /// What is new, when the release says, grouped.
+  final ReleaseNotes? notes;
 
   /// When the release was published, when the manifest says.
   final DateTime? publishedAt;

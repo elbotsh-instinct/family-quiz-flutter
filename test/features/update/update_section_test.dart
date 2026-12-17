@@ -201,7 +201,7 @@ void main() {
     await tester.tap(find.text('ثبّت التحديث'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('تسمح لليلة الألعاب'), findsOneWidget);
+    expect(find.textContaining('اسمح لليلة الألعاب'), findsOneWidget);
     // The way forward stays on screen, and the button says where it goes: it
     // opens Android's settings, so it may not be labelled "try installing
     // again". Once the permission is granted, the same button becomes install.

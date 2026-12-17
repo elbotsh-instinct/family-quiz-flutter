@@ -18,6 +18,7 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/update/apk_identity.dart';
 import 'package:family_quiz/core/update/apk_installer.dart';
+import 'package:family_quiz/core/update/storage_probe.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
@@ -36,6 +37,7 @@ import 'package:family_quiz/features/update/content_row.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
 import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:family_quiz/features/update/update_section.dart';
+import 'package:family_quiz/features/update/whats_new.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -110,6 +112,9 @@ class _HomeScreenState extends State<HomeScreen>
       // Asked before anything is handed to Android: package id, versionCode and
       // the signing certificate, which the hash cannot prove.
       verifier: const PlatformApkVerifier(),
+      // The room left on the phone, from Android. Without this the downloader's
+      // space check would be a seam only a test fills in.
+      freeBytes: (Directory _) => const PlatformStorageProbe().freeBytes(),
       checker: UpdateChecker(
         fetcher: const HttpClientContentFetcher(),
         manifestUrl: Uri.parse(kUpdateManifestUrl),
@@ -322,6 +327,7 @@ class _HomeScreenState extends State<HomeScreen>
                 const SizedBox(height: AppSpacing.lg),
                 const _SettingsSwitches(),
                 const SizedBox(height: AppSpacing.sm),
+                WhatsNewCard(controller: _updates),
                 UpdateSection(controller: _updates),
                 if (_content != null) ...<Widget>[
                   const SizedBox(height: AppSpacing.md),

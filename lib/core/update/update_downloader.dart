@@ -383,6 +383,26 @@ class UpdateDownloader {
     };
   }
 
+  /// How many bytes of [asset] are already on disk, or 0 when there is none.
+  ///
+  /// The name of the partial is the hash of the asset, so a launch that has never
+  /// seen this release can still find the bytes a previous session left - which
+  /// is what makes "continue after the app was closed" possible without keeping
+  /// the file open.
+  Future<int> partialBytes(UpdateAsset asset) async {
+    final Directory folder = await directory();
+    final File target = File('${folder.path}/family-quiz-${asset.sha256.substring(0, 12)}.apk');
+    if (!target.existsSync()) {
+      return 0;
+    }
+    try {
+      final int size = await target.length();
+      return size > asset.bytes ? 0 : size;
+    } on Object {
+      return 0;
+    }
+  }
+
   /// Deletes partial downloads that belong to a version the manifest no longer
   /// offers, and returns how many bytes it freed.
   ///

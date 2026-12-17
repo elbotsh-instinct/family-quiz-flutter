@@ -221,7 +221,7 @@ void main() {
     await subject.download();
     await subject.install();
     expect(subject.phase.name, 'awaitingPermission');
-    expect(subject.view.message, contains('تسمح لليلة الألعاب'));
+    expect(subject.view.message, contains('اسمح لليلة الألعاب'));
   });
 
   test('10 the person cancels the install: the proven file is kept', () async {

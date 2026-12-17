@@ -17,7 +17,8 @@
 #   make_update_json.sh --pubspec pubspec.yaml --tag v0.2.1 \
 #     --apk-dir build/app/outputs/flutter-apk --out update.json \
 #     [--notes-file notes.md] [--published-at 2026-12-20T18:04:00Z] \
-#     [--repository owner/repo]
+#     [--repository owner/repo] [--badging-file badging.txt] \
+#     [--package com.elbotsh.family_quiz]
 set -euo pipefail
 
 PUBSPEC=""
@@ -27,6 +28,8 @@ OUT=""
 NOTES_FILE=""
 PUBLISHED_AT=""
 REPOSITORY="${GITHUB_REPOSITORY:-}"
+BADGING_FILE=""
+PACKAGE_NAME="com.elbotsh.family_quiz"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,6 +40,8 @@ while [ $# -gt 0 ]; do
     --notes-file) NOTES_FILE="$2"; shift 2 ;;
     --published-at) PUBLISHED_AT="$2"; shift 2 ;;
     --repository) REPOSITORY="$2"; shift 2 ;;
+    --badging-file) BADGING_FILE="$2"; shift 2 ;;
+    --package) PACKAGE_NAME="$2"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -73,6 +78,22 @@ if [ -n "$REPOSITORY" ]; then
   BASE_URL="https://github.com/${REPOSITORY}/releases/download/${TAG}"
 else
   fail "--repository (or GITHUB_REPOSITORY) is required: the manifest needs download URLs"
+fi
+
+# The manifest is written from pubspec; the APK is what a phone installs. If the
+# two disagree, the release advertises a build that is not the one in the file -
+# and nobody finds out until a phone refuses to install it. `aapt2 dump badging`
+# is the platform's own answer, so it is the one that is checked.
+if [ -n "$BADGING_FILE" ]; then
+  [ -f "$BADGING_FILE" ] || fail "no badging file at $BADGING_FILE"
+  BADGING=$(head -1 "$BADGING_FILE")
+  BADGE_PACKAGE=$(printf '%s' "$BADGING" | sed -n "s/.*package: name='\([^']*\)'.*/\1/p")
+  BADGE_CODE=$(printf '%s' "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+  BADGE_NAME=$(printf '%s' "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+  [ -n "$BADGE_PACKAGE" ] || fail "could not read the package name from $BADGING_FILE"
+  [ "$BADGE_PACKAGE" = "$PACKAGE_NAME" ] || fail "the APK is $BADGE_PACKAGE, not $PACKAGE_NAME"
+  [ "$BADGE_CODE" = "$BUILD" ] || fail "the APK is versionCode $BADGE_CODE, pubspec says $BUILD"
+  [ "$BADGE_NAME" = "$VERSION" ] || fail "the APK is versionName $BADGE_NAME, pubspec says $VERSION"
 fi
 
 # arm64 and the universal build are the two that must exist: the first is what a

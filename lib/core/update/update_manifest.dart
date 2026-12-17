@@ -42,6 +42,84 @@ class UpdateAsset {
   }
 }
 
+/// What a release says about itself, grouped the way a person reads it.
+///
+/// A single run-on sentence is not a release note: the family wants to know what
+/// is new, what got better and what was fixed, and each of those is its own
+/// group even when it holds one line. The manifest carries the structure, so the
+/// screen never has to guess where one sentence ends and the next begins.
+@immutable
+class ReleaseNotes {
+  const ReleaseNotes({
+    this.welcome,
+    this.highlights = const <String>[],
+    this.improvements = const <String>[],
+    this.fixes = const <String>[],
+  });
+
+  /// One short line of greeting for the What's New card.
+  final String? welcome;
+
+  final List<String> highlights;
+  final List<String> improvements;
+  final List<String> fixes;
+
+  bool get isEmpty =>
+      (welcome == null || welcome!.isEmpty) &&
+      highlights.isEmpty &&
+      improvements.isEmpty &&
+      fixes.isEmpty;
+
+  /// One line for the update panel, where there is no room for groups.
+  String get line => <String>[...highlights, ...improvements, ...fixes].join('، ');
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    if (welcome != null) 'welcome': welcome,
+    if (highlights.isNotEmpty) 'highlights': highlights,
+    if (improvements.isNotEmpty) 'improvements': improvements,
+    if (fixes.isNotEmpty) 'fixes': fixes,
+  };
+
+  static ReleaseNotes? parse(Object? raw) {
+    if (raw is String) {
+      final String trimmed = raw.trim();
+      return trimmed.isEmpty
+          ? null
+          : ReleaseNotes(highlights: <String>[trimmed]);
+    }
+    if (raw is! Map) {
+      return null;
+    }
+    List<String> lines(Object? value) => value is List
+        ? <String>[
+            for (final Object? entry in value)
+              if (entry is String && entry.trim().isNotEmpty) entry.trim(),
+          ]
+        : const <String>[];
+    final Object? welcome = raw['welcome'];
+    final ReleaseNotes notes = ReleaseNotes(
+      welcome: welcome is String && welcome.trim().isNotEmpty ? welcome.trim() : null,
+      highlights: lines(raw['highlights']),
+      improvements: lines(raw['improvements']),
+      fixes: lines(raw['fixes']),
+    );
+    return notes.isEmpty ? null : notes;
+  }
+
+  static ReleaseNotes? fromJsonString(String? raw) {
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    try {
+      return parse(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  String toJsonString() => jsonEncode(toJson());
+}
+
 /// What the app is offered, per architecture, plus the universal fallback.
 ///
 /// ```json
@@ -84,8 +162,8 @@ class UpdateManifest {
   /// When the release was published, when the manifest says so.
   final DateTime? publishedAt;
 
-  /// What is new, in the release's own words. Shown in the update panel.
-  final String? notes;
+  /// What is new, in the release's own words, grouped.
+  final ReleaseNotes? notes;
 
   /// False when the manifest carried no `build` at all. Kept so a diagnostic can
   /// say why an offer was refused instead of guessing, and so a manifest written
@@ -166,10 +244,7 @@ class UpdateManifest {
     if (published is String) {
       publishedAt = DateTime.tryParse(published)?.toUtc();
     }
-    final Object? notes = decoded['notes'];
-    final String? trimmedNotes = notes is String && notes.trim().isNotEmpty
-        ? notes.trim()
-        : null;
+    final ReleaseNotes? notes = ReleaseNotes.parse(decoded['notes']);
     final Object? apks = decoded['apks'];
     if (apks is! Map<String, Object?>) {
       throw UpdateManifestException('$origin has no apks object', origin: origin);
@@ -182,7 +257,7 @@ class UpdateManifest {
       build: buildNumber,
       hasBuild: hasBuild,
       publishedAt: publishedAt,
-      notes: trimmedNotes,
+      notes: notes,
       apks: <String, UpdateAsset>{
         for (final MapEntry<String, Object?> entry in apks.entries)
           entry.key: UpdateAsset.parse(entry.value, where: '$origin apks.${entry.key}'),

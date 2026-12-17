@@ -25,6 +25,11 @@ environment:
     File('${root.path}/apks/app-arm64-v8a-release.apk').writeAsBytesSync(List<int>.filled(2048, 7));
     File('${root.path}/apks/app-release.apk').writeAsBytesSync(List<int>.filled(4096, 9));
     File('${root.path}/notes.md').writeAsStringSync('شاشة تحديثات جديدة');
+    File('${root.path}/badging.txt').writeAsStringSync(
+      "package: name='com.elbotsh.family_quiz' versionCode='25' versionName='0.2.1' "
+      'platformBuildVersionName=\'15\'\n'
+      "sdkVersion:'23'\n",
+    );
   });
 
   tearDown(() {
@@ -73,6 +78,45 @@ environment:
       'app-arm64-v8a-release.apk',
     );
     expect((arm['sha256']! as String).length, 64);
+  });
+
+  test('the APK says the same version and build as pubspec', () {
+    final ProcessResult result = run(<String>[
+      '--tag',
+      'v0.2.1',
+      '--badging-file',
+      '${root.path}/badging.txt',
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+  });
+
+  test('an APK whose versionCode is not the pubspec build fails the release', () {
+    File('${root.path}/badging.txt').writeAsStringSync(
+      "package: name='com.elbotsh.family_quiz' versionCode='22' versionName='0.2.1'\n",
+    );
+    final ProcessResult result = run(<String>[
+      '--tag',
+      'v0.2.1',
+      '--badging-file',
+      '${root.path}/badging.txt',
+    ]);
+    expect(result.exitCode, isNot(0));
+    expect(result.stderr, contains('versionCode 22'));
+    expect(File('${root.path}/update.json').existsSync(), isFalse);
+  });
+
+  test('an APK for another package fails the release', () {
+    File('${root.path}/badging.txt').writeAsStringSync(
+      "package: name='com.example.other' versionCode='25' versionName='0.2.1'\n",
+    );
+    final ProcessResult result = run(<String>[
+      '--tag',
+      'v0.2.1',
+      '--badging-file',
+      '${root.path}/badging.txt',
+    ]);
+    expect(result.exitCode, isNot(0));
+    expect(result.stderr, contains('com.example.other'));
   });
 
   test('a tag that disagrees with pubspec fails instead of publishing', () {

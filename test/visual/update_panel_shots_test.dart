@@ -107,7 +107,10 @@ void main() {
     ),
     abi: 'arm64-v8a',
     publishedAt: DateTime(2026, 12, 16, 21, 5),
-    notes: 'شاشة تحديثات جديدة، وإصلاح التحميل اللي كان بيقف في النص',
+    notes: const ReleaseNotes(
+      highlights: <String>['شاشة تحديثات جديدة'],
+      fixes: <String>['إصلاح التحميل اللي كان بيقف في النص'],
+    ),
   );
 
   final Map<String, UpdateView> states = <String, UpdateView>{
@@ -131,6 +134,7 @@ void main() {
       'التحميل وقف في النص، جرّب تاني',
       kind: UpdateFailureKind.network,
     ),
+    'installed': UpdateInstalled(AppVersion.parse('0.2.1')),
     'failed-no-space': const UpdateFailed(
       'محتاجين مساحة إضافية عشان نكمّل التحديث',
       kind: UpdateFailureKind.noSpace,
@@ -138,10 +142,24 @@ void main() {
     ),
   };
 
-  testWidgets('every update state renders at 412 by 915', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(412, 915);
+  /// The four phone sizes the family actually uses, and a text scale on top of
+  /// the smallest one: Arabic at 320 wide with large text is where a panel like
+  /// this overflows.
+  const Map<String, (Size, double)> sizes = <String, (Size, double)>{
+    '320x568': (Size(320, 568), 1.0),
+    '320x568-text130': (Size(320, 568), 1.3),
+    '360x800': (Size(360, 800), 1.0),
+    '412x915': (Size(412, 915), 1.0),
+    '800x1280': (Size(800, 1280), 1.0),
+  };
+
+  for (final MapEntry<String, (Size, double)> size in sizes.entries) {
+  testWidgets('every update state renders at ${size.key}', (WidgetTester tester) async {
+    tester.view.physicalSize = size.value.$1;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = size.value.$2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     for (final MapEntry<String, UpdateView> entry in states.entries) {
       final GlobalKey key = GlobalKey();
@@ -194,7 +212,8 @@ void main() {
         final ByteData? data = await shot.toByteData(format: ui.ImageByteFormat.png);
         shot.dispose();
         Directory(_shotDir).createSync(recursive: true);
-        File('$_shotDir/${entry.key}.png').writeAsBytesSync(data!.buffer.asUint8List());
+        File('$_shotDir/${size.key}-${entry.key}.png')
+            .writeAsBytesSync(data!.buffer.asUint8List());
       });
     }
 
@@ -203,4 +222,5 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+  }
 }

@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.StatFs
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -38,6 +39,7 @@ class MainActivity : FlutterActivity() {
                     "install" -> install(call.argument<String>("path"), result)
                     "verify" -> verify(call.argument<String>("path"), result)
                     "canInstall" -> result.success(canInstallPackages())
+                    "freeBytes" -> result.success(freeBytes())
                     else -> result.notImplemented()
                 }
             }
@@ -121,6 +123,17 @@ class MainActivity : FlutterActivity() {
                 "ownSignatureSha256" to own?.let { firstSignatureSha256(it) },
             ),
         )
+    }
+
+    /**
+     * Room left where the update is written: the app's own files directory, the
+     * same volume `getApplicationSupportDirectory()` points at. -1 when the
+     * platform cannot answer, which the Dart side reads as "do not block".
+     */
+    private fun freeBytes(): Long = try {
+        StatFs(filesDir.path).availableBytes
+    } catch (error: Exception) {
+        -1L
     }
 
     private fun canInstallPackages(): Boolean =

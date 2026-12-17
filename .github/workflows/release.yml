@@ -150,6 +150,12 @@ jobs:
           if [ -f RELEASE_NOTES.md ]; then
             NOTES=(--notes-file RELEASE_NOTES.md)
           fi
+          # The platform's own answer about what is inside the APK: the manifest
+          # is written from pubspec, and this proves the two agree before a phone
+          # is ever told about the release.
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT" dump badging "$OUT/app-arm64-v8a-release.apk" > badging.txt
+          head -1 badging.txt
           bash tools/release/make_update_json.sh \
             --pubspec pubspec.yaml \
             --tag "${GITHUB_REF_NAME}" \
@@ -157,6 +163,7 @@ jobs:
             --out update.json \
             --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --repository "${GITHUB_REPOSITORY}" \
+            --badging-file badging.txt \
             "${NOTES[@]}"
           cat update.json
 

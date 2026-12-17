@@ -12,8 +12,10 @@ import 'package:material_ui/material_ui.dart';
 /// game and never asks for a decision during a round: a failed optional update
 /// leaves the table exactly as it was.
 ///
-/// Every string here is Egyptian Arabic a family reads without translating, and
-/// no line is a placeholder for a better one.
+/// The design is the game's own - ink and brass, Cairo, the same corner radius
+/// and hairline as a card - so an update does not look like a different app
+/// interrupting this one. Every string is Egyptian Arabic a family reads without
+/// translating.
 class UpdateSection extends StatelessWidget {
   const UpdateSection({super.key, required this.controller});
 
@@ -25,72 +27,108 @@ class UpdateSection extends StatelessWidget {
       listenable: controller,
       builder: (BuildContext context, Widget? _) {
         final UpdateView view = controller.view;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            _Header(lastCheckAt: controller.lastCheckAt),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Icon(_iconFor(view), size: 18, color: _colourFor(view)),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    view.message,
-                    style: AppTypography.textTheme.bodySmall!.copyWith(color: AppColors.cream),
-                  ),
-                ),
-              ],
+        final bool calm = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+        final Duration swap = calm ? Duration.zero : const Duration(milliseconds: 240);
+        return AnimatedSize(
+          duration: swap,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: swap,
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
+              alignment: Alignment.topCenter,
+              children: <Widget>[...previous, ?current],
             ),
-            if (_showsVersions(view)) ...<Widget>[
-              const SizedBox(height: 8),
-              _Facts(view: view, offer: controller.offer),
-            ],
-            if (view is UpdateDownloading || view is UpdatePaused) ...<Widget>[
-              const SizedBox(height: AppSpacing.sm),
-              _Bar(view: view),
-            ],
-            if (_hint(view) case final String hint) ...<Widget>[
-              const SizedBox(height: 6),
-              Text(
-                hint,
-                style: AppTypography.textTheme.bodySmall!.copyWith(color: AppColors.creamMuted),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(spacing: 8, runSpacing: 6, children: _buttons(view)),
-          ],
+            child: KeyedSubtree(
+              key: ValueKey<String>(view.phase.name),
+              child: _Body(view: view, controller: controller),
+            ),
+          ),
         );
       },
     );
   }
+}
 
-  IconData _iconFor(UpdateView view) => switch (view) {
-    UpdateChecking() => Icons.travel_explore_rounded,
-    UpdateCurrent() || UpdateInstalled() => Icons.check_circle_outline_rounded,
-    UpdateOffer() => Icons.system_update_alt_rounded,
-    UpdateDownloading() => Icons.downloading_rounded,
-    UpdatePaused() => Icons.pause_circle_outline_rounded,
-    UpdateReady() => Icons.install_desktop_rounded,
-    UpdateFailed() || UpdateInstallFailed() => Icons.error_outline_rounded,
-    UpdateCancelled() => Icons.remove_circle_outline_rounded,
-    UpdateIdle() => Icons.system_update_alt_rounded,
-  };
+class _Body extends StatelessWidget {
+  const _Body({required this.view, required this.controller});
 
-  Color _colourFor(UpdateView view) => switch (view) {
-    UpdateFailed() || UpdateInstallFailed() => AppColors.clay,
-    UpdateInstalled() || UpdateCurrent() => AppColors.success,
-    UpdateReady() => AppColors.brassSoft,
-    UpdateDownloading() || UpdatePaused() => AppColors.brass,
-    _ => AppColors.creamDim,
-  };
+  final UpdateView view;
+  final UpdateController controller;
 
-  /// The versions, the size and what is new only matter once there is something
-  /// to install. Before that they would be three lines of noise on a home
-  /// screen about a game.
-  bool _showsVersions(UpdateView view) =>
+  @override
+  Widget build(BuildContext context) {
+    final _Tone tone = _toneOf(view);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _Header(lastCheckAt: controller.lastCheckAt),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: tone.wash,
+            borderRadius: BorderRadius.circular(12),
+            border: tone.border == null ? null : Border.all(color: tone.border!),
+          ),
+          padding: EdgeInsets.all(tone.wash == AppColors.transparent ? 0 : 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _Badge(icon: tone.icon, colour: tone.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        view.message,
+                        style: AppTypography.textTheme.bodySmall!.copyWith(
+                          color: AppColors.cream,
+                          fontSize: 14.5,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_showsFacts(view)) ...<Widget>[
+                const SizedBox(height: 10),
+                _Facts(view: view, offer: controller.offer),
+              ],
+              if (view is UpdateDownloading || view is UpdatePaused) ...<Widget>[
+                const SizedBox(height: 10),
+                _Progress(view: view),
+              ],
+              if (_hint(view) case final String hint) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  hint,
+                  style: AppTypography.textTheme.bodySmall!.copyWith(
+                    color: AppColors.creamDim,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: _buttons(view)),
+      ],
+    );
+  }
+
+  bool _showsFacts(UpdateView view) =>
       view is UpdateOffer ||
+      // A failure still shows which version it was for: someone whose download
+      // just failed should not have to remember what they were downloading.
+      (view is UpdateFailed && controller.offer != null) ||
       view is UpdateDownloading ||
       view is UpdatePaused ||
       view is UpdateReady ||
@@ -121,8 +159,7 @@ class UpdateSection extends StatelessWidget {
         return <Widget>[_primary('نزّل التحديث', controller.download)];
       case UpdateDownloading():
         // While the file is being proven there is nothing to pause: the bytes
-        // are all here and the hash is local. Offering "pause" there would be a
-        // button that cannot do what it says.
+        // are all here and the hash is local.
         if (view.verifying) {
           return const <Widget>[];
         }
@@ -172,6 +209,92 @@ class UpdateSection extends StatelessWidget {
       OutlinedButton(onPressed: action, child: Text(label));
 }
 
+/// The colour a state carries: the icon, and the tint of the box it sits in.
+class _Tone {
+  const _Tone({required this.icon, required this.accent, required this.wash, this.border});
+
+  final IconData icon;
+  final Color accent;
+  final Color wash;
+  final Color? border;
+}
+
+_Tone _toneOf(UpdateView view) => switch (view) {
+  UpdateIdle() => const _Tone(
+    icon: Icons.system_update_alt_rounded,
+    accent: AppColors.creamDim,
+    wash: AppColors.transparent,
+  ),
+  UpdateChecking() => const _Tone(
+    icon: Icons.travel_explore_rounded,
+    accent: AppColors.brass,
+    wash: AppColors.transparent,
+  ),
+  UpdateCurrent() => const _Tone(
+    icon: Icons.check_circle_outline_rounded,
+    accent: AppColors.success,
+    wash: AppColors.transparent,
+  ),
+  UpdateInstalled() => const _Tone(
+    icon: Icons.verified_rounded,
+    accent: AppColors.success,
+    wash: Color(0x144F9E6A),
+    border: Color(0x554F9E6A),
+  ),
+  UpdateOffer() => const _Tone(
+    icon: Icons.system_update_alt_rounded,
+    accent: AppColors.brass,
+    wash: AppColors.transparent,
+  ),
+  UpdateDownloading() => const _Tone(
+    icon: Icons.downloading_rounded,
+    accent: AppColors.brass,
+    wash: AppColors.transparent,
+  ),
+  UpdatePaused() => const _Tone(
+    icon: Icons.pause_circle_outline_rounded,
+    accent: AppColors.brassSoft,
+    wash: AppColors.transparent,
+  ),
+  UpdateReady() => const _Tone(
+    icon: Icons.install_desktop_rounded,
+    accent: AppColors.brassSoft,
+    wash: AppColors.brassWash,
+    border: Color(0x33F2BC63),
+  ),
+  UpdateFailed() || UpdateInstallFailed() => const _Tone(
+    icon: Icons.error_outline_rounded,
+    accent: AppColors.clay,
+    wash: Color(0x14F28268),
+    border: Color(0x44F28268),
+  ),
+  UpdateCancelled() => const _Tone(
+    icon: Icons.remove_circle_outline_rounded,
+    accent: AppColors.creamMuted,
+    wash: AppColors.transparent,
+  ),
+};
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.icon, required this.colour});
+
+  final IconData icon;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: colour.withValues(alpha: 0.12),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 17, color: colour),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({required this.lastCheckAt});
 
@@ -187,12 +310,21 @@ class _Header extends StatelessWidget {
           style: AppTypography.textTheme.bodySmall!.copyWith(
             color: AppColors.brassSoft,
             fontWeight: FontWeight.w700,
+            fontSize: 13,
+            letterSpacing: 0.2,
           ),
         ),
-        const Spacer(),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(height: 1, color: AppColors.hairline),
+        ),
+        const SizedBox(width: 8),
         Text(
           at == null ? 'لسه ما اتعملش فحص' : 'آخر فحص ${_clock(at)}',
-          style: AppTypography.textTheme.bodySmall!.copyWith(color: AppColors.creamMuted),
+          style: AppTypography.textTheme.bodySmall!.copyWith(
+            color: AppColors.creamMuted,
+            fontSize: 11.5,
+          ),
         ),
       ],
     );
@@ -200,18 +332,13 @@ class _Header extends StatelessWidget {
 }
 
 /// The facts a person wants before spending data on a download.
-///
-/// Two columns per line, no separator glyphs and no arrows: the panel is read
-/// right to left, and a glyph the font does not carry is a box on a screen
-/// nobody can explain.
 class _Facts extends StatelessWidget {
   const _Facts({required this.view, this.offer});
 
   final UpdateView view;
 
-  /// The release being downloaded or installed. The row is offered once and the
-  /// facts stay on screen through every step, so a person who looks mid-download
-  /// still knows what they are downloading.
+  /// The release being downloaded or installed, so the facts stay on screen
+  /// through every step.
   final UpdateAvailable? offer;
 
   @override
@@ -225,51 +352,100 @@ class _Facts extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
-            Expanded(child: _line('نسختك ${facts.from}')),
-            const SizedBox(width: 10),
-            Expanded(child: _line('الجديدة ${facts.to}', strong: true)),
+            _Column(label: 'نسختك', value: facts.from),
+            const SizedBox(width: 14),
+            _Column(label: 'الجديدة', value: facts.to, strong: true),
+            // Fixed gaps, not a Spacer: on a tablet the columns stay together on
+            // the reading side instead of being pushed to opposite corners.
+            if (facts.megabytes > 0) ...<Widget>[
+              const SizedBox(width: 24),
+              _Column(label: 'الحجم', value: '${facts.megabytes} ميجا'),
+            ],
           ],
         ),
-        const SizedBox(height: 2),
-        Row(
-          children: <Widget>[
-            Expanded(child: _line('الحجم ${facts.megabytes} ميجا')),
-            const SizedBox(width: 10),
-            Expanded(
-              child: published == null
-                  ? const SizedBox.shrink()
-                  : _line('نزلت ${_date(published)}'),
+        if (published != null || facts.notes != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Container(height: 1, color: AppColors.hairline),
+        ],
+        if (published != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            'نزلت ${_date(published)}',
+            style: AppTypography.textTheme.bodySmall!.copyWith(
+              color: AppColors.creamMuted,
+              fontSize: 11.5,
             ),
-          ],
-        ),
+          ),
+        ],
         if (facts.notes != null) ...<Widget>[
           const SizedBox(height: 6),
-          Text(
-            facts.notes!,
-            style: AppTypography.textTheme.bodySmall!.copyWith(color: AppColors.creamDim),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 6),
+                child: Container(
+                  width: 4,
+                  height: 4,
+                  decoration: const BoxDecoration(
+                    color: AppColors.brass,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  facts.notes!,
+                  style: AppTypography.textTheme.bodySmall!.copyWith(
+                    color: AppColors.creamDim,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ],
     );
   }
-
-  Widget _line(String text, {bool strong = false}) => Text(
-    text,
-    style: AppTypography.textTheme.bodySmall!.copyWith(
-      color: strong ? AppColors.brassSoft : AppColors.creamMuted,
-      fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
-    ),
-  );
 }
 
-_OfferFacts _fromOffer(UpdateAvailable offer) => _OfferFacts(
-  from: offer.current.toString(),
-  to: offer.latest.toString(),
-  megabytes: offer.megabytes,
-  publishedAt: offer.publishedAt,
-  notes: offer.notes,
-);
+class _Column extends StatelessWidget {
+  const _Column({required this.label, required this.value, this.strong = false});
+
+  final String label;
+  final String value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          label,
+          style: AppTypography.textTheme.bodySmall!.copyWith(
+            color: AppColors.creamMuted,
+            fontSize: 11,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: AppTypography.textTheme.bodySmall!.copyWith(
+            color: strong ? AppColors.brassSoft : AppColors.cream,
+            fontWeight: strong ? FontWeight.w800 : FontWeight.w400,
+            fontSize: strong ? 17 : 13.5,
+            height: 1.2,
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _OfferFacts {
   const _OfferFacts({
@@ -290,13 +466,7 @@ class _OfferFacts {
 _OfferFacts? _factsOf(UpdateView view, UpdateAvailable? offer) {
   switch (view) {
     case UpdateOffer(:final available):
-      return _OfferFacts(
-        from: available.current.toString(),
-        to: available.latest.toString(),
-        megabytes: available.megabytes,
-        publishedAt: available.publishedAt,
-        notes: available.notes,
-      );
+      return _fromOffer(available);
     case UpdateDownloading() || UpdatePaused():
       return offer == null ? null : _fromOffer(offer);
     case UpdateReady(:final version):
@@ -307,56 +477,85 @@ _OfferFacts? _factsOf(UpdateView view, UpdateAvailable? offer) {
       return offer == null
           ? _OfferFacts(from: 'نسختك', to: version.toString(), megabytes: 0)
           : _fromOffer(offer);
+    case UpdateFailed():
+      return offer == null ? null : _fromOffer(offer);
     case _:
       return null;
   }
 }
 
-/// The bar, the speed and the time left. Real numbers from the transfer, never a
-/// filled-in animation.
-class _Bar extends StatelessWidget {
-  const _Bar({required this.view});
+_OfferFacts _fromOffer(UpdateAvailable offer) => _OfferFacts(
+  from: offer.current.toString(),
+  to: offer.latest.toString(),
+  megabytes: offer.megabytes,
+  publishedAt: offer.publishedAt,
+  notes: offer.notes?.line,
+);
+
+/// The bar, the percentage, the speed and the time left: real numbers from the
+/// transfer, never a filled-in animation.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.view});
 
   final UpdateView view;
 
   @override
   Widget build(BuildContext context) {
-    // Nothing to measure while the hash runs: the spinner in the line above is
-    // the honest shape, and an empty track would read as a download that died.
     if (view case UpdateDownloading(verifying: true)) {
       return const SizedBox.shrink();
     }
-    final double? value = switch (view) {
+    final double? fraction = switch (view) {
       UpdateDownloading(:final double fraction) => fraction,
       UpdatePaused(:final double fraction) => fraction,
       _ => null,
     };
-    final String? speed = switch (view) {
-      // While the file is being proven the message above already says so, and a
-      // second identical line is noise.
-      UpdateDownloading(:final bool verifying) when verifying => null,
+    // The message above already names the bytes and where they stopped, so this
+    // line carries only what it does not: the rate and the time left.
+    final String line = switch (view) {
       UpdateDownloading(:final int? bytesPerSecond, :final Duration? eta) =>
         _speedLine(bytesPerSecond, eta),
-      // The paused line already says where it stopped; the bar shows it.
-      UpdatePaused() => null,
-      _ => null,
+      _ => '',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Indeterminate while the file is being proven: a bar sitting at 100%
-        // during the hash reads as finished, and then nothing happens.
-        LinearProgressIndicator(
-          value: value,
-          minHeight: 4,
-          backgroundColor: AppColors.surfaceHigh,
-          color: AppColors.brass,
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: fraction,
+                  minHeight: 8,
+                  backgroundColor: AppColors.surfaceHigh,
+                  color: AppColors.brass,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 44,
+              child: Text(
+                fraction == null ? '' : '${(fraction * 100).round()}%',
+                textAlign: TextAlign.end,
+                style: AppTypography.textTheme.bodySmall!.copyWith(
+                  color: AppColors.brassSoft,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
         ),
-        if (speed != null) ...<Widget>[
-          const SizedBox(height: 4),
+        if (line.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 6),
           Text(
-            speed,
-            style: AppTypography.textTheme.bodySmall!.copyWith(color: AppColors.creamMuted),
+            line,
+            style: AppTypography.textTheme.bodySmall!.copyWith(
+              color: AppColors.creamMuted,
+              fontSize: 11.5,
+            ),
           ),
         ],
       ],
@@ -364,9 +563,9 @@ class _Bar extends StatelessWidget {
   }
 }
 
-String? _speedLine(int? bytesPerSecond, Duration? eta) {
+String _speedLine(int? bytesPerSecond, Duration? eta) {
   if (bytesPerSecond == null || bytesPerSecond <= 0) {
-    return null;
+    return '';
   }
   final String speed = '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} ميجا في الثانية';
   final Duration? left = eta;
