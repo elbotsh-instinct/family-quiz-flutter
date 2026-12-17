@@ -307,7 +307,11 @@ class _QuizRootState extends State<QuizRoot> with WidgetsBindingObserver {
       QuizStrings.lfChangeDesc,
       QuizStrings.lfHintDesc,
     ];
-    return showDialog<void>(
+    final QuizGame? game = _game;
+    // Held as a future rather than wrapped inline, so the dialog body below is
+    // untouched by this change: the clock is held for as long as it is up, and
+    // the body stays readable.
+    final Future<void> shown = showDialog<void>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
@@ -323,6 +327,7 @@ class _QuizRootState extends State<QuizRoot> with WidgetsBindingObserver {
         );
       },
     );
+    return game == null ? shown : game.underCover<void>(() => shown);
   }
 
   @override
@@ -354,6 +359,7 @@ class _QuizRootState extends State<QuizRoot> with WidgetsBindingObserver {
     // nothing has started is a request to leave the mode, not a round to save;
     // the result screen has nothing left to lose either and leaves at once.
     return QuizExitGuard(
+      game: _game,
       guard: game.phase == QuizPhase.board || game.phase == QuizPhase.question,
       child: Stack(
         children: <Widget>[

@@ -658,6 +658,59 @@ class QuizGame extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Covers over a live question: the lifeline confirmations, the explanation,
+  /// the leave guard. The clock stops while one is open and starts again when
+  /// the last one closes.
+  ///
+  /// A timer that runs under a cover takes seconds off a team for time they
+  /// could not spend looking at the question - twenty of sixty seconds reading
+  /// a confirmation is a tax, not a game. Only what was running before is
+  /// restored, so a pause the family chose stays paused when the dialog closes.
+  int _covers = 0;
+  bool _ranBeforeCover = false;
+
+  int get openCovers => _covers;
+
+  void coverOpened() {
+    _covers++;
+    if (_covers > 1) {
+      return;
+    }
+    final QuizCurrent? c = _current;
+    _ranBeforeCover = c?.timerRunning ?? false;
+    if (c != null && c.timerRunning) {
+      c.timerRunning = false;
+      notifyListeners();
+    }
+  }
+
+  void coverClosed() {
+    if (_covers == 0) {
+      return;
+    }
+    _covers--;
+    if (_covers > 0) {
+      return;
+    }
+    final QuizCurrent? c = _current;
+    if (_ranBeforeCover && c != null && c.secondsLeft > 0 && !c.timeUp) {
+      c.timerRunning = true;
+      notifyListeners();
+    }
+    _ranBeforeCover = false;
+  }
+
+  /// Runs [open] as a cover: the clock is held for as long as the thing it
+  /// returns is on screen, whatever it throws or however it is dismissed.
+  Future<T?> underCover<T>(Future<T?> Function() open) async {
+    coverOpened();
+    try {
+      return await open();
+    } finally {
+      coverClosed();
+    }
+  }
+
   void tickDown() {
     final QuizCurrent? c = _current;
     if (c == null || !c.timerRunning || c.secondsLeft <= 0) {

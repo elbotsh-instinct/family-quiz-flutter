@@ -1311,7 +1311,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   /// The confirmation for a lifeline that costs no points: the same two
   /// buttons, without the from → to row that would read «١٠ ← ١٠».
   Future<bool?> _confirmPlain(String title, String body) {
-    return showDialog<bool>(
+    // The clock stops while the dialog is up: see QuizGame.underCover.
+    final Future<bool?> asked = showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
@@ -1331,6 +1332,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         );
       },
     );
+    return game.underCover<bool>(() => asked);
   }
 
   /// Shown while the question on screen is worth nothing: both lifelines have
@@ -1366,7 +1368,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   }
 
   Future<bool?> _confirm(String title, String body, int from, int to) {
-    return showDialog<bool>(
+    final Future<bool?> asked = showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
@@ -1415,5 +1417,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         );
       },
     );
+    return game.underCover<bool>(() => asked);
   }
 }
