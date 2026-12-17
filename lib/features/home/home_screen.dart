@@ -26,13 +26,13 @@ import 'package:family_quiz/core/update/update_source.dart';
 import 'package:family_quiz/core/update/update_store.dart';
 import 'package:family_quiz/core/update/version.dart';
 import 'package:family_quiz/core/widgets/game_ui.dart';
+import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
-import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/core/widgets/warm_background.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/home/widgets/bank_footer.dart';
 import 'package:family_quiz/features/home/widgets/home_header.dart';
-import 'package:family_quiz/features/home/widgets/mode_card.dart';
+import 'package:family_quiz/features/home/widgets/mode_band.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
 import 'package:family_quiz/features/update/content_row.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
@@ -395,105 +395,148 @@ class _HomeScreenState extends State<HomeScreen>
     // the name row and the modes stays a gap instead of a hole; on a short phone
     // the cards keep their own height and the screen scrolls.
     final Size viewport = MediaQuery.sizeOf(context);
-    final double cardHeight = viewport.height < 700
-        ? 0
-        : ((viewport.height - (_resume == null ? 330 : 476)) / modes.length.clamp(1, 10)).clamp(
-            118.0,
-            198.0,
-          );
     final double gutter = viewport.width > 760 ? (viewport.width - 720) / 2 : AppSpacing.gutter;
+    final bool short = viewport.height < 700;
 
     return Scaffold(
       backgroundColor: AppColors.ink,
       body: WarmBackground(
-        child: ScreenFrame.contentOnly(
-          padding: false,
-          scrollable: true,
-          content: SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, AppSpacing.xl),
-              // The frame's band scrolls here, so it hands a minimum height
-              // rather than a tight one; IntrinsicHeight is what lets the
-              // column's Spacer see a bounded height inside it.
-              child: IntrinsicHeight(
-                // The band is taller than this content on a modern phone, and a
-                // single Spacer at the top dumped every spare pixel above the
-                // header: 321 px of nothing, 35% of a 915 px screen, which is the
-                // dead-space defect the frame guard exists to catch. spaceBetween
-                // spreads the same pixels between the blocks instead, so the
-                // header sits at the top, the modes end at the bottom, and no
-                // single gap is left looking like a missing screen.
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    _Entrance(
-                      animation: _entrance,
-                      interval: const Interval(0, 0.55, curve: AppMotion.standard),
-                      child: HomeHeader(
-                        versionLabel: AppInfo.versionLabel,
-                        onSettings: _openSettings,
-                      ),
-                    ),
-                    if (state.bank == null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.md),
-                      BankFooter(state: state),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    _Entrance(
-                      animation: _entrance,
-                      interval: const Interval(0.1, 0.6, curve: AppMotion.standard),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        // A shared control, not a Material button: the
-                        // outline's hit box was 40 px tall, which is the audit's
-                        // "control sized by its text" defect on this screen.
-                        child: GameButton(
-                          label: _youLabel,
-                          icon: Icons.person_rounded,
-                          kind: GameButtonKind.secondary,
-                          onPressed: openCharacterPicker,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (_resume != null) ...<Widget>[
-                      _Entrance(
-                        animation: _entrance,
-                        interval: const Interval(0.12, 0.62, curve: AppMotion.standard),
-                        child: _ResumeCard(snapshot: _resume!, onContinue: _continueNight),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
-                    _Entrance(
-                      animation: _entrance,
-                      interval: const Interval(0.15, 0.65, curve: AppMotion.standard),
-                      child: const SectionHeader(title: AppStrings.chooseMode),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    for (int i = 0; i < modes.length; i++) ...<Widget>[
-                      _Entrance(
-                        animation: _entrance,
-                        interval: Interval(
-                          0.22 + i * 0.12,
-                          (0.72 + i * 0.12).clamp(0.0, 1.0),
-                          curve: AppMotion.emphasized,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: cardHeight),
-                          child: ModeCard(
-                            mode: modes[i],
-                            onTap: (BuildContext card) => AppRoutes.openMode(card, modes[i]),
+        // No scroll view and no computed card height. The bands take the height
+        // that is left, in equal thirds, so a third mode can never be cut off by
+        // the bottom of the screen - which is what the computed card height did
+        // on 412x915, where the old maths assumed a card that could be 118 px.
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              short ? AppSpacing.s4 : AppSpacing.lg,
+              gutter,
+              short ? AppSpacing.s8 : AppSpacing.s16,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _Entrance(
+                  animation: _entrance,
+                  interval: const Interval(0, 0.55, curve: AppMotion.standard),
+                  child: HomeHeader(
+                    versionLabel: AppInfo.versionLabel,
+                    onSettings: _openSettings,
+                  ),
+                ),
+                if (state.bank == null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.s12),
+                  BankFooter(state: state),
+                ],
+                SizedBox(height: short ? AppSpacing.s4 : AppSpacing.s12),
+                _Entrance(
+                  animation: _entrance,
+                  interval: const Interval(0.1, 0.6, curve: AppMotion.standard),
+                  child: _PlayerBlock(label: _youLabel, onTap: openCharacterPicker),
+                ),
+                SizedBox(height: short ? AppSpacing.s8 : AppSpacing.s16),
+                if (_resume != null) ...<Widget>[
+                  _Entrance(
+                    animation: _entrance,
+                    interval: const Interval(0.12, 0.62, curve: AppMotion.standard),
+                    child: _ResumeCard(snapshot: _resume!, onContinue: _continueNight),
+                  ),
+                  const SizedBox(height: AppSpacing.s16),
+                ],
+                _Entrance(
+                  animation: _entrance,
+                  interval: const Interval(0.15, 0.65, curve: AppMotion.standard),
+                  child: const SectionHeader(title: AppStrings.chooseMode),
+                ),
+                SizedBox(height: short ? AppSpacing.s8 : AppSpacing.s12),
+                Expanded(
+                  child: Column(
+                    children: <Widget>[
+                      for (int i = 0; i < modes.length; i++) ...<Widget>[
+                        Expanded(
+                          child: _Entrance(
+                            animation: _entrance,
+                            interval: Interval(
+                              0.22 + i * 0.12,
+                              (0.72 + i * 0.12).clamp(0.0, 1.0),
+                              curve: AppMotion.emphasized,
+                            ),
+                            child: ModeBand(
+                              mode: modes[i],
+                              onTap: (BuildContext band) => AppRoutes.openMode(band, modes[i]),
+                              onExplain: modes[i].isReady && modes[i].explainerClip != null
+                                  ? () => showModeExplain(
+                                      context,
+                                      clipId: modes[i].explainerClip!,
+                                      title: modes[i].title,
+                                      script: modes[i].explainerScript ?? '',
+                                      accent: modes[i].accent.color,
+                                      stage: modes[i].explainerStage,
+                                    )
+                                  : null,
+                            ),
                           ),
                         ),
-                      ),
-                      if (i != modes.length - 1) const SizedBox(height: AppSpacing.md),
+                        if (i != modes.length - 1) const SizedBox(height: AppSpacing.s12),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Who is playing, on its own line, with the way to change it.
+///
+/// It used to be a button on its own, and on the band layout it read as a slab
+/// floating over the heading below it. A player is a name and a face, so it gets
+/// a block: the face, the name, and «تغيير» at the far end where a setting
+/// belongs. The heading below it is then a heading, not a neighbour.
+class _PlayerBlock extends StatelessWidget {
+  const _PlayerBlock({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.r12),
+      child: Row(
+      children: <Widget>[
+        const CircleAvatar(
+          radius: 18,
+          backgroundColor: AppColors.surfaceHigh,
+          child: Icon(Icons.person_rounded, size: 20, color: AppColors.cream),
+        ),
+        const SizedBox(width: AppSpacing.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Text('جاهز للعب', style: AppTypography.textTheme.bodySmall?.copyWith(fontSize: 12)),
+            ],
+          ),
+        ),
+        GameButton(
+          label: 'تغيير',
+          kind: GameButtonKind.ghost,
+          onPressed: onTap,
+        ),
+      ],
       ),
     );
   }

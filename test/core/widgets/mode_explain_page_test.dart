@@ -1,9 +1,8 @@
 import 'package:family_quiz/core/audio/narration.dart';
-import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/core/widgets/mode_explain_page.dart';
-import 'package:family_quiz/features/home/widgets/mode_card.dart';
+import 'package:family_quiz/features/home/widgets/mode_band.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,13 +95,30 @@ void main() {
     Narration.newNarrator = () => fake;
     bool entered = false;
 
+    // The band does not own the explainer: the screen does, because the page
+    // needs the app's context, not the band's. This test wires the same call the
+    // home screen wires.
+    const QuizMode mode = QuizMode();
     await tester.pumpWidget(
-      quizFrame(ModeCard(mode: const QuizMode(), onTap: (BuildContext card) => entered = true)),
+      quizFrame(
+        ModeBand(
+          mode: mode,
+          onTap: (BuildContext card) => entered = true,
+          onExplain: () => showModeExplain(
+            tester.element(find.byType(ModeBand)),
+            clipId: mode.explainerClip!,
+            title: mode.title,
+            script: mode.explainerScript ?? '',
+            accent: mode.accent.color,
+            stage: mode.explainerStage,
+          ),
+        ),
+      ),
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byTooltip(AppStrings.explainReplay), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.play_circle_outline_rounded));
+    expect(find.bySemanticsLabel('إيه ده؟'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.info_outline_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 

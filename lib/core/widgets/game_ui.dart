@@ -201,7 +201,7 @@ class _GameButtonState extends State<GameButton> {
         child: AnimatedContainer(
           duration: AppMotion.fast,
           curve: AppMotion.standard,
-          constraints: BoxConstraints(minHeight: widget.minHeight),
+          constraints: BoxConstraints(minHeight: widget.minHeight, minWidth: widget.minHeight),
           width: widget.expand ? double.infinity : null,
           decoration: BoxDecoration(
             color: _background,
@@ -222,12 +222,18 @@ class _GameButtonState extends State<GameButton> {
               onHighlightChanged: (bool value) => setState(() => _pressed = value),
               borderRadius: radius,
               splashColor: AppColors.brassWash,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s20,
-                  vertical: AppSpacing.s12,
+              // The floor is on the ink itself, not only on the box around it:
+              // a button measured 40x46 because the InkWell sized to its padded
+              // child inside a 48 box, and the tap went with the child.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: widget.minHeight, minWidth: widget.minHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s20,
+                    vertical: AppSpacing.s8,
+                  ),
+                  child: Center(widthFactor: widget.expand ? 1 : 0, child: content),
                 ),
-                child: Center(widthFactor: widget.expand ? 1 : 0, child: content),
               ),
             ),
           ),
