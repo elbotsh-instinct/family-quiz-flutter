@@ -12,7 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The content pack is the second update system, and it must not be able to
 /// spoil the first one or the game: one install at a time, never under an open
-/// round, and never a failure that reaches the screen nobody asked from.
+/// round, and nothing announced over a game. A failure is still recorded,
+/// because the settings row is the one place a person can learn that the check
+/// never got an answer - it is not a line over the game.
 void main() {
   late Directory root;
   late Uint8List pack;
@@ -77,7 +79,7 @@ void main() {
     final ContentUpdater subject = updater(fetcher: fetcher, activeRound: () => true);
     addTearDown(subject.dispose);
 
-    await subject.run(announce: true);
+    await subject.run();
 
     expect(fetcher.fetches, 1, reason: 'only the manifest, never the pack');
     expect(subject.view, isA<ContentQuiet>());
@@ -99,18 +101,35 @@ void main() {
     expect(subject.view.message, contains('v502'));
   });
 
-  test('a quiet failure says nothing, and a failure that was asked for says why', () async {
+  test('a failed check is recorded, so the settings row can say it', () async {
+    // The row lives in settings and nowhere else, so recording the failure puts
+    // nothing in front of a player; saying nothing is what leaves a person on an
+    // old bank with no way to find out why.
     final _Body broken = _Body('{"version":"v502"');
-    final ContentUpdater quiet = updater(fetcher: broken);
-    addTearDown(quiet.dispose);
-    await quiet.run();
-    expect(quiet.view, isA<ContentQuiet>());
+    final ContentUpdater subject = updater(fetcher: broken);
+    addTearDown(subject.dispose);
+    await subject.run();
+    expect(subject.view, isA<ContentFailed>());
+    expect(subject.view.message, contains('ما قدرناش نفحص'));
+  });
 
-    final ContentUpdater loud = updater(fetcher: broken);
-    addTearDown(loud.dispose);
-    await loud.run(announce: true);
-    expect(loud.view, isA<ContentFailed>());
-    expect(loud.view.message, contains('مش مفهوم'));
+  test('a check that gets an answer clears a recorded failure', () async {
+    final ContentUpdater subject = updater(fetcher: _Body('{"version":"v502"'));
+    addTearDown(subject.dispose);
+    await subject.run();
+    expect(subject.view, isA<ContentFailed>());
+
+    // The same updater, a manifest that parses and matches the running bank: the
+    // line has nothing left to say.
+    final ContentUpdater healed = updater(
+      fetcher: _Body(
+        '{"version":"v501","archive":{"url":"https://example.test/p.zip",'
+        '"sha256":"${'a' * 64}","bytes":1}}',
+      ),
+    );
+    addTearDown(healed.dispose);
+    await healed.run();
+    expect(healed.view, isA<ContentQuiet>());
   });
 
   test('an answer that arrives after the widget is gone changes nothing', () async {

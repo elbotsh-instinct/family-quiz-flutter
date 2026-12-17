@@ -153,6 +153,12 @@ class _HomeScreenState extends State<HomeScreen>
 
   ContentUpdater? _content;
 
+  /// When the content check last ran. Coming back to the app is the one moment a
+  /// failed check can quietly become a success: the phone was in a pocket, or
+  /// offline, when the launch ran. The retry is rate-limited so that switching
+  /// apps a dozen times does not hammer the manifest.
+  DateTime? _lastContentCheck;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -224,8 +230,10 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   /// A newer pack is fetched quietly at launch. Nothing is said on the home
-  /// A check he did not ask for must never put a red line in front of him.
+  /// screen: the row that reports it is in settings, and a check he did not ask
+  /// for must never put a line in front of a player.
   Future<void> _startContent() async {
+    _lastContentCheck = DateTime.now();
     try {
       final ContentUpdater updater = widget.content ?? await _buildContentUpdater();
       if (!mounted) {
@@ -238,6 +246,27 @@ class _HomeScreenState extends State<HomeScreen>
       // No directory, no network, no manifest: the bundled game plays and the
       // screen says nothing about it.
     }
+  }
+
+  /// Checks for content again on resume, unless the last attempt just ran.
+  ///
+  /// A failure is retried immediately, because that is the case where the row
+  /// has something on screen to clear. A success waits ten minutes: the launch
+  /// check already happened, and the only thing a faster retry would buy is
+  /// traffic.
+  Future<void> _recheckContent() async {
+    final ContentUpdater? updater = _content;
+    final DateTime? last = _lastContentCheck;
+    final bool failed = updater?.view is ContentFailed;
+    if (!failed && last != null && DateTime.now().difference(last) < const Duration(minutes: 10)) {
+      return;
+    }
+    if (updater == null) {
+      await _startContent();
+      return;
+    }
+    _lastContentCheck = DateTime.now();
+    await updater.run();
   }
 
   Future<ContentUpdater> _buildContentUpdater() async {
@@ -485,6 +514,7 @@ class _HomeScreenState extends State<HomeScreen>
     // asking for something that is already allowed.
     if (state == AppLifecycleState.resumed) {
       unawaited(_updates.onResumed());
+      unawaited(_recheckContent());
     }
   }
 

@@ -175,7 +175,12 @@ void main() {
       expect(File('${temp.path}/content/v452/bank.json').existsSync(), isTrue);
     });
 
-    test('a failed launch-time check says nothing at all', () async {
+    // This used to assert the opposite: a launch-time failure left the view
+    // quiet, so nothing on any screen said the check had failed. The row it
+    // would have said it on lives in the settings sheet and nowhere else, so
+    // saying nothing only ever hid the failure from the person looking at an
+    // old bank version.
+    test('a failed launch-time check is recorded for the settings row', () async {
       final ContentUpdater subject = updater(
         '',
         failure: const ContentPackException('الشبكة قطعت'),
@@ -184,24 +189,11 @@ void main() {
 
       await subject.run();
 
-      expect(subject.view.visible, isFalse, reason: 'a check nobody asked for stays quiet');
-      expect(subject.view.message, isEmpty);
+      expect(subject.view, isA<ContentFailed>());
+      expect(subject.view.message, contains('ما قدرناش نفحص'));
     });
 
-    test('a failed manual check does speak', () async {
-      final ContentUpdater subject = updater(
-        '',
-        failure: const ContentPackException('الشبكة قطعت'),
-      );
-      addTearDown(subject.dispose);
-
-      await subject.run(announce: true);
-
-      expect(subject.view.visible, isTrue);
-      expect(subject.view.message, contains('مش نزل'));
-    });
-
-    test('a corrupt pack leaves nothing installed and stays quiet on launch', () async {
+    test('a corrupt pack leaves nothing installed and says so in settings', () async {
       final Uint8List good = pack();
       // Same length, one byte different: only the hash can catch this, which is
       // exactly the failure a byte-count check would wave through.
@@ -211,7 +203,9 @@ void main() {
 
       await subject.run();
 
-      expect(subject.view.visible, isFalse);
+      // Nothing is installed and the pack is not activated, but the failure is
+      // recorded: a corrupt pack that says nothing is a bank that never moves.
+      expect(subject.view, isA<ContentFailed>());
       expect(Directory('${temp.path}/content/v452').existsSync(), isFalse);
     });
   });

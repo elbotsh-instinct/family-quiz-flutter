@@ -5,8 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 /// The content line: visible only while there is something to say.
 ///
-/// A quiet state renders nothing at all, which is what keeps a background
-/// content check from putting a line on a screen nobody asked it about.
+/// A quiet state renders nothing at all. The row lives in the settings sheet
+/// and nowhere else, so it can say that a check failed without putting anything
+/// over the game: a person who opens settings and reads an old bank version
+/// learns here whether that is because there is nothing newer or because the
+/// check never got an answer.
 class ContentRow extends StatelessWidget {
   const ContentRow({super.key, required this.controller});
 
@@ -30,7 +33,14 @@ class ContentRow extends StatelessWidget {
                 children: <Widget>[
                   const Icon(Icons.download_rounded, size: 18, color: AppColors.creamDim),
                   const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: Text(view.message, style: AppTypography.textTheme.bodySmall)),
+                  Expanded(
+                    child: Text(
+                      view.message,
+                      style: AppTypography.textTheme.bodySmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ],
               ),
               if (view is ContentDownloading) ...<Widget>[
