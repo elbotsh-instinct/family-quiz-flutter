@@ -86,11 +86,13 @@ class QuizCategoryTile extends StatelessWidget {
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        // Small on purpose: the tile is a table cell, and the
-                        // label has to stay legible rather than pretty.
+                        // 12, not the 10.5 this used to be: the Arabic floor is
+                        // 12, and at 10.5 the dots under a «ي» and a «ب» are the
+                        // same dot. The tile is 90 px wide on a 320 phone and
+                        // «معلومات عامة» measures 78 at 12, so it fits.
                         style: AppTypography.textTheme.labelSmall?.copyWith(
-                          fontSize: AppTypography.tileLabelSize,
-                          height: 1.15,
+                          fontSize: AppDense.small,
+                          height: 1.25,
                           color: on ? AppColors.cream : AppColors.creamDim,
                           fontWeight: on ? FontWeight.w800 : FontWeight.w600,
                         ),
