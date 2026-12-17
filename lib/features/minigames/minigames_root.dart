@@ -181,7 +181,11 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
                 ),
               ],
               const Spacer(),
-              TextButton(onPressed: _backToMenu, child: const Text(MinigamesStrings.backToMenu)),
+              TextButton(
+                onPressed: _backToMenu,
+                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                child: const Text(MinigamesStrings.backToMenu),
+              ),
             ],
           ),
         ),
@@ -395,7 +399,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
                               style: TextButton.styleFrom(
                                 foregroundColor: AppColors.brassSoft,
                                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                                minimumSize: const Size(0, 32),
+                                minimumSize: const Size(0, 44),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 textStyle: AppTypography.textTheme.labelSmall,
                               ),
