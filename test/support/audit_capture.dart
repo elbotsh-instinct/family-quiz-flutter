@@ -120,7 +120,14 @@ class AuditTapTarget {
   final double top;
   final String kind;
 
-  bool get under44 => width < 44 || height < 44;
+  /// Under the floor, with an epsilon: a 44 px target measured through
+  /// rounding comes back as 43.9999 and a 44 px boundary is not a violation.
+  /// Half a pixel is smaller than any real miss and larger than any rounding.
+  static const double _epsilon = 0.5;
+
+  static const double _floor = 44;
+
+  bool get under44 => width < _floor - _epsilon || height < _floor - _epsilon;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'w': _r(width),

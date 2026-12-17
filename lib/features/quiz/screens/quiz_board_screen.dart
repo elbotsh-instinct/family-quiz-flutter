@@ -59,7 +59,7 @@ class QuizBoardScreen extends StatelessWidget {
           AppSpacing.md,
           MediaQuery.sizeOf(context).width < 380 ? 4 : AppSpacing.sm,
           AppSpacing.md,
-          MediaQuery.sizeOf(context).width < 380 ? 0 : AppSpacing.sm,
+          AppSpacing.sm,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,11 +110,10 @@ class QuizBoardScreen extends StatelessWidget {
                             Text.rich(
                               TextSpan(
                                 children: <InlineSpan>[
-                                  const TextSpan(text: '${QuizStrings.turnOn} '),
-                                  // The highlighted name was drawn flush against the
-                                  // words either side of it: «الأول» and «يختار» touched.
-                                  // The web board draws the same span as a chip with
-                                  // padding 1px 10px, radius 10 and a 7% white wash.
+                                  const TextSpan(text: '${QuizStrings.turnShort} '),
+                                  // The bold name is the whole sentence: whose
+                                  // turn it is. What to do with the turn is the
+                                  // grid under it.
                                   WidgetSpan(
                                     alignment: PlaceholderAlignment.baseline,
                                     baseline: TextBaseline.alphabetic,
@@ -136,18 +135,12 @@ class QuizBoardScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  TextSpan(
-                                    text: game.currentPlayer(game.turn).isEmpty
-                                        ? ''
-                                        : ' — ${game.currentPlayer(game.turn)} ',
-                                  ),
-                                  const TextSpan(text: QuizStrings.picks),
                                 ],
                               ),
                               style: AppTypography.textTheme.bodyMedium?.copyWith(
                                 color: AppColors.creamDim,
                               ),
-                              maxLines: 2,
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             TextButton.icon(
@@ -196,7 +189,7 @@ class QuizBoardScreen extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: MediaQuery.sizeOf(context).width < 380 ? 0 : AppSpacing.xs),
+            const SizedBox(height: AppSpacing.xs),
             Expanded(
               child: QuizBoardGrid(
                 game: game,

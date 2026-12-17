@@ -86,6 +86,11 @@ abstract final class QuizStrings {
 
   // ---- board
   static const String turnOn = 'الدور على';
+
+  /// The board's one line: the team, and nothing else. «يختار سؤال» was doing
+  /// the grid's job and wrapping a word onto a second line at 320, which cost
+  /// a whole row of height on the smallest phone.
+  static const String turnShort = 'دور';
   static const String picks = 'يختار سؤال';
   static const String remaining = 'متبقي';
   static const String pickAlt = 'اختار سؤال بديل من نفس الكاتيجوري';
