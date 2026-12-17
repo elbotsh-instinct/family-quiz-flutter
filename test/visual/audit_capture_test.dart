@@ -1,13 +1,16 @@
 @Tags(<String>['audit'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:family_quiz/app/app.dart';
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/routes.dart';
+import 'package:family_quiz/core/bank/bank_loader.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/bank/bank_source.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/character_screen.dart';
@@ -17,15 +20,33 @@ import 'package:family_quiz/features/millionaire/millionaire_game.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_end_screen.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_question_screen.dart';
 import 'package:family_quiz/features/millionaire/screens/millionaire_start_screen.dart';
+import 'package:family_quiz/features/minigames/bid/bid_game.dart';
+import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
+import 'package:family_quiz/features/minigames/bus/bus_game.dart';
+import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
+import 'package:family_quiz/features/minigames/intro/mini_explain_page.dart';
 import 'package:family_quiz/features/minigames/minigames_root.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/road/road_game.dart';
+import 'package:family_quiz/features/minigames/road/road_screen.dart';
+import 'package:family_quiz/features/minigames/tf/tf_game.dart';
+import 'package:family_quiz/features/minigames/tf/tf_screen.dart';
+import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
+import 'package:family_quiz/features/minigames/turn/turn_duel_screen.dart';
+import 'package:family_quiz/features/minigames/who/who_game.dart';
+import 'package:family_quiz/features/minigames/who/who_screen.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_board_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_question_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_result_screen.dart';
 import 'package:family_quiz/features/quiz/screens/quiz_setup_screen.dart';
+import 'package:family_quiz/features/quiz/widgets/quiz_exit_guard.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/minigames/road_pinned_bank.dart';
 import '../support/audit_capture.dart';
 import '../support/test_harness.dart';
 
@@ -38,23 +59,28 @@ import '../support/test_harness.dart';
 /// It writes PNGs and `index.json` under `build/audit/before/`, which is
 /// git-ignored. Nothing here asserts: the document reads the index.
 class _Surface {
-  const _Surface(this.id, this.title, this.build, {this.note});
+  const _Surface(this.id, this.title, this.build, {this.note, this.prepare});
 
   final String id;
   final String title;
   final Future<Widget> Function() build;
   final String? note;
+
+  /// The tap that opens a sheet or a dialog, run against the real tree.
+  final Future<void> Function(WidgetTester tester)? prepare;
 }
 
 void main() {
   late AppState state;
   late QuestionBank bank;
   late MillionaireBank millionaireBank;
+  late QuestionBank roadBank;
 
   setUpAll(() async {
     state = await prepareTestApp();
     bank = state.bank!;
     millionaireBank = MillionaireBank.parse(File(kMillionaireBankAsset).readAsStringSync());
+    roadBank = await BankLoader.load(StringBankSource(roadPinnedBankJson(), label: 'road-pinned'));
     // A decode is real async work a widget test's fake clock never finishes.
     await CharacterAtlasCache.instance.preload(CharacterId.everyone);
   });
@@ -169,6 +195,157 @@ void main() {
     _Surface('minigames-root', 'Mini-games menu', () async {
       return auditFrame(const MiniGamesRoot(), state: state);
     }),
+    _Surface(
+      'home-sheet',
+      'Settings sheet',
+      () async {
+        final SeatStore store = MemorySeatStore();
+        await store.write(
+          AppRoutes.familySeat,
+          const SeatCharacter(id: CharacterId.girl, name: 'يوسف'),
+        );
+        return FamilyQuizApp(state: state, seatStore: store);
+      },
+      note: 'The sheet a person opens to read the bank version and the update state.',
+      prepare: (WidgetTester tester) async {
+        await tester.tap(find.byIcon(Icons.settings_rounded).first, warnIfMissed: false);
+        for (int i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+      },
+    ),
+    _Surface(
+      'quiz-exit-dialog',
+      'Leave the round dialog',
+      () async {
+        final QuizGame game = questionGame();
+        return auditFrame(
+          QuizExitGuard(
+            guard: true,
+            game: game,
+            child: QuizQuestionScreen(
+              game: game,
+              onToast: (String _) {},
+              onExplainLifeline: (int _) {},
+            ),
+          ),
+          state: state,
+        );
+      },
+      note: 'The guard asks before a round is lost, and the clock stops while it asks.',
+      prepare: (WidgetTester tester) async {
+        final BuildContext context = tester.element(find.byType(QuizExitGuard));
+        unawaited(Navigator.of(context).maybePop());
+        for (int i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+      },
+    ),
+    _Surface(
+      'round-review',
+      'Round review sheet',
+      () async {
+        return auditFrame(QuizResultScreen(game: playedGame()), state: state);
+      },
+      note: 'Only completed plays enter it: what was asked, what was answered, what it scored.',
+      prepare: (WidgetTester tester) async {
+        await tester.tap(find.text('مراجعة الجولة').first, warnIfMissed: false);
+        for (int i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+      },
+    ),
+    _Surface('mini-explain', 'Mini-game explain page', () async {
+      return auditFrame(const MiniExplainPage(gameId: 'road'), state: state);
+    }),
+    _Surface('character-lab', 'Character lab', () async {
+      return auditFrame(const CharacterScreen(devTools: true), state: state);
+    }),
+    _Surface('minigame-road', 'Mini-game: the road', () async {
+      final RoadGame game = RoadGame(
+        bank: roadBank,
+        trackLength: 12,
+        random: Random(7),
+        racers: <RoadRacer>[
+          RoadRacer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+          RoadRacer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+        ],
+      );
+      return auditFrame(RoadScreen(game: game, onExit: () {}), state: state);
+    }),
+    _Surface('minigame-tf', 'Mini-game: true or false', () async {
+      final TfGame game = TfGame(
+        perRound: 10,
+        random: Random(5),
+        players: <TfPlayer>[
+          TfPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+          TfPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+        ],
+      );
+      return auditFrame(TfScreen(game: game, onExit: () {}), state: state);
+    }),
+    _Surface('minigame-buzz', 'Mini-game: the buzz', () async {
+      final BuzzGame game = BuzzGame(
+        random: Random(9),
+        players: <BuzzPlayer>[
+          BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+          BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+        ],
+      );
+      return auditFrame(BuzzScreen(game: game, onExit: () {}), state: state);
+    }),
+    _Surface('minigame-bid', 'Mini-game: the bid', () async {
+      final BidGame game = BidGame(
+        random: Random(2),
+        players: <BidPlayer>[
+          BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+          BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+        ],
+      );
+      return auditFrame(BidScreen(game: game, onExit: () {}), state: state);
+    }),
+    _Surface('minigame-mara', 'Mini-game: name in turn', () async {
+      final TurnDuelGame game = TurnDuelGame(
+        kind: TurnDuelKind.mara,
+        random: Random(1),
+        players: <TurnDuelPlayer>[
+          TurnDuelPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+          TurnDuelPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+        ],
+      );
+      return auditFrame(
+        TurnDuelScreen(kind: TurnDuelKind.mara, game: game, onExit: () {}),
+        state: state,
+      );
+    }),
+    _Surface('minigame-chain', 'Mini-game: the longest chain', () async {
+      final TurnDuelGame game = TurnDuelGame(
+        kind: TurnDuelKind.chain,
+        random: Random(1),
+        players: <TurnDuelPlayer>[
+          TurnDuelPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+          TurnDuelPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+        ],
+      );
+      return auditFrame(
+        TurnDuelScreen(kind: TurnDuelKind.chain, game: game, onExit: () {}),
+        state: state,
+      );
+    }),
+    _Surface('minigame-who', 'Mini-game: who am I', () async {
+      final WhoGame game = WhoGame(
+        random: Random(3),
+        teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
+      );
+      return auditFrame(WhoScreen(game: game, onExit: () {}), state: state);
+    }),
+    _Surface('minigame-bus', 'Mini-game: the bus', () async {
+      final BusGame game = BusGame(
+        random: Random(5),
+        teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
+      );
+      return auditFrame(BusScreen(game: game, onExit: () {}), state: state);
+    }),
   ];
 
   for (final _Surface surface in surfaces) {
@@ -181,6 +358,7 @@ void main() {
           size: size,
           build: surface.build,
           note: surface.note,
+          prepare: surface.prepare,
         );
         // State reuse: the same widget type pumped twice keeps its State, and a
         // Scrollable carries one size's offset into the next capture.

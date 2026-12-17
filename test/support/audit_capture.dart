@@ -337,6 +337,10 @@ Future<AuditFrame> captureSurface(
   required Future<Widget> Function() build,
   double textScale = 1.0,
   String? note,
+  // Some surfaces are a sheet or a dialog: what a person sees is one tap in from
+  // the screen that hosts them. The tap runs here, after the host has painted,
+  // so the capture is the same tree the app draws rather than a rebuilt copy.
+  Future<void> Function(WidgetTester tester)? prepare,
 }) async {
   Directory(kAuditOutDir).createSync(recursive: true);
 
@@ -360,6 +364,13 @@ Future<AuditFrame> captureSurface(
     await settleImages(tester);
     for (int i = 0; i < 3; i++) {
       await tester.pump(const Duration(milliseconds: 200));
+    }
+    if (prepare != null) {
+      await prepare(tester);
+      await settleImages(tester);
+      for (int i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
     }
   } finally {
     FlutterError.onError = previous;
