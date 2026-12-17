@@ -6,16 +6,36 @@ import 'package:family_quiz/core/update/update_manifest.dart';
 import 'package:family_quiz/core/update/version.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The downloader against a real socket, not a fake opener.
+/// The real client, in a zone of its own.
 ///
-/// This exists because of a defect that was reported and then explained: a test
-/// that drove the downloader through `httpOpener` got `HttpException: HTTP 400`
-/// while the server recorded no request at all. The cause was the test harness,
-/// not the downloader - `flutter_test` installs an `HttpOverrides` that answers
-/// every request with a fake 400 and never opens a connection, which is why the
-/// server saw nothing. The first case below proves it by binding a plain
-/// `ServerSocket` and asserting it receives bytes once the override is cleared;
-/// the rest keep the real path honest.
+/// `flutter_test` installs a process-wide `HttpOverrides` that answers every
+/// request with a fake 400 and never opens a connection. That is a fact about
+/// the harness, and an earlier version of this file asserted it: it cleared the
+/// override by assigning `HttpOverrides.global = null`, which is state shared by
+/// everything in the isolate, and the case then went red on one CI run and
+/// passed on the same head with nothing changed. A guard that leans on the
+/// harness cannot be trusted either way, so nothing here asserts on the
+/// framework.
+///
+/// This zone replaces the override for the work inside it and nothing else. The
+/// base [HttpOverrides.createHttpClient] is the real `dart:io` client, so no
+/// request in this file can be answered by the harness, and no case can inherit
+/// what another case did.
+class _RealSockets extends HttpOverrides {
+  // Deliberately empty: an override that overrides nothing answers every request
+  // with the real client, which is the whole point. Adding a member here would
+  // put a fake back in front of the downloader.
+}
+
+Future<T> withRealSockets<T>(Future<T> Function() body) =>
+    HttpOverrides.runWithHttpOverrides(body, _RealSockets());
+
+/// The downloader against a server this file owns, on loopback.
+///
+/// Every case binds an `HttpServer` on `127.0.0.1:0`, so the coverage is the
+/// real path - a socket, an `HttpClient`, a response code, bytes on disk and a
+/// hash - with the runner's network out of it: nothing here leaves the machine,
+/// and nothing depends on a host being reachable.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -23,15 +43,31 @@ void main() {
   final String sha = sha256.convert(payload).toString();
   late Directory folder;
   late HttpServer server;
-  final List<String?> ranges = <String?>[];
+
+  /// Every request that reached this file's own server, as "METHOD path range".
+  /// This is the proof that a request went on the wire, and the resume case
+  /// reads the range back out of it.
+  final List<String> wire = <String>[];
+
+  /// True means this server answers 400 to everything: a server refusing the
+  /// download. The test clears it, which is the half of the scenario that has to
+  /// keep working.
+  bool refuse = false;
 
   setUp(() async {
     folder = await Directory.systemTemp.createTemp('real-socket');
-    ranges.clear();
+    wire.clear();
+    refuse = false;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((HttpRequest request) async {
       final String? range = request.headers.value(HttpHeaders.rangeHeader);
-      ranges.add(range);
+      wire.add('${request.method} ${request.uri.path}${range == null ? '' : ' $range'}');
+      if (refuse) {
+        request.response.statusCode = HttpStatus.badRequest;
+        request.response.contentLength = 0;
+        await request.response.close();
+        return;
+      }
       if (range != null) {
         final int from = int.parse(range.substring('bytes='.length).split('-').first);
         final List<int> tail = payload.sublist(from);
@@ -70,69 +106,88 @@ void main() {
     sleep: (Duration _) async {},
   );
 
-  /// flutter_test answers every HTTP request with a fake 400 and never opens a
-  /// connection. Clearing the override is what makes a real socket possible.
-  void realSockets() {
-    HttpOverrides.global = null;
-  }
+  Future<List<UpdateDownload>> run() => withRealSockets(
+    () => downloader().download(asset(), version: AppVersion.parse('0.1.3')).toList(),
+  );
 
-  test('the harness fakes a 400, and clearing it puts the request on the wire', () async {
-    final ServerSocket raw = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final List<String> wire = <String>[];
-    raw.listen((Socket socket) {
-      socket.listen((List<int> data) {
-        wire.add(String.fromCharCodes(data));
-        socket.destroy();
-      });
-    });
-    addTearDown(raw.close);
-    final UpdateDownloader subject = downloader();
+  List<File> apks() =>
+      folder.listSync().whereType<File>().where((File f) => f.path.endsWith('.apk')).toList();
 
-    // With the harness override in place: no bytes on the wire, and a 400 that
-    // looks exactly like a server refusing the download.
-    Object? harnessError;
-    try {
-      await subject.open(Uri.parse('http://127.0.0.1:${raw.port}/app.apk')).toList();
-    } catch (error) {
-      harnessError = error;
+  test('a server that answers 400 fails the download, and the same downloader '
+      'finishes the file once the 400 is cleared', () async {
+    refuse = true;
+
+    final List<UpdateDownload> refused = await run();
+
+    expect(
+      refused.last,
+      isA<UpdateDownloadFailed>(),
+      reason: 'a 400 is a failure: not a hang, and not a pass',
+    );
+    final UpdateDownloadFailed failed = refused.last as UpdateDownloadFailed;
+    expect(
+      failed.reason,
+      contains('400'),
+      reason: 'the code survives into the reason, so a log can name what happened',
+    );
+    expect(
+      failed.corrupt,
+      isFalse,
+      reason: 'nothing arrived, so this is "we never got it", not "the file is wrong"',
+    );
+    expect(wire, isNotEmpty, reason: 'the request reached this server, so the 400 is real');
+    expect(
+      refused.whereType<UpdateReadyToInstall>(),
+      isEmpty,
+      reason: 'no step ever claimed a file was ready to install',
+    );
+    for (final File left in apks()) {
+      expect(
+        left.lengthSync(),
+        0,
+        reason:
+            'the attempt opens the file before the bytes arrive, so what is left is empty, '
+            'never a partial that could pass for a download',
+      );
     }
-    expect(harnessError, isA<HttpException>());
-    expect('$harnessError', contains('400'));
-    expect(wire, isEmpty, reason: 'the 400 came from the harness, not from a server');
+    final int whileRefusing = wire.length;
 
-    realSockets();
-    Object? realError;
-    try {
-      await subject.open(Uri.parse('http://127.0.0.1:${raw.port}/app.apk')).toList();
-    } catch (error) {
-      realError = error;
-    }
-    expect(wire, isNotEmpty, reason: 'the same opener does reach a real socket');
-    expect('$realError', isNot(contains('400')));
+    refuse = false;
+
+    final List<UpdateDownload> cleared = await run();
+
+    expect(
+      cleared.last,
+      isA<UpdateReadyToInstall>(),
+      reason: 'the same downloader, once the server stops refusing',
+    );
+    final File file = (cleared.last as UpdateReadyToInstall).file;
+    expect(sha256.convert(file.readAsBytesSync()).toString(), sha);
+    expect(
+      wire.length,
+      greaterThan(whileRefusing),
+      reason: 'the retry after the 400 is a new request on the wire',
+    );
   });
 
   test('a full download over a real socket ends in a verified file', () async {
-    realSockets();
-    final List<UpdateDownload> steps = await downloader()
-        .download(asset(), version: AppVersion.parse('0.1.3'))
-        .toList();
+    final List<UpdateDownload> steps = await run();
 
     expect(steps.last, isA<UpdateReadyToInstall>());
     final File file = (steps.last as UpdateReadyToInstall).file;
     expect(sha256.convert(file.readAsBytesSync()).toString(), sha);
-    expect(ranges, <String?>[null]);
+    expect(wire, <String>['GET /app.apk'], reason: 'one request, and no range on it');
   });
 
   test('a resume asks for the byte it stopped at, over a real socket', () async {
-    realSockets();
     File('${folder.path}/family-quiz-${sha.substring(0, 12)}.apk')
         .writeAsBytesSync(payload.sublist(0, 5000));
 
-    final List<UpdateDownload> steps = await downloader()
-        .download(asset(), version: AppVersion.parse('0.1.3'))
-        .toList();
+    final List<UpdateDownload> steps = await run();
 
-    expect(ranges, <String?>['bytes=5000-'], reason: 'the server saw the range');
+    expect(wire, <String>[
+      'GET /app.apk bytes=5000-',
+    ], reason: 'the server saw the range, so the download really resumed');
     expect(steps.last, isA<UpdateReadyToInstall>());
     expect(
       sha256.convert((steps.last as UpdateReadyToInstall).file.readAsBytesSync()).toString(),
