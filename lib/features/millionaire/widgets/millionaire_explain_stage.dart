@@ -157,6 +157,28 @@ Widget millionaireExplainStage(BuildContext context, ModeExplainFrame frame) {
   );
 }
 
+/// ## Known limits, so nobody re-opens them
+///
+/// **The amounts are small, and that is the ceiling, not a defect.** The ladder
+/// is [MillionaireLadderRail]'s closed mode at 232 wide, and its font formula
+/// gives 19.2 for fifteen rows in that height. «١٬٠٠٠٬٠٠٠» is therefore eight
+/// glyphs in 51.6 px - about 6.5 px a glyph - and at that size the Arabic
+/// thousands separator and the zero nearly vanish, so the tail of a seven-figure
+/// amount reads as if it were missing. Measured from the widget tree: every
+/// amount is drawn whole and inside the column, 13-23% of its width, centred,
+/// nothing scaled or clipped (`test/visual/explain_rail_metrics_test.dart`
+/// asserts both edges). The two levers that would enlarge the type both cost
+/// something real - width comes out of the host's slot, height comes out of the
+/// band that carries the stations and the cheque - and whole-and-small beats
+/// larger-and-empty.
+///
+/// **Two beats are above the piece's average bare share on purpose**: the wake
+/// and the top hold, where the ladder is establishing itself and the band under
+/// it is still empty. That is a composition, not a hole.
+///
+/// **The safe stations are two**, because that is what `millionairePayout` can
+/// pay on a loss; the recorded clip still says three and
+/// `docs/explainer-voice.md` carries the corrected line for the re-record.
 class MillionaireExplainStage extends StatelessWidget {
   const MillionaireExplainStage({
     super.key,
