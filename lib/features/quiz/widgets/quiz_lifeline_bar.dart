@@ -32,8 +32,9 @@ class QuizLifelineBar extends StatelessWidget {
   /// Compact density: shorter buttons and no explanation row, for a short phone.
   final bool dense;
 
-  /// Compact density has no room for the ring's controls in the header, so the
-  /// restart control lives at the end of this row instead of disappearing.
+  /// The restart control. It lives here at every size, because the same control
+  /// in two places depending on the screen is how a family stops knowing where
+  /// anything is.
   final VoidCallback? onRestart;
 
   @override
@@ -96,7 +97,7 @@ class QuizLifelineBar extends StatelessWidget {
             dense: dense,
           ),
         ),
-        if (dense && onRestart != null) ...<Widget>[
+        if (onRestart != null) ...<Widget>[
           const SizedBox(width: AppSpacing.xs),
           _restart(onRestart!),
         ],
@@ -104,8 +105,7 @@ class QuizLifelineBar extends StatelessWidget {
     );
   }
 
-  /// Compact density keeps the restart control without putting it back in the
-  /// header: it rides at the end of this row instead of disappearing.
+  /// The one restart control on the question screen, at every size.
   Widget _restart(VoidCallback onTap) {
     return Semantics(
       button: true,

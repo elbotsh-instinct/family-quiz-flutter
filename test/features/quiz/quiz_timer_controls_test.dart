@@ -97,6 +97,28 @@ void main() {
   });
 
   // One clock, and it is the question's. Two rings on one screen was reported
+  // The same control in two places depending on the screen is how a family
+  // stops knowing where anything is: at 320 the restart sat in the lifeline
+  // row and at 412 under the ring. One place now, at every size, and this
+  // holds it there. Proved red by putting the ring's restart column back.
+  testWidgets('إرجاع الوقت في مكان واحد، في العرضين', (WidgetTester tester) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    for (final Size size in <Size>[const Size(412, 915), const Size(320, 568)]) {
+      await pumpQuestion(tester, size: size);
+      expect(
+        find.bySemanticsLabel(QuizStrings.restartTimer),
+        findsOneWidget,
+        reason: '$size: زرار إرجاع الوقت مرة واحدة بس، وجوه صف المساعدات',
+      );
+      expect(
+        find.bySemanticsLabel('إيقاف الوقت'),
+        findsOneWidget,
+        reason: '$size: الإيقاف على الساعة نفسها',
+      );
+    }
+    handle.dispose();
+  });
+
   // once, from a reading of this file: the compact and the roomy layouts each
   // build a ring, and they are exclusive. This holds the screen at one ring in
   // both densities, and names the widget rather than a line number, so the next
