@@ -894,10 +894,19 @@ class _Geometry {
   double get headerTop => boardTop - 28 * s;
   double get headerH => 22 * s;
   double get boardTop => teamTop + hostH + 36 * s;
-  double get labelW => 92 * s;
+  /// The category column, sized to the words it holds rather than to a round
+  /// number. At 92 the column held «معلومات عامة» and about seventy pixels of
+  /// nothing beside it, and the board paid for that out of its tiles: the frame
+  /// at 2.90 s measured 42.9% room, and the dead strip was the largest single
+  /// piece of it. At 64 the longest label clipped, which the frame caught - 78
+  /// is the width the words need and no more.
+  double get labelW => 78 * s;
 
   /// The board takes the middle of the frame; the caption owns the bottom.
-  double get boardH => (h * 0.965 - 86 * s - boardTop - 10 * s).clamp(200.0, h);
+  ///
+  /// The reserve under it is the caption's own height plus its margin, measured
+  /// rather than rounded up: at 86 the last row stopped 40 px short of the card.
+  double get boardH => (h * 0.965 - 74 * s - boardTop - 8 * s).clamp(200.0, h);
   double get rowH => (boardH - gap * (_categories.length - 1)) / _categories.length;
   // Three tiles and three gaps: one between the label and the first tile,
   // then one between each pair. The count is what keeps the row inside the
