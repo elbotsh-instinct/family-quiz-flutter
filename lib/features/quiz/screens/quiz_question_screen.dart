@@ -349,21 +349,18 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             // gone. The dots say the tier itself. They are on both sizes; in
             // compact they sit under the category chip, in the column the ring
             // already makes tall, so they cost no height there.
-            if (compact)
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: true),
-                  const SizedBox(height: 3),
-                  _difficultyDots(current.tier.index),
-                ],
-              )
-            else ...<Widget>[
-              _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: false),
-              const SizedBox(width: AppSpacing.sm),
-              _difficultyDots(current.tier.index),
-            ],
+            // Under the chip, at both sizes. Beside it on the large screen the
+            // dots floated a line above the chip and read as something else
+            // entirely; under it they read as part of it, which is what they are.
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: compact),
+                const SizedBox(height: 3),
+                _difficultyDots(current.tier.index),
+              ],
+            ),
             SizedBox(width: compact ? AppSpacing.xs : AppSpacing.sm),
             if (compact)
               Expanded(
@@ -419,15 +416,21 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!compact) ...<Widget>[
-          const SizedBox(height: AppSpacing.xs),
+        // «سؤال ٤ من ٦٣» is information a player uses, and it was a 10 px line
+        // on the large screen and absent on the small one. It is on both now,
+        // at the dense floor, because a count that vanishes with the width is
+        // the same defect as one nobody can read.
+        ...<Widget>[
+          SizedBox(height: compact ? 2 : AppSpacing.xs),
           Text(
             QuizStrings.progress(
               (game.questionsPlayed + 1).clamp(1, game.totalCells * 2),
               game.totalCells * 2,
             ),
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.labelSmall,
+            style: AppTypography.textTheme.labelSmall?.copyWith(
+              fontSize: AppDense.small,
+            ),
           ),
         ],
         if (current.timeUp)

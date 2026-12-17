@@ -184,6 +184,20 @@ class AuditFrame {
   /// the render tree rather than from the pixels: a background gradient makes
   /// "empty" a judgement call on a picture, and a box is a fact.
   final List<Map<String, Object?>> verticalGaps;
+
+  /// The largest run of empty rows anywhere in the column, with where it sits.
+  /// `verticalGaps` already lists every run; this names the worst one, because
+  /// a layout can be balanced above and below the thing it centres and still
+  /// have a hole somewhere else in the column.
+  Map<String, Object?>? get largestBand {
+    Map<String, Object?>? worst;
+    for (final Map<String, Object?> gap in verticalGaps) {
+      if (worst == null || (gap['height']! as double) > (worst['height']! as double)) {
+        worst = gap;
+      }
+    }
+    return worst;
+  }
   final double imageShare;
   final List<String> failures;
 
@@ -214,6 +228,7 @@ class AuditFrame {
         .toList(),
     'overlaps': overlaps,
     'verticalGaps': verticalGaps,
+    'largestBand': largestBand,
     'imageShare': _r(imageShare),
     'failures': failures,
     'edgeInk': edgeInk,
