@@ -90,6 +90,34 @@ void main() {
     );
   });
 
+  test('a transfer that dies says how much is already on the phone', () async {
+    // The phone lost its connection with 3 MB of the file already written. The
+    // row has to carry that number: «وقف في النص» with no number, when the
+    // bytes are still on the phone, is the same lie as a bar at zero - he only
+    // learns he lost nothing after tapping retry.
+    Future<ApkRangeResponse> deadConnection(Uri url, int from) async {
+      throw const SocketException('connection lost');
+    }
+
+    final UpdateDownloader downloader = UpdateDownloader(
+      directory: () async => folder,
+      open: (Uri url) => throw StateError('the whole file must not be asked for'),
+      openFrom: deadConnection,
+      sleep: (Duration _) async {},
+    );
+
+    final List<UpdateDownload> steps =
+        await downloader.download(asset, version: AppVersion.parse('0.2.1')).toList();
+    final UpdateDownloadFailed failed = steps.whereType<UpdateDownloadFailed>().single;
+
+    expect(failed.received, onDisk, reason: 'the row has to say how much is already on the phone');
+    expect(
+      failed.message,
+      contains('3.0'),
+      reason: 'the line he reads names the bytes he kept, not just that it stopped',
+    );
+  });
+
   test('the row starts at the bytes already on disk, not at zero', () async {
     final Completer<ApkRangeResponse> neverAnswers = Completer<ApkRangeResponse>();
     int? askedFrom;
@@ -129,8 +157,14 @@ void main() {
 
     unawaited(controller.download());
     // The row is on screen while the server has not answered yet: this is the
-    // moment he is looking at.
-    await pumpEventQueue();
+    // moment he is looking at. Waiting for the row to become a download, rather
+    // than for a fixed number of event-loop turns, keeps the test honest and
+    // stable - the server in this test never answers, so nothing after this
+    // point can change the number.
+    final Stopwatch waited = Stopwatch()..start();
+    while (controller.view is! UpdateDownloading && waited.elapsed < const Duration(seconds: 5)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
 
     final UpdateView view = controller.view;
     expect(view, isA<UpdateDownloading>());

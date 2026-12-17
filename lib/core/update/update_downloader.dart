@@ -123,7 +123,13 @@ class UpdateReadyToInstall extends UpdateDownload {
 /// send a person to different places, and telling someone their network failed
 /// when the file was corrupt wastes the one thing they have.
 class UpdateDownloadFailed extends UpdateDownload {
-  const UpdateDownloadFailed(this.reason, {this.corrupt = false, this.noSpace = false});
+  const UpdateDownloadFailed(
+    this.reason, {
+    this.corrupt = false,
+    this.noSpace = false,
+    this.received = 0,
+    this.total = 0,
+  });
 
   /// The technical cause, for tests and logs. It is often an English exception
   /// from dart:io and it is never shown: a person reading the row gets one of
@@ -136,11 +142,20 @@ class UpdateDownloadFailed extends UpdateDownload {
   /// the row says what is actually wrong instead of blaming the network.
   final bool noSpace;
 
+  /// The bytes still on the phone when the transfer died, and the size of the
+  /// file. Zero when nothing was kept. The row names them: "it stopped" with no
+  /// number, when the bytes are right there, leaves a person believing they
+  /// lost the download and only finding out otherwise after they tap retry.
+  final int received;
+  final int total;
+
   @override
   String get message => noSpace
       ? 'محتاجين مساحة إضافية عشان نكمّل التحديث'
       : corrupt
       ? 'الملف اللي نزل مش سليم'
+      : received > 0 && total > 0
+      ? 'التحميل وقف عند ${_mb(received)} من ${_mb(total)} ميجا'
       : 'التحميل وقف في النص، جرّب تاني';
 }
 
@@ -695,10 +710,16 @@ class UpdateDownloader {
         }
       }
     }
+    // What the transfer kept, so the row names it instead of only saying it
+    // stopped. Read from the file, not from a counter: the bytes that matter
+    // are the ones on the phone.
+    final int kept = await partialBytes(asset);
     yield UpdateDownloadFailed(
       '$lastError',
       corrupt: lastWasCorrupt,
       noSpace: lastWasSpace,
+      received: kept,
+      total: asset.bytes,
     );
   }
 }
