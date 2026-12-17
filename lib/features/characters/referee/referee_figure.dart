@@ -92,6 +92,13 @@ class _RefereeFigureState extends State<RefereeFigure> with TickerProviderStateM
   void initState() {
     super.initState();
     if (_moving) {
+      // A 60 fps ticker for as long as the host is on screen: one element
+      // rebuild per frame, measured, and it stops by itself when a route covers
+      // him, because Flutter mutes tickers through TickerMode. What it does NOT
+      // cover is a host scrolled out of view on the current screen - nothing
+      // mutes that, and it would keep ticking where nobody is looking. No
+      // screen does that today; a screen that puts the host in a scrollable
+      // must stop the ticker itself.
       _ambient.repeat();
       if (_clip.duration > Duration.zero) {
         _clipClock.forward();

@@ -5,6 +5,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/bootstrap.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
+import 'package:family_quiz/core/performance/frame_stats.dart';
 import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,5 +30,8 @@ Future<void> main() async {
       debugPrint('sound: prepare failed ($error)');
     }),
   );
+  // The frame meter runs from the first frame: the family's own phone is the
+  // only instrument that can answer "is it smooth", and this is what reads it.
+  FrameStats.instance.start();
   runApp(FamilyQuizApp(state: state));
 }

@@ -12,6 +12,7 @@ import 'package:family_quiz/core/content/content_source.dart';
 import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/performance/frame_stats.dart';
 import 'package:family_quiz/core/settings/settings_controller.dart';
 import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/settings/settings_store.dart';
@@ -42,6 +43,7 @@ import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:family_quiz/features/update/update_section.dart';
 import 'package:family_quiz/features/update/whats_new.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -319,6 +321,59 @@ class _HomeScreenState extends State<HomeScreen>
     return 'أنت: $name';
   }
 
+  /// The frame meter, opened by a long-press on the build number.
+  ///
+  /// Three numbers and one line to copy: the worst frame in the last three
+  /// seconds, and the average build and raster. The worst frame is the one that
+  /// matters — a hundred good frames and one 40 ms frame is a stutter the
+  /// player sees, and an average hides it.
+  Future<void> _showFrameStats(BuildContext context) async {
+    final FrameStats stats = FrameStats.instance;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialog) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('عدّاد الفريمات'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(stats.line(), style: AppTypography.textTheme.bodyMedium),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'آخر ${FrameStats.window.inSeconds} ثواني. أسوأ فريم هو الرقم اللي بيتحس: '
+                'فريم واحد بطيء وسط مية كويسين بيتشاف.',
+                style: AppTypography.textTheme.labelSmall?.copyWith(
+                  fontSize: AppDense.small,
+                  color: AppColors.creamDim,
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: stats.line()));
+                if (dialog.mounted) {
+                  Navigator.of(dialog).pop();
+                }
+              },
+              child: const Text('انسخ'),
+            ),
+            TextButton(
+              onPressed: () {
+                stats.reset();
+                Navigator.of(dialog).pop();
+              },
+              child: const Text('صفّر'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   /// Everything about the build, one tap from the home screen instead of in the
   /// middle of it: version, the update check, the content pack and the bank
   /// count. `AppState` is read before the sheet opens so no context crosses a
@@ -346,7 +401,13 @@ class _HomeScreenState extends State<HomeScreen>
                   children: <Widget>[
                     Text('إعدادات ومعلومات', style: AppTypography.textTheme.titleLarge),
                     const Spacer(),
-                    const InfoPill(label: AppInfo.versionLabel, dense: true),
+                    // The build number is also the frame meter's door: a
+                    // long-press opens the numbers, because the person holding
+                    // the phone is the only one who can measure it.
+                    GestureDetector(
+                      onLongPress: () => _showFrameStats(sheet),
+                      child: const InfoPill(label: AppInfo.versionLabel, dense: true),
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
