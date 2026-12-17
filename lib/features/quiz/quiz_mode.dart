@@ -4,6 +4,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
+import 'package:family_quiz/core/performance/frame_stats.dart';
 import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -180,6 +181,17 @@ class _QuizRootState extends State<QuizRoot> with WidgetsBindingObserver {
     _syncClock();
     if (_game?.phase == QuizPhase.setup) _introPlayed = false;
     final QuizPhase? phase = _game?.phase;
+    // The frame meter labels frames by what was on screen, and inside this mode
+    // the screen is the phase. Reported from the listener that already runs on
+    // every structural change: no new listener, no allocation, nothing about
+    // the game moves.
+    FrameStats.instance.setScreen(switch (phase) {
+      null => FrameLabel.unknown,
+      QuizPhase.setup => FrameLabel.quizSetup,
+      QuizPhase.board => FrameLabel.quizBoard,
+      QuizPhase.question => FrameLabel.quizQuestion,
+      QuizPhase.result => FrameLabel.quizResult,
+    });
     if (phase == QuizPhase.result && _lastPhase != QuizPhase.result) {
       // The night is over: one win cue, on the edge into the result screen.
       unawaited(SoundService.instance.play(SoundCue.win));

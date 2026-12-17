@@ -323,12 +323,17 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The frame meter, opened by a long-press on the build number.
   ///
-  /// Three numbers and one line to copy: the worst frame in the last three
-  /// seconds, and the average build and raster. The worst frame is the one that
-  /// matters — a hundred good frames and one 40 ms frame is a stutter the
-  /// player sees, and an average hides it.
+  /// One line per screen, each with its worst frame and how many frames it
+  /// contributed, plus one line to copy.
+  ///
+  /// The worst frame is the one that matters - a hundred good frames and one
+  /// 40 ms frame is a stutter the player sees, and an average hides it. The
+  /// label is what makes it usable: a 27 ms frame on the board and a 27 ms
+  /// frame in settings are different facts, and the meter used to report the
+  /// second as if it were the first.
   Future<void> _showFrameStats(BuildContext context) async {
     final FrameStats stats = FrameStats.instance;
+    final List<FrameLabelStat> rows = stats.summary();
     await showDialog<void>(
       context: context,
       builder: (BuildContext dialog) {
@@ -339,11 +344,36 @@ class _HomeScreenState extends State<HomeScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(stats.line(), style: AppTypography.textTheme.bodyMedium),
+              if (rows.isEmpty)
+                Text('لسه مفيش فريمات', style: AppTypography.textTheme.bodyMedium)
+              else
+                for (final FrameLabelStat row in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      // Arabic-Indic digits, so the line is one script: with
+                      // Latin digits the count and its word split across the
+                      // bidi run and read as two fragments.
+                      '${row.label.arabic} · '
+                      '${arabicDigits(row.worstMs.toStringAsFixed(1)).replaceAll('.', '٫')} مللي · '
+                      '${arabicDigits('${row.count}')} فريم',
+                      style: AppTypography.textTheme.bodyMedium,
+                    ),
+                  ),
+              if (stats.unrasterizedFrames > 0) ...<Widget>[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'اتبنت ومترسمتش · ${arabicDigits('${stats.unrasterizedFrames}')}',
+                  style: AppTypography.textTheme.labelSmall?.copyWith(
+                    fontSize: AppDense.small,
+                    color: AppColors.warning,
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'آخر ${FrameStats.window.inSeconds} ثواني. أسوأ فريم هو الرقم اللي بيتحس: '
-                'فريم واحد بطيء وسط مية كويسين بيتشاف.',
+                'آخر ${arabicDigits(stats.spanSeconds.toStringAsFixed(0))} ثانية. أسوأ فريم هو الرقم اللي '
+                'بيتحسب: فريم واحد بطيء وسط مية كويسين بيتشاف.',
                 style: AppTypography.textTheme.labelSmall?.copyWith(
                   fontSize: AppDense.small,
                   color: AppColors.creamDim,
@@ -383,6 +413,9 @@ class _HomeScreenState extends State<HomeScreen>
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
+      // Named so the frame meter can tell settings frames from the home screen
+      // it is opened over.
+      routeSettings: const RouteSettings(name: '/settings'),
       showDragHandle: true,
       isScrollControlled: true,
       builder: (BuildContext sheet) {
