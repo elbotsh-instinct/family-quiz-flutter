@@ -304,6 +304,18 @@ void main() {
       );
       return auditFrame(BidScreen(game: game, onExit: () {}), state: state);
     }),
+    _Surface('minigame-bid-turn-two', 'Mini-game: the bid, second player', () async {
+      // The state a family actually reaches: the first player raised, so the
+      // controls on screen belong to the second.
+      final BidGame game = BidGame(
+        random: Random(2),
+        players: <BidPlayer>[
+          BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+          BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+        ],
+      )..raise(0, 1);
+      return auditFrame(BidScreen(game: game, onExit: () {}), state: state);
+    }),
     _Surface('minigame-mara', 'Mini-game: name in turn', () async {
       final TurnDuelGame game = TurnDuelGame(
         kind: TurnDuelKind.mara,
