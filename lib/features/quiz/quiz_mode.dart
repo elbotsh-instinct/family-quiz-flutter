@@ -185,10 +185,46 @@ class _QuizRootState extends State<QuizRoot> with WidgetsBindingObserver {
       unawaited(SoundService.instance.play(SoundCue.win));
     }
     _lastPhase = phase;
-    if (mounted) {
+    // A tick of the clock is not a reason to rebuild the world. The engine
+    // notifies once a second while a question runs, and answering that with a
+    // whole-subtree setState rebuilt 197 elements a second - measured, not
+    // guessed - for a number that only the ring and its digits read. The ring
+    // listens to the game itself now, so the root only rebuilds when something
+    // structural moved.
+    final String key = _structureKey();
+    if (mounted && key != _lastStructureKey) {
+      _lastStructureKey = key;
       setState(() {});
     }
     _rememberNight();
+  }
+
+  String _lastStructureKey = '';
+
+  /// Everything the tree is built from, minus the clock. Two states with the
+  /// same key draw the same screen.
+  String _structureKey() {
+    final QuizGame? game = _game;
+    if (game == null) {
+      return '';
+    }
+    final QuizCurrent? c = game.current;
+    return <Object?>[
+      game.phase,
+      game.turn,
+      game.changing,
+      game.teams.map((QuizTeam t) => '${t.score}/${t.choicesLeft}/${t.changeLeft}/${t.hintLeft}').join(','),
+      game.log.length,
+      c?.question.id,
+      c?.challengeStep,
+      c?.challengePoints,
+      c?.answerVisible,
+      c?.halved,
+      c?.hinted,
+      c?.stage,
+      c?.timeUp,
+      c?.team,
+    ].join('|');
   }
 
   /// Save interactions immediately and checkpoint the countdown every five seconds.

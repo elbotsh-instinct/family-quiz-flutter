@@ -393,11 +393,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             _pointsPill(current, compact: compact),
             if (compact) ...<Widget>[
               const SizedBox(width: AppSpacing.xs),
-              QuizTimerRing(
-                seconds: current.secondsLeft,
-                total: QuizGame.questionSeconds,
-                running: current.timerRunning,
-                onToggle: game.toggleTimer,
+              _clockRing(
                 size: (MediaQuery.sizeOf(context).height * 0.11).clamp(72.0, 112.0),
               ),
             ],
@@ -414,18 +410,36 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               Expanded(child: _whoLine(current, team, compact: false)),
               ...<Widget>[
                 const SizedBox(width: AppSpacing.sm),
-                QuizTimerRing(
-                  seconds: current.secondsLeft,
-                  total: QuizGame.questionSeconds,
-                  running: current.timerRunning,
-                  onToggle: game.toggleTimer,
-                  size: 96,
-                ),
+                _clockRing(size: 96),
               ],
             ],
           ),
         ],
       ],
+    );
+  }
+
+  /// The ring rebuilds itself when the clock ticks.
+  ///
+  /// The root used to answer every tick with a whole-subtree setState. The ring
+  /// is the only thing on this screen that reads the seconds, so it listens to
+  /// the game directly and the world above it stays still.
+  Widget _clockRing({required double size}) {
+    return ListenableBuilder(
+      listenable: game,
+      builder: (BuildContext context, Widget? _) {
+        final QuizCurrent? c = game.current;
+        if (c == null) {
+          return const SizedBox.shrink();
+        }
+        return QuizTimerRing(
+          seconds: c.secondsLeft,
+          total: QuizGame.questionSeconds,
+          running: c.timerRunning,
+          onToggle: game.toggleTimer,
+          size: size,
+        );
+      },
     );
   }
 
