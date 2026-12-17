@@ -177,6 +177,23 @@ class AudioNarrator implements ImmediateNarrator {
     }
   }
 
+  Future<void> control({required bool paused, required bool restart}) async {
+    final AudioPlayer? player = _player;
+    if (player == null) return;
+    try {
+      if (restart) await player.seek(Duration.zero);
+      if (player != _player) return;
+      if (paused) {
+        await player.pause();
+      } else {
+        await player.resume();
+      }
+    } catch (error) {
+      debugPrint('narration: playback interrupted ($error)');
+      await stop();
+    }
+  }
+
   @override
   Future<void> stop() async {
     final AudioPlayer? player = _player;

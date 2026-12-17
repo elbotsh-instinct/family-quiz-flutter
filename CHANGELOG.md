@@ -1,28 +1,18 @@
+## 0.2.0+22
+
+Based on 7cd8566e53dbd9e9ecc9ffb95cde9900e08b2e0d.
+
+- Added a foreground game clock, ordered resume writes, cue loading deduplication and stale request checks.
+- Reworked the family board, score and timer transitions, plus a filterable end-of-round review.
+- Rebuilt the referee's face and costume on the animated pose rig with 2D cel shading.
+- Added moving studio beams, answer markers, selection and reveal treatments, a payout cue and post-run question review.
+- Updated the eight mini-game palettes and controls. Evening results identify each winner. The bus stop still needs a second tap.
+- Generated 17 original or layered cues and remixed 18 recordings. Original masters are preserved in tools/audio/originals.
+- Added a live scoreboard with recent plays, point margin, steals and remaining lifelines. New saves recover the current question, countdown, challenge and choice order.
+- Added shared lesson controls, timed chapters, mini-game scene entrances and responsive margins.
+- Added development guidance and regression tests. No bank content or scoring changes.
+
 # Changelog
-
-## 0.1.22 — الأسئلة الجديدة، والصور اللي بتيجي معاها
-
-- بنك الأسئلة بقى v528 بدل v501: الأسئلة اللي اتضافت على الموقع في الفترة اللي فاتت
-  بقت جوه التطبيق، ومعاها كل صورة بتحتاجها. قبل كده كان التطبيق بيفضل على v501
-  والموقع ماشي لوحده.
-- كل صورة في البنك ليها ملفها: ٢٥٠ سؤال بصورة، ٢٥٠ صورة، مفيش خانة فاضية.
-- البنك والصور بقوا بيتنقلوا مع بعض بأمر واحد، والأمر بيرفض يمشي لو سؤال بيشاور على
-  صورة مفيش لها ملف أصلاً.
-- مفيش إطارات قديمة في الشاشات اللي بتتحرك: كل مكان في التطبيق بيترسم فيه حاجة
-  بتتحرك اتقاس، والقائمة كلها نضيفة بأرقامها.
-- اختبار واحد كان متعلق ببيانات النهاردة (سؤال طويل في دور معين من البنك القديم) وبقى
-  يدوّر على السؤال نفسه بدل ما يفترض إنه موجود.
-
-## 0.1.21 — the explainer breathes, and the caption names the right team
-
-- شرح المليونير بقى بيتنفس: الكارت بيوصل مع الطبق اللي بيتلعب، وبيمشي معاه، ومفيش لحظة
-  الشاشة فاضية والكارت لسه واقف. الحاجات اللي بتغيب (الأسعار، الستارة) بقت بتغيب مع
-  الكارت مش مع المقطع كله.
-- لوحة الكاتيجوري بقت واخدة المساحة اللي هي واقفة فيها بدل ما تسيب فراغ تحت آخر صف،
-  والكابشن لازق في آخر الشاشة.
-- الحكم بقى يقول اسم الفريق اللي ردّ عليه فعلاً، مش الفريق اللي الدور عليه. قبل كده لو
-  فريق جاوب صح والدور راح للفريق التاني، الكابشن كان بيكتب اسم الفريق التاني.
-- مفيش تغيير في بنك الأسئلة: النسخة اللي جوه التطبيق لسه v501.
 
 ## 0.1.20 — every mini-game says its rules, and the words fit
 

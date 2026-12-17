@@ -72,7 +72,7 @@ void main() {
         MillionaireExplainBeats.havens,
         MillionaireExplainBeats.fifth,
         MillionaireExplainBeats.tenth,
-        MillionaireExplainBeats.fifteenth,
+        MillionaireExplainBeats.stationsHeld,
         MillionaireExplainBeats.hold,
         MillionaireExplainBeats.fall,
         MillionaireExplainBeats.landed,
@@ -88,14 +88,27 @@ void main() {
       }
     });
 
-    test('the three havens light on the three words that name them', () {
-      // Measured off explain_millionaire.wav: «الخامس» at 11.64, «والعاشر» at
-      // 12.72, «والخامس عشر» at 14.01. This is the strongest sync in either
-      // piece and it must not drift.
+    test('the two havens light on the two words that name them', () {
+      // Measured off explain_millionaire.wav: «الخامس» at 11.64 and «والعاشر»
+      // at 12.72. This is the strongest sync in either piece and it must not
+      // drift.
+      //
+      // Two stations, not three, and the third word is now a hold rather than a
+      // station: `kMillionaireSafeRungs` holds {5, 10, 15} but 15 is the prize,
+      // and `millionairePayout` walks for the highest haven strictly below the
+      // rung, so a loss can only ever fall to 10, 5 or nothing. The recorded clip
+      // still says «والخامس عشر» at 14.01; the corrected line is filed in
+      // docs/explainer-voice.md for the re-record.
       expect(MillionaireExplainBeats.fifth, closeTo(11.64, 0.01));
       expect(MillionaireExplainBeats.tenth, closeTo(12.72, 0.01));
-      expect(MillionaireExplainBeats.fifteenth, closeTo(14.01, 0.01));
-      expect(MillionaireExplainBeats.havens3, <int>[5, 10, 15]);
+      expect(MillionaireExplainBeats.stationsHeld, closeTo(14.01, 0.01));
+      expect(MillionaireExplainBeats.stations, <int>[5, 10]);
+      for (final int rung in MillionaireExplainBeats.stations) {
+        expect(kMillionaireSafeRungs, contains(rung),
+            reason: 'a station the piece lights is not a haven in the engine');
+        expect(rung, lessThan(kMillionaireRungCount),
+            reason: 'the top rung is the prize, not a station a loss falls back to');
+      }
     });
 
     test('the quiz rows stamp on the three words that name them', () {

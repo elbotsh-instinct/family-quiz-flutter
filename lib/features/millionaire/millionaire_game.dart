@@ -88,6 +88,7 @@ class MillionaireGame extends ChangeNotifier {
   final Set<MillionaireLifeline> _used = <MillionaireLifeline>{};
   final Set<int> _removed = <int>{};
   List<int>? _audience;
+
   /// What the friend on the phone said, or null before anyone called him.
   FriendCall? _friend;
 
@@ -121,6 +122,12 @@ class MillionaireGame extends ChangeNotifier {
   MillionaireQuestion? get question => _round.at(_rung);
 
   int? get chosen => _chosen;
+
+  /// A player can advance only after a correct reveal. Earlier rungs are
+  /// therefore known even when restoring a run saved by an older version.
+  List<MillionaireQuestion> get completedQuestions => isOver
+      ? List<MillionaireQuestion>.unmodifiable(_round.questions.take(_rung))
+      : const <MillionaireQuestion>[];
 
   bool get isCorrect => _chosen != null && _chosen == question?.correctIndex;
 

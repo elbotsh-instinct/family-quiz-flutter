@@ -5,7 +5,9 @@ import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/bank_picture.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/quiz/quiz_category_copy.dart';
 import 'package:family_quiz/features/quiz/quiz_category_style.dart';
@@ -43,7 +45,7 @@ class QuizQuestionScreen extends StatefulWidget {
 class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   int? _countdown;
   bool _queued = false;
-  Timer? _beat;
+  GameTimer? _beat;
 
   final ScrollController _scroll = ScrollController();
   bool _moreBelow = false;
@@ -71,9 +73,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       blendMode: BlendMode.dstIn,
       shaderCallback: (Rect bounds) {
         if (!_moreBelow) {
-          return const LinearGradient(
-            colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
-          ).createShader(bounds);
+          return const LinearGradient(colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF)])
+              .createShader(bounds);
         }
         const double fade = 26;
         final double height = bounds.height;
@@ -137,7 +138,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       return;
     }
     setState(() => _countdown = 3);
-    _beat = Timer(const Duration(milliseconds: 420), _beatTick);
+    _beat = GameTimer(const Duration(milliseconds: 420), _beatTick);
   }
 
   void _beatTick() {
@@ -162,7 +163,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     }
     if (count > 1) {
       setState(() => _countdown = count - 1);
-      _beat = Timer(const Duration(milliseconds: 420), _beatTick);
+      _beat = GameTimer(const Duration(milliseconds: 420), _beatTick);
       return;
     }
     setState(() {
@@ -238,7 +239,11 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                               children: <Widget>[
                                 _card(context, current, compact),
                                 if (current.answerVisible)
-                                  _answerSheet(current)
+                                  GameMotion(
+                                    event: current.question.id,
+                                    beat: MotionBeat.land,
+                                    child: _answerSheet(current),
+                                  )
                                 else if (current.challengeStep == 0)
                                   _revealRow(compact),
                               ],
@@ -385,16 +390,22 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           _whoAmIBody(current, compact: compact)
         else ...<Widget>[
           if ((question.prompt ?? '').trim().isNotEmpty)
-            _prompt(question.prompt!.trim(), compact: compact),
+            GameMotion(
+              event: question.id,
+              child: _prompt(question.prompt!.trim(), compact: compact),
+            ),
           if (question.images.isNotEmpty) _images(question, compact: compact),
         ],
         if (current.halved) ...<Widget>[
           SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
-          _choices(current, compact: compact),
+          GameMotion(
+            event: question.id,
+            child: _choices(current, compact: compact),
+          ),
         ],
         if (current.hinted) ...<Widget>[
           SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
-          _hintBox(question),
+          GameMotion(event: question.id, child: _hintBox(question)),
         ],
       ],
     );
@@ -847,7 +858,9 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColors.success.withValues(alpha: 0.16),
+        gradient: const LinearGradient(
+          colors: <Color>[AppColors.tealDeep, AppColors.surfaceRaised],
+        ),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AppColors.success.withValues(alpha: 0.5)),
       ),
@@ -917,9 +930,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         Expanded(
           child: _button(
             label: QuizStrings.rightPoints(
-              current.challengeStep == 2
-                  ? current.challengePoints
-                  : game.currentPoints(),
+              current.challengeStep == 2 ? current.challengePoints : game.currentPoints(),
             ),
             color: AppColors.success,
             compact: compact,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/performance/quality_tier.dart';
@@ -29,6 +31,12 @@ class WarmBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
+          if (ambient)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(child: CustomPaint(painter: _Lattice())),
+              ),
+            ),
           const Positioned(
             top: -220,
             left: -80,
@@ -93,4 +101,44 @@ class _VignettePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Eight-point brass inlay. Draw the two edge strips once behind the content.
+class _Lattice extends CustomPainter {
+  const _Lattice();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double step = 74;
+    final Path star = Path();
+    for (int i = 0; i < 16; i++) {
+      final double radius = i.isEven ? 36 : 20;
+      final Offset p = Offset.fromDirection(i * math.pi / 8, radius);
+      if (i == 0) {
+        star.moveTo(p.dx, p.dy);
+      } else {
+        star.lineTo(p.dx, p.dy);
+      }
+    }
+    star.close();
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .9;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (final double edge in <double>[0, size.width]) {
+      for (int col = 0; col < 3; col++) {
+        line.color = AppColors.brass.withValues(alpha: .14 - col * .05);
+        for (double y = 0; y < size.height + step; y += step) {
+          final Offset center = Offset(edge + (edge == 0 ? 1 : -1) * col * step, y);
+          canvas.drawPath(star.shift(center), line);
+          canvas.drawCircle(center, 8, line);
+        }
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Lattice oldDelegate) => false;
 }

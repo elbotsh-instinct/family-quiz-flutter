@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/lesson_chapters.dart';
 import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/referee/referee_pose.dart';
@@ -57,10 +58,16 @@ abstract final class MillionaireExplainBeats {
   /// «ثلاث محطات آمنة» - the ladder dims and the three stations appear.
   static const double havens = 9.52;
 
-  /// «الخامس» / «والعاشر» / «والخامس عشر» - one haven each.
+  /// «الخامس» / «والعاشر» - one station each.
   static const double fifth = 11.64;
   static const double tenth = 12.72;
-  static const double fifteenth = 14.01;
+
+  /// Where the clip names a third station the game does not have. The recorded
+  /// line still says «والخامس عشر»; the engine pays two havens, so the picture
+  /// shows two and this word starts the hold instead (see
+  /// docs/explainer-voice.md, which carries the corrected line for the
+  /// re-record).
+  static const double stationsHeld = 14.01;
 
   /// The silence before his last line. Nothing moves but the light.
   static const double hold = 15.36;
@@ -95,25 +102,21 @@ abstract final class MillionaireExplainBeats {
   static const int fallFrom = 12;
   static const int fallTo = 10;
 
-  /// The three safe stations, in the order he names them.
-  static const List<int> havens3 = <int>[5, 10, 15];
+  /// The safe stations, in the order he names them: two, because that is what
+  /// `millionairePayout` can pay on a loss. Rung ١٥ is in
+  /// `kMillionaireSafeRungs` because winning it ends the run, not because a loss
+  /// falls back to it.
+  static const List<int> stations = <int>[5, 10];
 }
 
 /// The caption, clause by clause: the seam's own words, split on «،» and «:»,
 /// changing on the moments measured off the clip. Six lines over twenty-four
 /// seconds, each one landing on the word it is about.
 abstract final class MillionaireExplainCaption {
-  /// «خمسة عشر سؤالاً...» 0.21, «وأربع وسائل مساعدة» 6.72, «ثلاث محطات آمنة»
-  /// 9.52, «الخامس والعاشر والخامس عشر» 11.64, «الخطأ ينهي الجولة...» 16.30,
-  /// «والانسحاب يحفظ مالك» 21.06.
-  static const List<double> onsets = <double>[
-    0.21,
-    6.72,
-    9.52,
-    11.64,
-    16.30,
-    21.06,
-  ];
+  /// «خمسة عشر سؤالاً...» 0.21, «وأربع وسائل مساعدة» 6.72, «محطتان آمنتان»
+  /// 9.52, «الخامس والعاشر» 11.64, «الخطأ ينهي الجولة...» 16.30, «والانسحاب
+  /// يحفظ مالك» 21.06.
+  static const List<double> onsets = <double>[0.21, 6.72, 9.52, 11.64, 16.30, 21.06];
 
   static List<String> clausesOf(List<String> sentences) {
     final List<String> out = <String>[];
@@ -154,6 +157,28 @@ Widget millionaireExplainStage(BuildContext context, ModeExplainFrame frame) {
   );
 }
 
+/// ## Known limits, so nobody re-opens them
+///
+/// **The amounts are small, and that is the ceiling, not a defect.** The ladder
+/// is [MillionaireLadderRail]'s closed mode at 232 wide, and its font formula
+/// gives 19.2 for fifteen rows in that height. «١٬٠٠٠٬٠٠٠» is therefore eight
+/// glyphs in 51.6 px - about 6.5 px a glyph - and at that size the Arabic
+/// thousands separator and the zero nearly vanish, so the tail of a seven-figure
+/// amount reads as if it were missing. Measured from the widget tree: every
+/// amount is drawn whole and inside the column, 13-23% of its width, centred,
+/// nothing scaled or clipped (`test/visual/explain_rail_metrics_test.dart`
+/// asserts both edges). The two levers that would enlarge the type both cost
+/// something real - width comes out of the host's slot, height comes out of the
+/// band that carries the stations and the cheque - and whole-and-small beats
+/// larger-and-empty.
+///
+/// **Two beats are above the piece's average bare share on purpose**: the wake
+/// and the top hold, where the ladder is establishing itself and the band under
+/// it is still empty. That is a composition, not a hole.
+///
+/// **The safe stations are two**, because that is what `millionairePayout` can
+/// pay on a loss; the recorded clip still says three and
+/// `docs/explainer-voice.md` carries the corrected line for the re-record.
 class MillionaireExplainStage extends StatelessWidget {
   const MillionaireExplainStage({
     super.key,
@@ -164,6 +189,7 @@ class MillionaireExplainStage extends StatelessWidget {
     required this.sentenceIndex,
     this.reduceMotion = false,
     this.hideHost = false,
+    this.bare = false,
   });
 
   /// Where the piece is, in seconds against [MillionaireExplainBeats.total].
@@ -178,6 +204,15 @@ class MillionaireExplainStage extends StatelessWidget {
   /// can diff two rendered frames and read his painted edge off the pixels
   /// instead of trusting his box. Nothing in the app passes it.
   final bool hideHost;
+
+  /// The room and nothing else, at this same moment.
+  ///
+  /// The measurement's reference: a row is bare when it matches what the stage
+  /// paints with the ladder, the money and the words removed. Taken at the
+  /// moment being measured, not once at zero: the studio brightens as the light
+  /// climbs, and a reference taken at zero reads a lit wall as content. Nothing
+  /// in the app passes it.
+  final bool bare;
 
   /// A beat that overshoots: right for a drop, a lift or a scale, never for an
   /// opacity, which is why it does not go through [_at]'s clamp.
@@ -234,17 +269,44 @@ class MillionaireExplainStage extends StatelessWidget {
       // something arriving with force and wrong for something being placed. The
       // slide was running six times faster than the fall it sets up. Only the
       // fall accelerates; everything else starts and ends at rest.
-      final double slide =
-          _at(MillionaireExplainBeats.hold, MillionaireExplainBeats.fall, curve: Curves.easeInOutCubic);
-      return kMillionaireRungCount - (kMillionaireRungCount - MillionaireExplainBeats.fallFrom) * slide;
+      final double slide = _at(
+        MillionaireExplainBeats.hold,
+        MillionaireExplainBeats.fall,
+        curve: Curves.easeInOutCubic,
+      );
+      return kMillionaireRungCount -
+          (kMillionaireRungCount - MillionaireExplainBeats.fallFrom) * slide;
     }
-    final double t = _at(MillionaireExplainBeats.fall, MillionaireExplainBeats.landed, curve: Curves.easeInCubic);
+    final double t = _at(
+      MillionaireExplainBeats.fall,
+      MillionaireExplainBeats.landed,
+      curve: Curves.easeInCubic,
+    );
     final double fallen =
-        MillionaireExplainBeats.fallFrom - (MillionaireExplainBeats.fallFrom - MillionaireExplainBeats.fallTo) * t;
+        MillionaireExplainBeats.fallFrom -
+        (MillionaireExplainBeats.fallFrom - MillionaireExplainBeats.fallTo) * t;
     // And back up: withdrawing is what a family does while it is still playing,
     // so the light returns to the rung it was on and the money with it.
-    final double back = _at(MillionaireExplainBeats.rewind, MillionaireExplainBeats.rewind + 0.55, curve: AppMotion.emphasized);
+    final double back = _at(
+      MillionaireExplainBeats.rewind,
+      MillionaireExplainBeats.rewind + 0.55,
+      curve: AppMotion.emphasized,
+    );
     return fallen + (MillionaireExplainBeats.fallFrom - fallen) * back;
+  }
+
+  /// The station the beat is naming, if any: the ladder's tab moves to it while
+  /// the plate below says what it is. That is the piece pointing at the rung.
+  int? get _namedStation {
+    if (seconds >= MillionaireExplainBeats.fifth &&
+        seconds < MillionaireExplainBeats.fifth + 1.15) {
+      return MillionaireExplainBeats.stations[0];
+    }
+    if (seconds >= MillionaireExplainBeats.tenth &&
+        seconds < MillionaireExplainBeats.tenth + 1.15) {
+      return MillionaireExplainBeats.stations[1];
+    }
+    return null;
   }
 
   /// The rung the rail is lit on. The rail takes a whole rung, the way the mode
@@ -267,13 +329,15 @@ class MillionaireExplainStage extends StatelessWidget {
 
         // The camera: a push in for the money, a pull back for the three havens,
         // and a lift when the cheque needs the bottom of the frame.
-        final double push = 0.05 *
+        final double push =
+            0.05 *
             _at(MillionaireExplainBeats.million, MillionaireExplainBeats.million + 0.8) *
             (1 - _at(MillionaireExplainBeats.medals, MillionaireExplainBeats.medals + 0.6));
-        final double pull = 0.04 *
+        final double pull =
+            0.04 *
             _at(MillionaireExplainBeats.havens, MillionaireExplainBeats.havens + 0.8) *
             (1 - _at(MillionaireExplainBeats.fall, MillionaireExplainBeats.fall + 0.6));
-        final double scale = 1 + push - pull;
+        final double scale = reduceMotion ? 1 : 1 + push - pull;
 
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -287,26 +351,33 @@ class MillionaireExplainStage extends StatelessWidget {
               fit: StackFit.expand,
               children: <Widget>[
                 _studio(w, h),
+                // The camera wraps the set's own dressing as well as its
+                // objects, and `bare` drops the objects while keeping the
+                // dressing. The scrim is the room darkening, not a thing on it,
+                // so it belongs in both - and under the same transform: a scaled
+                // scrim differs from an unscaled one on every row, and the piece
+                // then measures 0.0% bare, which is the false green this
+                // instrument exists to catch. It did, until this moved.
                 Transform.scale(
                   scale: scale,
                   alignment: Alignment.center,
                   child: Stack(
                     fit: StackFit.expand,
                     children: <Widget>[
-                      _rail(w, h, s),
-                      _railGlide(w, h, s),
+                      if (!bare) _rail(w, h, s),
+                      if (!bare) _railGlide(w, h, s),
                       // The scrim goes behind him, not over him: he is the one
                       // thing in the frame that stays bright while the set
                       // recedes, and drawn over him it dimmed the presenter with
                       // the wall he stands in front of.
                       _hostScrim(w),
-                      if (!hideHost) _host(w, h, s),
-                      _railGlow(h, s),
-                      _counter(w, h, s),
-                      _havens(w, h, s),
-                      _cheque(w, h, s),
-                      _medals(w, h, s),
-                      _caption(w, h, s),
+                      if (!bare && !hideHost) _host(w, h, s),
+                      if (!bare) _railGlow(h, s),
+                      if (!bare) _counter(w, h, s),
+                      if (!bare) _havens(w, h, s),
+                      if (!bare) _cheque(w, h, s),
+                      if (!bare) _medals(w, h, s),
+                      if (!bare) _caption(w, h, s),
                     ],
                   ),
                 ),
@@ -395,24 +466,52 @@ class MillionaireExplainStage extends StatelessWidget {
 
   // ------------------------------------------------------------------ rail
 
+  /// The ladder is open while the piece introduces itself, and closed for the
+  /// rest of it.
+  ///
+  /// The wake and the beat after it were the emptiest stretches in the piece in
+  /// area terms - 66% and 68% of the stage was room - because the middle column
+  /// holds nothing until the counter arrives. What belongs there at that moment
+  /// is the ladder itself: fifteen rungs with their money on them is the whole
+  /// subject of the piece, and the mode's own widget already has the open state
+  /// a tap gives a player. It opens on «خمسة عشر سؤالاً» and closes again on
+  /// «من مئة جنيه», where the light takes over and the counter arrives.
+  /// The ladder is the piece, so it is on screen for the whole of it, at the
+  /// width where every rung can carry its own amount.
+  ///
+  /// It is the rail's *closed* mode at a wide width rather than its open mode:
+  /// open hides the amounts of every rung that is not current, near, safe or the
+  /// top, and fourteen identical grey rules is a loading skeleton, not a ladder.
+  /// Closed mode shows all fifteen amounts, and the width is what makes them
+  /// readable. Its own tab marks the rung the light is on, so the piece needs no
+  /// second counter beside it.
+  static const double _railWide = 232;
+
+  double _railWidth(double s) => _railWide * s;
+
   /// The mode's own ladder, down the side of the frame, lit where the light is.
   Widget _rail(double w, double h, double s) {
     return Positioned(
       left: 0,
-      top: 6 * s,
-      height: h * 0.80,
+      // Clear of the stage's own rounded corner. At 6 px the top rung's tab was
+      // cut by the ClipRRect radius, which read as the widget clipping its own
+      // amount - it was not; the corner was eating it.
+      top: 22 * s,
+      height: h * 0.68 - 22 * s,
       child: SizedBox(
-        width: 100 * s,
+        width: _railWidth(s),
         child: MillionaireLadderRail(
           // No current rung: the rail's own tab exists only at whole rungs, and
           // drawn under the glide it read as a snap with a ghost behind it. The
           // light in this piece is [_railGlide], which moves continuously, and
           // the amounts stay in their own colours so the row under it is still
           // legible while it passes.
-          rung: 0,
+          // The rail's own tab marks the rung and shows its money at the size a
+          // player reads it at, so the ladder is the counter.
+          rung: _namedStation ?? _rung,
           open: false,
           onTap: () {},
-          closedWidth: 100 * s,
+          closedWidth: _railWidth(s),
         ),
       ),
     );
@@ -432,9 +531,9 @@ class MillionaireExplainStage extends StatelessWidget {
     if (on <= 0) {
       return const SizedBox.shrink();
     }
-    final double railH = h * 0.80;
+    final double railH = h * 0.68 - 22 * s;
     final double row = ((railH - 10) / kMillionaireRungCount).clamp(18.0, 44.0);
-    final double top = 6 * s + (railH - row * kMillionaireRungCount) / 2;
+    final double top = 22 * s + (railH - row * kMillionaireRungCount) / 2;
     final double y = top + (kMillionaireRungCount - _light) * row;
     // Full height on a rung, half height between two: at full height in transit
     // its top edge crossed the bottom of one amount and its bottom edge the top
@@ -444,7 +543,7 @@ class MillionaireExplainStage extends StatelessWidget {
     return Positioned(
       left: 0,
       top: y + (row - bandH) / 2,
-      width: 100 * s,
+      width: _railWidth(s),
       height: bandH,
       child: IgnorePointer(
         child: Opacity(
@@ -486,12 +585,15 @@ class MillionaireExplainStage extends StatelessWidget {
   /// centre of the frame was an empty spotlight, and a viewer who does not
   /// already know the ladder could not join them.
   Widget _railGlow(double h, double s) {
-    final double light = _at(MillionaireExplainBeats.withdraw, MillionaireExplainBeats.withdraw + 0.5);
+    final double light = _at(
+      MillionaireExplainBeats.withdraw,
+      MillionaireExplainBeats.withdraw + 0.5,
+    );
     if (light <= 0) {
       return const SizedBox.shrink();
     }
     // The rail's own geometry: fifteen equal rows, centred, 44 px cap.
-    final double railH = h * 0.80;
+    final double railH = h * 0.66 - 6 * s;
     final double row = ((railH - 10) / kMillionaireRungCount).clamp(18.0, 44.0);
     final double top = 6 * s + (railH - row * kMillionaireRungCount) / 2;
     final double y = top + (kMillionaireRungCount - _light) * row;
@@ -514,7 +616,9 @@ class MillionaireExplainStage extends StatelessWidget {
                 ],
               ),
               border: Border.symmetric(
-                horizontal: BorderSide(color: MillionairePalette.amberLit.withValues(alpha: 0.85 * light)),
+                horizontal: BorderSide(
+                  color: MillionairePalette.amberLit.withValues(alpha: 0.85 * light),
+                ),
               ),
             ),
           ),
@@ -538,7 +642,11 @@ class MillionaireExplainStage extends StatelessWidget {
   /// the figure that lands under this animation is whatever the character lane
   /// delivers. Nothing here knows what he looks like.
   Widget _host(double w, double h, double s) {
-    final double enter = _at(MillionaireExplainBeats.wake, MillionaireExplainBeats.wake + 0.9, curve: AppMotion.emphasized);
+    final double enter = _at(
+      MillionaireExplainBeats.wake,
+      MillionaireExplainBeats.wake + 0.9,
+      curve: AppMotion.emphasized,
+    );
     if (enter <= 0) {
       return const SizedBox.shrink();
     }
@@ -658,85 +766,24 @@ class MillionaireExplainStage extends StatelessWidget {
 
   // --------------------------------------------------------------- counter
 
-  /// What the ladder is worth right now, big, while the light climbs: the hook
-  /// is the number going up, and a rung counter beside it so a player can see
-  /// how far fifteen questions is.
-  Widget _counter(double w, double h, double s) {
-    final double appear = _at(MillionaireExplainBeats.hundred - 0.2, MillionaireExplainBeats.hundred + 0.35);
-    if (appear <= 0) {
-      return const SizedBox.shrink();
-    }
-    // The havens take the centre from 9.5, and the cheque takes it from 18.
-    final double away = _at(MillionaireExplainBeats.havens, MillionaireExplainBeats.havens + 0.5);
-    if (away >= 1) {
-      return const SizedBox.shrink();
-    }
-    final int rung = _rung;
-    final int amount = kMillionaireAmounts[rung - 1];
-    return Positioned(
-      left: 112 * s,
-      // The host owns the right of the frame, in the slot the mode's own screen
-      // gives him, so the money graphics keep to the column beside the rail.
-      right: w * 0.26 + 8 * s,
-      top: 0.215 * h,
-      child: Opacity(
-        opacity: appear * (1 - away),
-        child: Transform.translate(
-          offset: Offset(0, 20 * s * (1 - appear)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Text(
-                MillionaireStrings.rung(rung, kMillionaireRungCount),
-                style: AppTypography.textTheme.labelSmall?.copyWith(
-                  fontSize: AppTypeSize.tinyPlus * s,
-                  fontWeight: FontWeight.w800,
-                  color: MillionairePalette.dim,
-                  letterSpacing: 0.4,
-                ),
-              ),
-              SizedBox(height: 6 * s),
-              _MoneyLine(
-                amount: amount,
-                size: AppTypeSize.statement * s,
-                // Gold on the rungs that really are havens. This read
-                // `>= min(...)`, and the lowest haven is rung five, so eleven
-                // of the fifteen rungs came up gold.
-                color: kMillionaireSafeRungs.contains(rung)
-                    ? MillionairePalette.amberLit
-                    : MillionairePalette.cream,
-              ),
-              SizedBox(height: 8 * s),
-              // The rungs left, as a row of ticks: fifteen questions is a
-              // number a player should see, not just hear.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  for (int i = 1; i <= kMillionaireRungCount; i++)
-                    Container(
-                      width: 5.5 * s,
-                      height: 4 * s,
-                      margin: EdgeInsets.symmetric(horizontal: 1.2 * s),
-                      decoration: BoxDecoration(
-                        color: i <= rung
-                            ? (kMillionaireSafeRungs.contains(i) ? MillionairePalette.amber : accent)
-                            : MillionairePalette.whiteFaint,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  /// The counter is gone, and that is the design, not a shortcut.
+  ///
+  /// The ladder carries its own tab on the rung the light is on, with that
+  /// rung's money on it, at a size a player reads across a room. A second
+  /// counter beside it printed the same number twice and took the column the
+  /// band needed.
+  Widget _counter(double w, double h, double s) => const SizedBox.shrink();
 
   // ---------------------------------------------------------------- havens
 
-  /// The three safe stations, one plate each, appearing on the three words that
-  /// name them, and holding through the silence.
+  /// The safe stations, in a full-width band under the ladder.
+  ///
+  /// Two of them, because that is what `millionairePayout` can pay on a loss:
+  /// the highest haven strictly below the rung, so ٥ and ١٠, and ١٥ is the
+  /// prize. The band is the whole width rather than a callout beside the ladder,
+  /// because the plate has to be read at arm's length - and it still points at
+  /// its rung: while a station is being named, the ladder's own tab moves to
+  /// that rung ([_namedStation]).
   Widget _havens(double w, double h, double s) {
     final double appear = _at(MillionaireExplainBeats.havens, MillionaireExplainBeats.havens + 0.4);
     if (appear <= 0) {
@@ -749,28 +796,29 @@ class MillionaireExplainStage extends StatelessWidget {
     const List<double> onsets = <double>[
       MillionaireExplainBeats.fifth,
       MillionaireExplainBeats.tenth,
-      MillionaireExplainBeats.fifteenth,
     ];
     return Positioned(
-      left: 112 * s,
-      // The host owns the right of the frame, in the slot the mode's own screen
-      // gives him, so the money graphics keep to the column beside the rail.
-      right: w * 0.26 + 8 * s,
-      top: 0.215 * h,
+      left: 8 * s,
+      right: 8 * s,
+      top: 0.695 * h,
+      height: 0.105 * h,
       child: Opacity(
         opacity: appear * (1 - away),
-        child: Column(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            for (int i = 0; i < MillionaireExplainBeats.havens3.length; i++)
-              Padding(
-                padding: EdgeInsets.only(bottom: 12 * s),
-                child: _HavenPlate(
-                  s: s,
-                  rung: MillionaireExplainBeats.havens3[i],
-                  amount: kMillionaireAmounts[MillionaireExplainBeats.havens3[i] - 1],
-                  // Each station lights on its own word, and each one stays lit.
-                  lit: _at(onsets[i], onsets[i] + 0.42, curve: AppMotion.emphasized),
-                  accent: accent,
+            for (int i = 0; i < MillionaireExplainBeats.stations.length; i++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 5 * s),
+                  child: _HavenPlate(
+                    s: s,
+                    rung: MillionaireExplainBeats.stations[i],
+                    amount: kMillionaireAmounts[MillionaireExplainBeats.stations[i] - 1],
+                    // Each station lights on its own word, and each one stays lit.
+                    lit: _at(onsets[i], onsets[i] + 0.42, curve: AppMotion.emphasized),
+                    accent: accent,
+                  ),
                 ),
               ),
           ],
@@ -783,7 +831,11 @@ class MillionaireExplainStage extends StatelessWidget {
 
   /// The money the fall left him, and the way out that keeps it.
   Widget _cheque(double w, double h, double s) {
-    final double land = _at(MillionaireExplainBeats.landed - 0.15, MillionaireExplainBeats.landed + 0.35, curve: AppMotion.emphasized);
+    final double land = _at(
+      MillionaireExplainBeats.landed - 0.15,
+      MillionaireExplainBeats.landed + 0.35,
+      curve: AppMotion.emphasized,
+    );
     if (land <= 0) {
       return const SizedBox.shrink();
     }
@@ -795,13 +847,11 @@ class MillionaireExplainStage extends StatelessWidget {
     final double kept = _at(MillionaireExplainBeats.kept, MillionaireExplainBeats.kept + 0.6);
 
     return Positioned(
-      left: 112 * s,
-      // The host owns the right of the frame, in the slot the mode's own screen
-      // gives him, so the money graphics keep to the column beside the rail.
-      right: w * 0.26 + 8 * s,
-      // Level with the rung the rail is lit on: the cheque and the ladder have
-      // to agree about which number the run ended on.
-      top: 0.295 * h,
+      // The same band the stations used: the cheque replaces them in place, so
+      // the piece does not move its furniture when the run ends.
+      left: 8 * s,
+      right: 8 * s,
+      top: 0.695 * h,
       child: Opacity(
         opacity: land.clamp(0.0, 1.0),
         child: Transform.translate(
@@ -826,7 +876,11 @@ class MillionaireExplainStage extends StatelessWidget {
                   ),
                   Opacity(
                     opacity: take.clamp(0.0, 1.0),
-                    child: _chequeLabel(s, MillionaireStrings.resultWalk, MillionairePalette.amberLit),
+                    child: _chequeLabel(
+                      s,
+                      MillionaireStrings.resultWalk,
+                      MillionairePalette.amberLit,
+                    ),
                   ),
                 ],
               ),
@@ -840,7 +894,9 @@ class MillionaireExplainStage extends StatelessWidget {
                     colors: <Color>[MillionairePalette.amberLit, MillionairePalette.amber],
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.brassSoft.withValues(alpha: 0.6 + 0.4 * kept)),
+                  border: Border.all(
+                    color: AppColors.brassSoft.withValues(alpha: 0.6 + 0.4 * kept),
+                  ),
                   boxShadow: <BoxShadow>[
                     BoxShadow(
                       color: MillionairePalette.chequeShadow,
@@ -848,7 +904,10 @@ class MillionaireExplainStage extends StatelessWidget {
                       offset: Offset(0, 12 * s),
                     ),
                     if (kept > 0.02)
-                      BoxShadow(color: MillionairePalette.amber.withValues(alpha: 0.35 * kept), blurRadius: 30 * s),
+                      BoxShadow(
+                        color: MillionairePalette.amber.withValues(alpha: 0.35 * kept),
+                        blurRadius: 30 * s,
+                      ),
                   ],
                 ),
                 child: _MoneyLine(
@@ -857,36 +916,6 @@ class MillionaireExplainStage extends StatelessWidget {
                   amount: kMillionaireAmounts[_rung - 1],
                   size: AppTypeSize.button * s,
                   color: AppColors.onBrass,
-                ),
-              ),
-              SizedBox(height: 14 * s),
-              Opacity(
-                opacity: take.clamp(0.0, 1.0),
-                child: Transform.translate(
-                  offset: Offset(0, 14 * s * (1 - take)),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 7 * s),
-                    decoration: BoxDecoration(
-                      color: MillionairePalette.ink.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      border: Border.all(color: accent.withValues(alpha: 0.8)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(Icons.savings_rounded, size: 14 * s, color: accent),
-                        SizedBox(width: 6 * s),
-                        Text(
-                          MillionaireStrings.takeMoney,
-                          style: AppTypography.textTheme.labelSmall?.copyWith(
-                            fontSize: AppTypeSize.tinyPlus * s,
-                            fontWeight: FontWeight.w800,
-                            color: MillionairePalette.cream,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
             ],
@@ -900,14 +929,21 @@ class MillionaireExplainStage extends StatelessWidget {
 
   /// The four lifelines, as the mode's own medals, dropped in one at a time.
   Widget _medals(double w, double h, double s) {
-    final double enter = _at(MillionaireExplainBeats.medals, MillionaireExplainBeats.medals + 0.5, curve: AppMotion.emphasized);
+    final double enter = _at(
+      MillionaireExplainBeats.medals,
+      MillionaireExplainBeats.medals + 0.5,
+      curve: AppMotion.emphasized,
+    );
     if (enter <= 0) {
       return const SizedBox.shrink();
     }
     return Positioned(
-      left: 104 * s,
+      left: 8 * s,
       right: 6 * s,
-      top: 0.630 * h,
+      // The bottom row of the set, under the band and above the caption: the
+      // lifelines are the bottom of the screen in the mode, so they are the
+      // bottom of the screen here.
+      top: 0.820 * h,
       child: Opacity(
         opacity: enter,
         child: Row(
@@ -925,7 +961,8 @@ class MillionaireExplainStage extends StatelessWidget {
                   child: Transform.translate(
                     offset: Offset(
                       0,
-                      -16 * s *
+                      -16 *
+                          s *
                           (1 -
                               _spring(
                                 MillionaireExplainBeats.medals + 0.12 * i,
@@ -976,12 +1013,26 @@ class MillionaireExplainStage extends StatelessWidget {
                   decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
                 ),
                 SizedBox(width: 6 * s),
-                Text(
-                  title,
-                  style: AppTypography.textTheme.labelSmall?.copyWith(
-                    fontSize: AppTypeSize.tinyPlus * s,
-                    fontWeight: FontWeight.w800,
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.textTheme.labelSmall?.copyWith(
+                      fontSize: AppTypeSize.tinyPlus * s,
+                      fontWeight: FontWeight.w800,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: LessonChapters(
+                    onsets: MillionaireExplainCaption.onsets,
+                    seconds: seconds,
+                    duration: MillionaireExplainBeats.total,
                     color: accent,
+                    reduced: reduceMotion,
                   ),
                 ),
               ],
@@ -1062,7 +1113,10 @@ class _HavenPlate extends StatelessWidget {
             ),
             boxShadow: <BoxShadow>[
               if (lit > 0.05)
-                BoxShadow(color: MillionairePalette.amber.withValues(alpha: 0.22 * lit), blurRadius: 18 * s),
+                BoxShadow(
+                  color: MillionairePalette.amber.withValues(alpha: 0.22 * lit),
+                  blurRadius: 18 * s,
+                ),
             ],
           ),
           child: Row(
@@ -1074,7 +1128,9 @@ class _HavenPlate extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: MillionairePalette.amber.withValues(alpha: 0.14 + 0.2 * lit),
-                  border: Border.all(color: MillionairePalette.amber.withValues(alpha: 0.5 + 0.5 * lit)),
+                  border: Border.all(
+                    color: MillionairePalette.amber.withValues(alpha: 0.5 + 0.5 * lit),
+                  ),
                 ),
                 child: Center(
                   child: Text(
@@ -1097,8 +1153,11 @@ class _HavenPlate extends StatelessWidget {
                     _MoneyLine(
                       amount: amount,
                       size: AppTypeSize.small * s,
-                      color: Color.lerp(MillionairePalette.dim, MillionairePalette.cream, lit)!
-                          .withValues(alpha: 1),
+                      color: Color.lerp(
+                        MillionairePalette.dim,
+                        MillionairePalette.cream,
+                        lit,
+                      )!.withValues(alpha: 1),
                     ),
                     SizedBox(height: 2 * s),
                     Text(
@@ -1125,11 +1184,7 @@ class _HavenPlate extends StatelessWidget {
 /// scale-down so it can never be cut to «٣٢,...», which is what a plain Text did
 /// when the column lost the width the host now stands in.
 class _MoneyLine extends StatelessWidget {
-  const _MoneyLine({
-    required this.amount,
-    required this.size,
-    required this.color,
-  });
+  const _MoneyLine({required this.amount, required this.size, required this.color});
 
   final int amount;
   final double size;

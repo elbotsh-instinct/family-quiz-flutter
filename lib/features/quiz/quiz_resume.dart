@@ -45,7 +45,10 @@ class QuizSnapshotTeam {
     }
     return QuizSnapshotTeam(
       name: name,
-      players: <String>[for (final Object? p in players) if (p is String) p],
+      players: <String>[
+        for (final Object? p in players)
+          if (p is String) p,
+      ],
       score: raw['score'] is int ? raw['score']! as int : 0,
       choicesLeft: raw['choicesLeft'] is int ? raw['choicesLeft']! as int : 0,
       hintLeft: raw['hintLeft'] is int ? raw['hintLeft']! as int : 0,
@@ -54,18 +57,8 @@ class QuizSnapshotTeam {
   }
 }
 
-/// One night, frozen.
-///
-/// It exists for exactly one reason: a family that stops halfway through should
-/// not lose the board. What is saved is what the screen can redraw - who is
-/// playing, on what, with what score, which cells are gone - and nothing about
-/// the question that was open at the time: a half-answered question is not worth
-/// restoring, so a resumed night starts on the board with the next pick.
-///
-/// The bank version is part of the snapshot because a saved night and a new bank
-/// are not the same game: the categories or the questions may have moved under
-/// it, and a board with cells pointing at questions that no longer exist is
-/// worse than no resume at all.
+/// A board plus the optional live question. Saves only identifiers and
+/// interaction state. The bank remains the source of prompts and answers.
 @immutable
 class QuizSnapshot {
   const QuizSnapshot({
@@ -78,8 +71,12 @@ class QuizSnapshot {
     required this.log,
     required this.savedAt,
     this.challengeEnabled = true,
+    this.active,
+    this.drawn = const <String>[],
   });
 
+  final Map<String, Object?>? active;
+  final List<String> drawn;
   final String bankVersion;
   final List<QuizSnapshotTeam> teams;
   final List<String> categories;
@@ -120,6 +117,8 @@ class QuizSnapshot {
 
   Map<String, Object?> toJson() => <String, Object?>{
     'v': 1,
+    'drawn': drawn,
+    if (active != null) 'active': active,
     'bank': bankVersion,
     'challengeEnabled': challengeEnabled,
     'savedAt': savedAt.toIso8601String(),
@@ -174,8 +173,7 @@ class QuizSnapshot {
         if (team is List)
           <List<bool>>[
             for (final Object? category in team)
-              if (category is List)
-                <bool>[for (final Object? cell in category) cell == true],
+              if (category is List) <bool>[for (final Object? cell in category) cell == true],
           ],
     ];
     final List<QuizLogEntry> entries = <QuizLogEntry>[
@@ -195,6 +193,14 @@ class QuizSnapshot {
     ];
     return QuizSnapshot(
       bankVersion: bank,
+      active: switch (raw['active']) {
+        final Map<String, Object?> data => data,
+        _ => null,
+      },
+      drawn: switch (raw['drawn']) {
+        final List<Object?> ids => ids.whereType<String>().toList(),
+        _ => const <String>[],
+      },
       teams: decodedTeams,
       categories: names,
       rows: raw['rows'] is int ? raw['rows']! as int : QuizGame.maxRows,
@@ -224,7 +230,12 @@ class QuizResumeStore {
 
   Future<File> _file() async => File('${(await _directory()).path}/$fileName');
 
+  // Home and the board own separate stores. Serialize disk access across both
+  // so a delayed write cannot resurrect a completed match after clear().
+  static Future<void> _tail = Future<void>.value();
+
   Future<QuizSnapshot?> read() async {
+    await _tail;
     try {
       final File file = await _file();
       if (!file.existsSync()) {
@@ -236,17 +247,23 @@ class QuizResumeStore {
     }
   }
 
-  Future<void> write(QuizSnapshot snapshot) async {
+  Future<void> write(QuizSnapshot snapshot) => _tail = _tail.then((_) => _write(snapshot));
+
+  Future<void> _write(QuizSnapshot snapshot) async {
     try {
       final File file = await _file();
       await file.parent.create(recursive: true);
-      await file.writeAsString(jsonEncode(snapshot.toJson()));
+      final File staging = File('${file.path}.next');
+      await staging.writeAsString(jsonEncode(snapshot.toJson()), flush: true);
+      await staging.rename(file.path);
     } on Object {
       // No directory, no permission, a full disk: the night goes on unremembered.
     }
   }
 
-  Future<void> clear() async {
+  Future<void> clear() => _tail = _tail.then((_) => _clear());
+
+  Future<void> _clear() async {
     try {
       final File file = await _file();
       if (file.existsSync()) {

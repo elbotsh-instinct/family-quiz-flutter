@@ -7,7 +7,9 @@ import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/mode_explain_page.dart';
+import 'package:family_quiz/core/widgets/victory_burst.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
@@ -81,9 +83,20 @@ class QuizRoot extends StatefulWidget {
   State<QuizRoot> createState() => _QuizRootState();
 }
 
-class _QuizRootState extends State<QuizRoot> {
+class _QuizRootState extends State<QuizRoot> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive) _rememberNight(force: true);
+  }
+
   QuizGame? _game;
-  Timer? _clock;
+  GameTimer? _clock;
   String? _toast;
 
   /// Where the night is kept so it can be picked up again. Writes are driven by
@@ -102,7 +115,7 @@ class _QuizRootState extends State<QuizRoot> {
   /// a second one on top of the first.
   bool _introRouteOpen = false;
 
-  Timer? _toastTimer;
+  GameTimer? _toastTimer;
 
   @override
   void didChangeDependencies() {
@@ -117,15 +130,45 @@ class _QuizRootState extends State<QuizRoot> {
     _game = QuizGame(bank: bank);
     final QuizSnapshot? resume = widget.resume;
     if (resume != null) {
-      _game!.restore(resume);
+      _introPlayed = _game!.restore(resume);
       _savedLogLength = _game!.log.length;
+      if (!_introPlayed) {
+        // The card offered a night this build cannot open. Landing the family on
+        // a fresh board with no word about the night they left is the same
+        // silence as losing it, so say it once, after the first frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _showToast(QuizStrings.resumeGoneToast);
+          }
+        });
+      }
     }
     _game!.addListener(_onGameChanged);
-    _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _syncClock();
+  }
+
+  QuizCurrent? _timedQuestion;
+  int? _revision;
+
+  void _syncClock() {
+    final QuizGame? game = _game;
+    final QuizCurrent? question = game?.phase == QuizPhase.question ? game?.current : null;
+    final QuizCurrent? running = question?.timerRunning == true ? question : null;
+    if (identical(running, _timedQuestion) && running?.timerRevision == _revision) {
+      return;
+    }
+    _revision = running?.timerRevision;
+    _clock?.cancel();
+    _timedQuestion = running;
+    _clock = running == null
+        ? null
+        : GameTimer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _rememberNight(force: true);
     _clock?.cancel();
     _toastTimer?.cancel();
     _game?.removeListener(_onGameChanged);
@@ -134,6 +177,8 @@ class _QuizRootState extends State<QuizRoot> {
   }
 
   void _onGameChanged() {
+    _syncClock();
+    if (_game?.phase == QuizPhase.setup) _introPlayed = false;
     final QuizPhase? phase = _game?.phase;
     if (phase == QuizPhase.result && _lastPhase != QuizPhase.result) {
       // The night is over: one win cue, on the edge into the result screen.
@@ -146,16 +191,17 @@ class _QuizRootState extends State<QuizRoot> {
     _rememberNight();
   }
 
-  /// Writes the night down after every verdict, and deletes the file when the
-  /// night ends. Setup writes nothing: a night that has not started is not a
-  /// night to come back to.
-  void _rememberNight() {
+  /// Save interactions immediately and checkpoint the countdown every five seconds.
+  Object? _checkpoint;
+
+  void _rememberNight({bool force = false}) {
     final QuizGame? game = _game;
     if (game == null) {
       return;
     }
     if (game.phase == QuizPhase.result) {
       if (_savedLogLength >= 0) {
+        _checkpoint = null;
         _savedLogLength = -1;
         unawaited(_resumeStore.clear());
       }
@@ -164,10 +210,24 @@ class _QuizRootState extends State<QuizRoot> {
     if (game.phase != QuizPhase.board && game.phase != QuizPhase.question) {
       return;
     }
-    if (game.log.length == _savedLogLength) {
-      return;
-    }
-    _savedLogLength = game.log.length;
+    final QuizCurrent? c = game.current;
+    final Object checkpoint = (
+      game.questionsPlayed,
+      game.turn,
+      game.phase,
+      c?.question.id,
+      c?.stage,
+      c?.answerVisible,
+      c?.halved,
+      c?.hinted,
+      c?.challengeStep,
+      c?.timerRunning,
+      c?.timerRevision,
+      c == null ? null : c.secondsLeft ~/ 5,
+    );
+    if (!force && checkpoint == _checkpoint) return;
+    _checkpoint = checkpoint;
+    _savedLogLength = game.questionsPlayed;
     unawaited(_resumeStore.write(game.snapshot()));
   }
 
@@ -182,7 +242,9 @@ class _QuizRootState extends State<QuizRoot> {
       // Only the last three seconds: a tick every second for a minute is a
       // clock that grates, and the point of the cue is the pressure at the end.
       final int left = game.current?.secondsLeft ?? 0;
-      if (left > 0 && left <= 3) {
+      if (left == 0) {
+        unawaited(SoundService.instance.play(SoundCue.timeout));
+      } else if (left <= 3) {
         unawaited(SoundService.instance.play(SoundCue.tick));
       }
     }
@@ -191,7 +253,7 @@ class _QuizRootState extends State<QuizRoot> {
   void _showToast(String message) {
     _toastTimer?.cancel();
     setState(() => _toast = message);
-    _toastTimer = Timer(const Duration(milliseconds: 2400), () {
+    _toastTimer = GameTimer(const Duration(milliseconds: 2400), () {
       if (mounted) {
         setState(() => _toast = null);
       }
@@ -343,10 +405,6 @@ class _QuizRootState extends State<QuizRoot> {
   Widget _body(QuizGame game) {
     // A fresh setup means the next start gets its intro again; the phase is the
     // only place that fact lives, so it is read here rather than in a listener.
-    if (game.phase == QuizPhase.setup && _lastPhase != QuizPhase.setup) {
-      _introPlayed = false;
-    }
-    _lastPhase = game.phase;
     switch (game.phase) {
       case QuizPhase.setup:
         return QuizSetupScreen(game: game);
@@ -364,7 +422,10 @@ class _QuizRootState extends State<QuizRoot> {
           onExplainLifeline: _explainLifeline,
         );
       case QuizPhase.result:
-        return QuizResultScreen(game: game);
+        return VictoryBurst(
+          active: game.winnerIndex >= 0,
+          child: QuizResultScreen(game: game),
+        );
     }
   }
 }

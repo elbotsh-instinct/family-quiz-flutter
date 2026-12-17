@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
@@ -67,9 +68,9 @@ class _BuzzScreenState extends State<BuzzScreen> {
   bool _prepared = false;
   List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
-  Timer? _countdownTick;
-  Timer? _questionPause;
-  Timer? _answerClock;
+  GameTimer? _countdownTick;
+  GameTimer? _questionPause;
+  GameTimer? _answerClock;
   int _count = 3;
   int _answerLeft = _answerSeconds;
 
@@ -157,7 +158,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
     _stopClocks();
     setState(() => _count = 3);
     MiniSound.fire(MiniCue.buzzTick);
-    _countdownTick = Timer.periodic(const Duration(milliseconds: 700), (Timer timer) {
+    _countdownTick = GameTimer.periodic(const Duration(milliseconds: 700), (GameTimer timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -169,7 +170,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
       }
       timer.cancel();
       _countdownTick = null;
-      _questionPause = Timer(Duration(milliseconds: 300 + _random.nextInt(700)), () {
+      _questionPause = GameTimer(Duration(milliseconds: 300 + _random.nextInt(700)), () {
         if (!mounted) {
           return;
         }
@@ -203,7 +204,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
   void _startAnswerClock() {
     _answerClock?.cancel();
     setState(() => _answerLeft = _answerSeconds);
-    _answerClock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _answerClock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -593,41 +594,23 @@ class _BuzzScreenState extends State<BuzzScreen> {
       case BuzzPhase.ready:
         return const SizedBox.shrink();
       case BuzzPhase.countdown:
-        // The numeral is the whole state, so it owns the band: a countdown that
-        // is one huge number should look like one huge number, not a number in a
-        // box with empty margins. It is drawn at a reference size and scaled to
-        // the box by FittedBox, which fits both dimensions at once.
-        //
-        // It used to be sized as `maxHeight * 0.98` clamped to `maxWidth * 0.92`.
-        // The width clamp was written for a two-digit numeral and capped a
-        // one-digit numeral at 0.92 of the phone's width, which is 379 px of type
-        // in a 735 px band: the content used 315 px, 43% of its band, and the
-        // frame's fill check said so.
-        // The box is the band, not the numeral's own size: FittedBox only
-        // scales when something constrains it, and a Centre around it hands it a
-        // loose box, so it drew at the reference size and the content measured
-        // 110 px of 735 - worse than the clamp it replaced. The SizedBox is the
-        // measurement.
+        // The numeral is the whole state, so it is sized from the field it is
+        // given rather than from the type scale: at a fixed 120 it sat in the
+        // middle of a full-bleed field with a quarter of the field empty above it
+        // and another quarter below.
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            // The band is finite on a phone and infinite inside a scroll view;
-            // an infinite SizedBox is a layout assertion, so the fallback is the
-            // screen it is drawn on.
-            final Size screen = MediaQuery.sizeOf(context);
-            final double width = constraints.maxWidth.isFinite ? constraints.maxWidth : screen.width;
-            final double height = constraints.maxHeight.isFinite ? constraints.maxHeight : screen.height;
-            return SizedBox(
-              width: width,
-              height: height,
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: Text(
-                  arNum(_count),
-                  style: AppTypography.textTheme.displayLarge?.copyWith(
-                    fontSize: AppTypeSize.countdown,
-                    height: 0.92,
-                    color: AppColors.brassSoft,
-                  ),
+            final double size = (constraints.maxHeight * 0.98).clamp(
+              AppTypeSize.countdown,
+              constraints.maxWidth * 0.92,
+            );
+            return Center(
+              child: Text(
+                arNum(_count),
+                style: AppTypography.textTheme.displayLarge?.copyWith(
+                  fontSize: size,
+                  height: 0.92,
+                  color: AppColors.brassSoft,
                 ),
               ),
             );

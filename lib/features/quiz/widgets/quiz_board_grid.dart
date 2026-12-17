@@ -2,6 +2,7 @@ import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/quiz/quiz_category_copy.dart';
 import 'package:family_quiz/features/quiz/quiz_category_style.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
@@ -335,133 +336,139 @@ class _Tile extends StatelessWidget {
         final bool enabled = !closedForTurn && !dim && playable;
         final List<QuizTeam> teams = game.teams;
 
-        return AnimatedOpacity(
-          duration: AppMotion.fast,
-          opacity: dim ? 0.3 : 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  Color.lerp(glaze, AppColors.cream, 0.10)!,
-                  glaze,
-                  Color.lerp(glaze, AppColors.ink, 0.40)!,
-                ],
-                stops: const <double>[0, 0.55, 1],
-              ),
-              border: Border.all(
-                color: closedForTurn || finished ? AppColors.hairline : AppColors.hairlineStrong,
-              ),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: AppColors.shadow,
-                  blurRadius: closedForTurn ? 5 : 10,
-                  offset: Offset(0, closedForTurn ? 2 : 4),
-                ),
-              ],
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
+        return GameMotion(
+          event: (categoryIndex, row, playedCount),
+          delay: Duration(milliseconds: (categoryIndex * 24 + row * 37).clamp(0, 190)),
+          beat: MotionBeat.land,
+          duration: AppMotion.slow,
+          child: AnimatedOpacity(
+            duration: AppMotion.fast,
+            opacity: dim ? 0.3 : 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                splashColor: AppColors.cream.withValues(alpha: 0.12),
-                onTap: enabled ? onTap : null,
-                child: Container(
-                  // A hairline inset frame: the empty half of a tile is a
-                  // pressed edge, not nothing.
-                  margin: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.sm - 4),
-                    border: Border.all(color: AppColors.creamWash),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    Color.lerp(glaze, AppColors.cream, 0.10)!,
+                    glaze,
+                    Color.lerp(glaze, AppColors.ink, 0.40)!,
+                  ],
+                  stops: const <double>[0, 0.55, 1],
+                ),
+                border: Border.all(
+                  color: enabled ? AppColors.cream.withValues(alpha: .37) : AppColors.hairline,
+                ),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: AppColors.shadow,
+                    blurRadius: closedForTurn ? 5 : 10,
+                    offset: Offset(0, closedForTurn ? 2 : 4),
                   ),
-                  child: Stack(
-                    children: <Widget>[
-                      // A one-row board says the category on the cell itself:
-                      // the label above the column is a heading, and with a
-                      // single tile per column a player pressing one has to be
-                      // able to read what they are choosing.
-                      if (name != null)
-                        PositionedDirectional(
-                          top: 6,
-                          start: 0,
-                          end: 0,
-                          child: Text(
-                            name!,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.textTheme.labelSmall?.copyWith(
-                              fontSize: 13,
-                              height: 1.2,
-                              color: pointsInk,
-                              fontWeight: FontWeight.w800,
+                ],
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  splashColor: AppColors.cream.withValues(alpha: 0.12),
+                  onTap: enabled ? onTap : null,
+                  child: Container(
+                    // A hairline inset frame: the empty half of a tile is a
+                    // pressed edge, not nothing.
+                    margin: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.sm - 4),
+                      border: Border.all(color: AppColors.creamWash),
+                    ),
+                    child: Stack(
+                      children: <Widget>[
+                        // A one-row board says the category on the cell itself:
+                        // the label above the column is a heading, and with a
+                        // single tile per column a player pressing one has to be
+                        // able to read what they are choosing.
+                        if (name != null)
+                          PositionedDirectional(
+                            top: 6,
+                            start: 0,
+                            end: 0,
+                            child: Text(
+                              name!,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.textTheme.labelSmall?.copyWith(
+                                fontSize: 13,
+                                height: 1.2,
+                                color: pointsInk,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
-                        ),
-                      // The points sit in the middle of the piece on both axes: a
-                      // numeral pushed to one side reads as a tile with a badge
-                      // on it rather than a number to press.
-                      Positioned.fill(
-                        child: Center(
-                          // Cairo's digits sit low in their line box: with the
-                          // box centred the ink landed 3.8 px below the tile's
-                          // middle (measured in the golden). The 4 px bottom pad
-                          // lifts the ink by 2 px and puts it on the axis.
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: FittedBox(
-                              // Scale down rather than wrap: a numeral broken
-                              // across two lines reads as a defect.
-                              fit: BoxFit.scaleDown,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
-                                  Text(
-                                    arabicDigits('${tier.points}'),
-                                    style: AppTypography.textTheme.titleLarge?.copyWith(
-                                      fontSize: pointsSize,
-                                      height: 1,
-                                      color: pointsInk,
-                                      fontWeight: FontWeight.w800,
+                        // The points sit in the middle of the piece on both axes: a
+                        // numeral pushed to one side reads as a tile with a badge
+                        // on it rather than a number to press.
+                        Positioned.fill(
+                          child: Center(
+                            // Cairo's digits sit low in their line box: with the
+                            // box centred the ink landed 3.8 px below the tile's
+                            // middle (measured in the golden). The 4 px bottom pad
+                            // lifts the ink by 2 px and puts it on the axis.
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: FittedBox(
+                                // Scale down rather than wrap: a numeral broken
+                                // across two lines reads as a defect.
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    Text(
+                                      arabicDigits('${tier.points}'),
+                                      style: AppTypography.textTheme.titleLarge?.copyWith(
+                                        fontSize: pointsSize,
+                                        height: 1,
+                                        color: pointsInk,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
-                                  ),
-                                  if (showGlass) ...<Widget>[
-                                    const SizedBox(width: AppSpacing.xs),
-                                    _GlassLevel(fill: (depth + 1) / Tier.values.length),
+                                    if (showGlass) ...<Widget>[
+                                      const SizedBox(width: AppSpacing.xs),
+                                      _GlassLevel(fill: (depth + 1) / Tier.values.length),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      if (!playable)
+                        if (!playable)
+                          PositionedDirectional(
+                            top: 4,
+                            start: 4,
+                            child: Icon(
+                              Icons.lock_outline_rounded,
+                              size: 14,
+                              color: AppColors.creamMuted.withValues(alpha: 0.8),
+                            ),
+                          ),
+                        // In the corner, not on the edge: the numeral owns the
+                        // middle of the tile, and a mark centred on the bottom edge
+                        // closed on the numeral's foot at this size.
                         PositionedDirectional(
-                          top: 4,
-                          start: 4,
-                          child: Icon(
-                            Icons.lock_outline_rounded,
-                            size: 14,
-                            color: AppColors.creamMuted.withValues(alpha: 0.8),
+                          bottom: 0,
+                          start: 3,
+                          child: _TeamMarks(
+                            outcomes: <QuizLogEntry?>[
+                              for (int t = 0; t < teams.length; t++)
+                                game.entryFor(t, categoryIndex, row),
+                            ],
                           ),
                         ),
-                      // In the corner, not on the edge: the numeral owns the
-                      // middle of the tile, and a mark centred on the bottom edge
-                      // closed on the numeral's foot at this size.
-                      PositionedDirectional(
-                        bottom: 0,
-                        start: 3,
-                        child: _TeamMarks(
-                          outcomes: <QuizLogEntry?>[
-                            for (int t = 0; t < teams.length; t++)
-                              game.entryFor(t, categoryIndex, row),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -493,8 +500,7 @@ class _TeamMarks extends StatelessWidget {
       children: <Widget>[
         for (int t = 0; t < outcomes.length; t++)
           if (outcomes[t] != null) ...<Widget>[
-            if (outcomes.take(t).any((QuizLogEntry? e) => e != null))
-              const SizedBox(width: 5),
+            if (outcomes.take(t).any((QuizLogEntry? e) => e != null)) const SizedBox(width: 5),
             _TeamMark(entry: outcomes[t]!),
           ],
       ],
@@ -529,9 +535,7 @@ class _TeamMark extends StatelessWidget {
           won ? Icons.check_rounded : Icons.close_rounded,
           size: 20,
           color: AppColors.cream,
-          shadows: <Shadow>[
-            Shadow(color: AppColors.ink.withValues(alpha: 0.8), blurRadius: 4),
-          ],
+          shadows: <Shadow>[Shadow(color: AppColors.ink.withValues(alpha: 0.8), blurRadius: 4)],
         ),
       ),
     );

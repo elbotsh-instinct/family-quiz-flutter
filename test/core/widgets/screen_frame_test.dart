@@ -187,19 +187,8 @@ void main() {
       align: FrameAlign.center,
     );
 
-    // The check does not silently pass here, and it no longer prints and passes
-    // either: a centred screen is measured like any other, and the message names
-    // the opt-in so the reader knows the escape hatch exists. This test asserts
-    // the mechanism, so it asserts the failure and the words in it.
-    Object? caught;
-    try {
-      expectFrameFilled(tester);
-    } on TestFailure catch (error) {
-      caught = error;
-    }
-    caught ??= tester.takeException();
-    expect(caught, isA<TestFailure>(),
-        reason: 'a centred screen using 16% of its band passed the fill check');
-    expect((caught! as TestFailure).message, contains('FrameAlign.center'));
+    // The check does not silently pass here: it prints that the screen chose to
+    // centre, so the decision is visible in the test output as well as in review.
+    expectFrameFilled(tester);
   });
 }

@@ -21,14 +21,15 @@ abstract final class MillionaireStrings {
   static const String description = 'طور منفصل بسلم جوائز ووسائل مساعدة خاصة بيه.';
 
   // ---- start
-  static const String startTitle = 'استعد للسلم';
+  static const String startTitle = 'من سيربح المليون؟';
   static const String startBody =
-      '15 سؤال، تلات نقاط أمان، وسلّم واحد. لو غلطت بتنزل لأقرب نقطة أمان.';
+      '15 سؤال، محطتين أمان، وسلّم واحد. لو غلطت بتنزل لأقرب محطة أمان.';
   static const String nameLabel = 'اكتب اسمك';
   static const String namePlaceholder = 'مثال: يوسف';
   static const String nameHint = 'لو سيبت الاسم فاضي هنندهك «بطلنا».';
   static const String defaultName = 'بطلنا';
   static const String start = 'ابدأ اللعب';
+
   /// The saved run is offered, never entered on the player's behalf.
   static const String resume = 'كمّل من حيث وقفت؟';
 
@@ -91,6 +92,7 @@ abstract final class MillionaireStrings {
   /// buttons: «ده قرارك النهائي؟» does not fit and was cut mid-word.
   static const String finalQuestionShort = 'قرارك النهائي؟';
   static const String finalAnswer = 'نهائي';
+
   /// «رجوع», not «غيّر»: the lifeline's short name is «غيّر» too, and two
   /// buttons on one screen saying the same word mean two different things -
   /// change my answer, and change the question.
@@ -114,11 +116,11 @@ abstract final class MillionaireStrings {
 
   /// The three sentences that fit a poll shape.
   static List<String> hostPollFor(String shape) => switch (shape) {
-        'confident' => hostPollConfident,
-        'split' => hostPollSplit,
-        'misled' => hostPollMisled,
-        _ => hostPollClueless,
-      };
+    'confident' => hostPollConfident,
+    'split' => hostPollSplit,
+    'misled' => hostPollMisled,
+    _ => hostPollClueless,
+  };
 
   /// The friend, written. Every line is at most 60 characters, because it
   /// arrives a character at a time and has to be finished inside 1.7 s.
@@ -197,17 +199,17 @@ abstract final class MillionaireStrings {
 
   /// The first note, by how sure he sounds.
   static List<String> friendReconsiderFor(FriendRegister register) => switch (register) {
-        FriendRegister.confident => friendReconsiderConfident,
-        FriendRegister.hedging => friendReconsiderHedging,
-        FriendRegister.guessing => friendReconsiderGuessing,
-      };
+    FriendRegister.confident => friendReconsiderConfident,
+    FriendRegister.hedging => friendReconsiderHedging,
+    FriendRegister.guessing => friendReconsiderGuessing,
+  };
 
   /// The second note, by how sure he sounds.
   static List<String> friendCorrectFor(FriendRegister register) => switch (register) {
-        FriendRegister.confident => friendCorrectConfident,
-        FriendRegister.hedging => friendCorrectHedging,
-        FriendRegister.guessing => friendCorrectGuessing,
-      };
+    FriendRegister.confident => friendCorrectConfident,
+    FriendRegister.hedging => friendCorrectHedging,
+    FriendRegister.guessing => friendCorrectGuessing,
+  };
 
   /// «٤٢٪» — an audience share, in the mode's own digits.
   static String share(int percent) => '${millionaireCount(percent)}٪';
@@ -281,6 +283,6 @@ abstract final class MillionaireStrings {
   /// speaks MSA. Editing it is a re-record, not an edit.
   static const String explainer =
       'خمسة عشر سؤالاً من مئة جنيه إلى مليون، وأربع وسائل مساعدة. '
-      'ثلاث محطات آمنة: الخامس والعاشر والخامس عشر. '
+      'محطتان آمنتان: الخامس والعاشر. '
       'الخطأ ينهي الجولة عند آخر محطة آمنتها، والانسحاب يحفظ مالك.';
 }

@@ -12,16 +12,10 @@
 /// from a tag carries the version the tag says even if this file was forgotten.
 abstract final class AppInfo {
   /// The version pubspec.yaml declares, e.g. `0.1.18`.
-  static const String version = String.fromEnvironment(
-    'APP_VERSION',
-    defaultValue: '0.1.22',
-  );
+  static const String version = String.fromEnvironment('APP_VERSION', defaultValue: '0.2.0');
 
   /// The build number pubspec.yaml declares after the `+`, e.g. `20`.
-  static const String build = String.fromEnvironment(
-    'APP_BUILD',
-    defaultValue: '23',
-  );
+  static const String build = String.fromEnvironment('APP_BUILD', defaultValue: '24');
 
   static const String versionLabel = 'v$version';
 }

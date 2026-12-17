@@ -106,6 +106,7 @@ class QuizCurrent {
   bool answerVisible = false;
   bool timeUp = false;
   bool timerRunning = true;
+  int timerRevision = 0;
   int secondsLeft;
 
   /// 0 = no challenge, 1 = offered to the other team, 2 = the other team is answering.
@@ -126,6 +127,7 @@ class QuizCurrent {
       ..hinted = hinted
       ..answerVisible = answerVisible
       ..timeUp = timeUp
+      ..timerRevision = timerRevision
       ..timerRunning = timerRunning
       ..challengeStep = challengeStep
       ..challengePoints = challengePoints;
@@ -188,16 +190,7 @@ class QuizGame extends ChangeNotifier {
   RefereeReaction? _hostReaction;
   int _hostSerial = 0;
 
-  /// The team the current reaction is about, or null when there is no
-  /// reaction. The board used to name whoever's turn it was next to a gesture
-  /// about who had just answered, so a correct answer by the second team was
-  /// captioned with the first team's name. The reaction itself is not enough
-  /// to fix that: it says what happened, not to whom.
-  int? _hostTeam;
-
   RefereeReaction? get hostReaction => _hostReaction;
-
-  int? get hostTeam => _hostTeam;
 
   int get hostSerial => _hostSerial;
   bool _changing = false;
@@ -514,9 +507,7 @@ class QuizGame extends ChangeNotifier {
     if (row < 0 || row >= _rows) {
       return false;
     }
-    return bank
-        .questions(category: categories[categoryIndex], tier: Tier.values[row])
-        .isNotEmpty;
+    return bank.questions(category: categories[categoryIndex], tier: Tier.values[row]).isNotEmpty;
   }
 
   /// Opens the question in a cell, or starts the «change question» pick.
@@ -700,6 +691,7 @@ class QuizGame extends ChangeNotifier {
       return;
     }
     c
+      ..timerRevision = c.timerRevision + 1
       ..secondsLeft = questionSeconds
       ..timeUp = false
       ..timerRunning = true;
@@ -832,12 +824,11 @@ class QuizGame extends ChangeNotifier {
     // and the character lane's timeout and steal clips are not here yet. A steal
     // therefore plays the wrong-answer reaction, which is what the verdict is
     // for the team that lost the question.
-    _setHostReaction(correct ? RefereeReaction.correct : RefereeReaction.wrong, team: team);
+    _setHostReaction(correct ? RefereeReaction.correct : RefereeReaction.wrong);
   }
 
-  void _setHostReaction(RefereeReaction? reaction, {int? team}) {
+  void _setHostReaction(RefereeReaction? reaction) {
     _hostReaction = reaction;
-    _hostTeam = reaction == null ? null : team;
     _hostSerial += 1;
   }
 
@@ -920,6 +911,8 @@ class QuizGame extends ChangeNotifier {
   QuizSnapshot snapshot() {
     return QuizSnapshot(
       bankVersion: bank.version,
+      drawn: _deck.drawn.toList(),
+      active: _saveQuestion(),
       teams: <QuizSnapshotTeam>[
         for (final QuizTeam team in _teams)
           QuizSnapshotTeam(
@@ -944,18 +937,110 @@ class QuizGame extends ChangeNotifier {
     );
   }
 
-  /// Puts a saved night back on the board, and answers whether it could.
+  Map<String, Object?>? _saveQuestion() {
+    final QuizCurrent? c = current;
+    if (c == null) return null;
+    return <String, Object?>{
+      'id': c.question.id,
+      'category': categories[c.categoryIndex],
+      'tier': c.tier.index,
+      'seconds': c.secondsLeft,
+      'running': c.timerRunning,
+      'stage': c.stage,
+      'order': List<int>.of(c.optionOrder),
+      'hint': c.hinted,
+      'half': c.halved,
+      'visible': c.answerVisible,
+      'challenge': c.challengeStep,
+      'changing': changing,
+    };
+  }
+
+  // An older or damaged question record falls back to the saved board.
+  void _restoreQuestion(Map<String, Object?>? data) {
+    if (data case {
+      'id': final String id,
+      'category': final String category,
+      'tier': final int row,
+      'seconds': final int seconds,
+      'stage': final int stage,
+      'order': final List<Object?> order,
+      'challenge': final int challenge,
+    }) {
+      final int col = categories.indexOf(category);
+      if (col < 0 ||
+          row < 0 ||
+          row >= rows ||
+          _used[turn][col][row] ||
+          seconds < 0 ||
+          seconds > questionSeconds ||
+          stage < 0 ||
+          stage > 2 ||
+          challenge < 0 ||
+          challenge > 2 ||
+          (!challengeEnabled && challenge != 0)) {
+        return;
+      }
+      final Tier tier = Tier.values[row];
+      final Question? q = bank
+          .questions(category: category, tier: tier)
+          .where((Question q) => q.id == id)
+          .firstOrNull;
+      if (q == null ||
+          order.length != q.choices.length ||
+          order.toSet().length != order.length ||
+          order.any((Object? i) => i is! int || i < 0 || i >= order.length)) {
+        return;
+      }
+      _current =
+          QuizCurrent(
+              team: turn,
+              categoryIndex: col,
+              tier: tier,
+              question: q,
+              optionOrder: order.cast<int>().toList(),
+              secondsLeft: seconds,
+            )
+            ..stage = stage
+            ..timeUp = seconds == 0
+            ..timerRunning = seconds > 0 && challenge != 1 && data['running'] == true
+            ..answerVisible = data['visible'] == true
+            ..halved = data['half'] == true
+            ..hinted = data['hint'] == true
+            ..challengeStep = challenge;
+      if (challenge != 0) _current!.challengePoints = max(1, (currentPoints() / 2).ceil());
+      _changing = challenge == 0 && data['changing'] == true;
+      phase = _changing ? QuizPhase.board : QuizPhase.question;
+    }
+  }
+
+  /// Whether this night can still be played on this bank.
   ///
-  /// It refuses rather than repairs: a snapshot from a different bank version,
-  /// or one whose categories no longer exist, is a night that cannot be honestly
-  /// redrawn. A partly-restored board would show cells that lead to questions
-  /// the bank no longer has, which is worse than starting fresh.
-  ///
-  /// The question that was open when the night was put down is not restored -
-  /// a half-answered question is not worth resuming - so this lands on the
-  /// board, with the turn where it was.
+  /// The bank version is not the question. It moves with almost every release
+  /// (v528 shipped 0.1.22, v529 shipped 0.2.0), so a night written by the
+  /// previous build is the ordinary update, not a file from another game. What
+  /// decides is whether anything of the night is still here: a category the bank
+  /// no longer carries is dropped by name, and a question it no longer has
+  /// leaves the board standing. Only a night with nothing left is refused, and
+  /// the screen that offers it is expected to say so instead of showing nothing.
+  static bool canRestore(QuestionBank bank, QuizSnapshot saved) {
+    if (saved.teams.length > 2 ||
+        saved.log.any(
+          (QuizLogEntry entry) =>
+              entry.team < 0 ||
+              entry.team > 1 ||
+              (entry.stealTeam != null && entry.stealTeam != 0 && entry.stealTeam != 1),
+        )) {
+      return false;
+    }
+    final Set<String> available = <String>{
+      for (final BankCategory category in bank.categories) category.name,
+    };
+    return saved.categories.any(available.contains);
+  }
+
   bool restore(QuizSnapshot saved) {
-    if (saved.bankVersion != bank.version) {
+    if (!canRestore(bank, saved)) {
       return false;
     }
     final Set<String> available = <String>{
@@ -1014,6 +1099,8 @@ class QuizGame extends ChangeNotifier {
     _turn = saved.turn % _teams.length;
     challengeEnabled = saved.challengeEnabled;
     phase = QuizPhase.board;
+    _deck.restoreDrawn(saved.drawn);
+    _restoreQuestion(saved.active);
     notifyListeners();
     return true;
   }

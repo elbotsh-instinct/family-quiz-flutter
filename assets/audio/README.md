@@ -1,3 +1,9 @@
+The 18 ml_fx mixes use the original masters preserved in tools/audio/originals. IMPACTS sets the resonant pitch and peak for each mix. The existing manifest identifies the source recordings.
+
+## Show sound set
+
+The show_ WAV files are mono 24 kHz 16-bit PCM. Run python tools/audio/render_show.py from the repository root to rebuild the 17 cues. SCORE specifies pitches, spacing, decay and peak. FOLEY specifies any bundled sample and start offset. See the matching LICENCE files for the CC0 recordings. The original manifest covers the earlier ml_fx collection.
+
 # Cues
 
 23 short non-speech sounds: no voice, no narration, no music. Eighteen are the

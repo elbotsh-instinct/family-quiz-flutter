@@ -42,6 +42,19 @@ void main() {
 
   setUpAll(() => bank = loadBank());
 
+  test('review stays closed during play and excludes undealt rungs', () {
+    final MillionaireGame game = newGame(bank);
+    final String first = game.question!.id;
+    answer(game, correct: true);
+    expect(game.completedQuestions, isEmpty);
+    game.next();
+    final String second = game.question!.id;
+    answer(game, correct: false);
+    expect(game.completedQuestions.map((MillionaireQuestion q) => q.id), <String>[first, second]);
+    expect(() => game.completedQuestions.clear(), throwsUnsupportedError);
+    game.dispose();
+  });
+
   group('the run', () {
     test('the streak counts right answers and survives a save', () {
       final MillionaireGame game = newGame(bank);
@@ -60,7 +73,6 @@ void main() {
       );
       expect(restored.streak, 2);
     });
-
 
     test('climbs fifteen right answers to the top of the ladder', () {
       final MillionaireGame game = newGame(bank);
@@ -153,7 +165,11 @@ void main() {
       expect(game.removed.length, 2);
       expect(game.removed.contains(right), isFalse);
       expect(game.isUsed(MillionaireLifeline.choices), isTrue);
-      expect(game.useLifeline(MillionaireLifeline.choices), isNot(LifelineResult.spent), reason: 'once per run');
+      expect(
+        game.useLifeline(MillionaireLifeline.choices),
+        isNot(LifelineResult.spent),
+        reason: 'once per run',
+      );
     });
 
     test('a removed answer cannot be picked', () {
@@ -197,7 +213,11 @@ void main() {
           MillionaireLifeline.phone,
         ],
       );
-      expect(game.useLifeline(MillionaireLifeline.choices), isNot(LifelineResult.spent), reason: 'not in this run');
+      expect(
+        game.useLifeline(MillionaireLifeline.choices),
+        isNot(LifelineResult.spent),
+        reason: 'not in this run',
+      );
       expect(game.useLifeline(MillionaireLifeline.fiftyFifty), LifelineResult.spent);
       expect(game.removed.length, 2);
       expect(game.useLifeline(MillionaireLifeline.audience), LifelineResult.spent);
