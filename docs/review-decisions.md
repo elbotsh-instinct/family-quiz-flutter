@@ -36,3 +36,18 @@ audio and the screen was playing cues; that one is fixed. The rest stay.
 `arabicThousands`, `formatMoney`). It is real duplication and it should go, but it is a refactor with
 no behaviour change, so there is no test that can fail before it and pass after it - the honest guard
 is the existing suite. It waits until someone is in that file for another reason.
+
+## The lozenge rim, and why seven goldens moved
+
+The review said `_LozengeBevel` takes a `point` and paints the default 18 whatever it is given, and it
+was right: the question plate is cut at 22, so its rim crossed its own corners. The fix is one line
+(the rim's path is built from the plate's own point) plus `point` in `shouldRepaint`.
+
+Seven golden images changed with it - `full_3x`, `millionaire_question_android`,
+`millionaire_silence_android`, `millionaire_reveal_android`, `millionaire_climb_android`,
+`millionaire_rail_open_android`, `millionaire_rail_top_android` - and the reason is that the question
+plate is the point-22 plate, so every screen that draws it carries the same two tapered ends. The diff
+was measured before the images were re-blessed: it is confined to the plate's band (y 673-792 in the
+412x915 renders), the plate body, its text, the rail, the host and the medals are pixel-identical, and
+the only rows that move are the ones that end at the two points. If a later change moves any of those
+seven images by more than that band, it is a different change and it needs its own measurement.
