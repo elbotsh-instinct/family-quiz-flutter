@@ -273,7 +273,12 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                           for (final String name in names)
                             SizedBox(
                               width: tile,
-                              height: 78,
+                              // 66, not 78: the tile is a 12 px name with a
+                              // check mark, and 78 gave each one 12 px it did
+                              // not use. Seven rows means seven of them, so
+                              // this is 84 px off the scroll on a 320 phone -
+                              // density housekeeping, not a defect closing.
+                              height: 66,
                               child: KeyedSubtree(
                                 key: _keyFor(name),
                                 child: QuizCategoryTile(

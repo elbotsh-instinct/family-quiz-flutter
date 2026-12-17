@@ -260,3 +260,35 @@ that reported the name field as a 31 px target on every one of the nine sizes,
 which read as a defect in the field rather than in the instrument. A field's own
 box is 48 px with its border; the line inside it is 31. Nodes inside a TextField
 or EditableText are skipped now.
+
+## Setup's scroll, and the question it raises
+
+Measured at three widths before the tile height changed from 78 to 66:
+
+| width | content | scroll | extra screens |
+|-------|---------|--------|---------------|
+| 320x568 | 1,724 px | 1,256 px | 2.21 |
+| 360x640 | 1,694 px | 1,154 px | 1.80 |
+| 412x915 | 1,725 px | 910 px | 0.99 |
+
+Tiles at 66 take 84 px off every width (1,172 / 1,070 / 826 of scroll). That is
+about seven percent of the 320 phone's scroll, and it is density housekeeping
+rather than a defect closing: the screen cannot fit a 320 phone and is not meant
+to. Say it that way in any report, because a patch that claims more than it does
+is how the instrument failures started.
+
+**The design question, with the numbers and no proposal attached.** At 320 the
+blocks sit at: header 0–142, category grid 142–852, difficulty 852–1229, teams
+1229–1724. The teams block is the last 495 px of a 1,724 px screen, below the
+whole grid and the difficulty card — so the first screenful holds the header and
+two thirds of the categories, and the family meets the team names last. Whether
+the first screenful holds what a family needs first is the owner's call. This
+note records the measurement, not a recommendation.
+
+## Dead code found while measuring
+
+`lib/features/quiz/widgets/quiz_category_grid.dart` defines `QuizCategoryGrid`
+and nothing references it, in `lib/` or in `test/`. It was the source of a wrong
+number in one report (a 62 px tile, when the screen actually draws 78), which is
+the second reason it should go. Not deleted here because deleting a widget is
+its own change with its own patch.
