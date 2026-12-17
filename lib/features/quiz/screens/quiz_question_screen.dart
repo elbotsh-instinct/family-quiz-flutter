@@ -300,6 +300,11 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             // واقف» had no other cause.
             const SizedBox(height: AppSpacing.xl),
             _verdictRow(current, compact),
+            // A finger's width under the verdict buttons, plus the gesture bar
+            // on the phones that have one: the row was sitting on the bottom
+            // edge, which reads as a bar that has been cut off.
+            const SizedBox(height: AppSpacing.s12),
+            SizedBox(height: MediaQuery.viewPaddingOf(context).bottom),
           ],
         ),
       ),
@@ -512,10 +517,13 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
+        // 12, not 10.5: at 320 this is the one thing in the header that names a
+        // person, and at 10.5 it ellipsised to three dots - the chip that read
+        // «...» beside the points.
         style: AppTypography.textTheme.labelSmall?.copyWith(
           color: answering == 0 ? AppColors.brass : AppColors.teal,
           fontWeight: FontWeight.w700,
-          fontSize: AppTypeSize.microPlus,
+          fontSize: AppType.caption,
         ),
       );
     }

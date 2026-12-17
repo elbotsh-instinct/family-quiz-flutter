@@ -213,7 +213,7 @@ class _Lifeline extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.textTheme.labelSmall?.copyWith(
-                          fontSize: AppTypeSize.tiny,
+                          fontSize: AppType.caption,
                           color: foreground,
                           fontWeight: FontWeight.w700,
                         ),
@@ -229,7 +229,7 @@ class _Lifeline extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.textTheme.labelSmall?.copyWith(
-                          fontSize: AppTypeSize.micro,
+                          fontSize: AppType.caption,
                           color: available || active ? accent : AppColors.creamMuted,
                         ),
                       ),
