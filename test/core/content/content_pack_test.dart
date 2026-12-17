@@ -385,7 +385,21 @@ void main() {
       // carries: `a..b.webp` is a file a pack may legitimately ship, and refusing
       // it is a defect in the check rather than a defence.
       final Archive archive = Archive();
-      final List<int> bank = utf8.encode('{"version":"v450","cats":[]}');
+      final List<int> bank = utf8.encode(
+        jsonEncode(<String, Object?>{
+          'version': 'v450',
+          'cats': <Object?>[
+            <String, Object?>{
+              'name': 'دين',
+              'easy': <Object?>[
+                <String, Object?>{'q': 'سؤال', 'ch': <String>['أ', 'ب'], 'a': 'أ', 'id': 'c01-0001'},
+              ],
+              'medium': <Object?>[],
+              'hard': <Object?>[],
+            },
+          ],
+        }),
+      );
       archive.addFile(ArchiveFile('bank.json', bank.length, bank));
       final List<int> dotted = <int>[1, 2, 3];
       archive.addFile(ArchiveFile('img/fl/a..b.webp', dotted.length, dotted));
