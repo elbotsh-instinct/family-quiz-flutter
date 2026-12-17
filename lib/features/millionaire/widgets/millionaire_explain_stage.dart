@@ -430,6 +430,21 @@ class MillionaireExplainStage extends StatelessWidget {
 
   // ------------------------------------------------------------------ rail
 
+  /// The ladder is open while the piece introduces itself, and closed for the
+  /// rest of it.
+  ///
+  /// The wake and the beat after it were the emptiest stretches in the piece in
+  /// area terms - 66% and 68% of the stage was room - because the middle column
+  /// holds nothing until the counter arrives. What belongs there at that moment
+  /// is the ladder itself: fifteen rungs with their money on them is the whole
+  /// subject of the piece, and the mode's own widget already has the open state
+  /// a tap gives a player. It opens on «خمسة عشر سؤالاً» and closes again on
+  /// «من مئة جنيه», where the light takes over and the counter arrives.
+  bool get _railOpen =>
+      seconds >= MillionaireExplainBeats.wake && seconds < MillionaireExplainBeats.medals;
+
+  double _railWidth(double s) => (_railOpen ? 232 : 100) * s;
+
   /// The mode's own ladder, down the side of the frame, lit where the light is.
   Widget _rail(double w, double h, double s) {
     return Positioned(
@@ -437,17 +452,21 @@ class MillionaireExplainStage extends StatelessWidget {
       top: 6 * s,
       height: h * 0.80,
       child: SizedBox(
-        width: 100 * s,
+        width: _railWidth(s),
         child: MillionaireLadderRail(
           // No current rung: the rail's own tab exists only at whole rungs, and
           // drawn under the glide it read as a snap with a ghost behind it. The
           // light in this piece is [_railGlide], which moves continuously, and
           // the amounts stay in their own colours so the row under it is still
           // legible while it passes.
-          rung: 0,
-          open: false,
+          // Open, the rail's own tab marks the rung and shows its money at the
+          // size a player reads it at - so while the ladder is open it *is* the
+          // counter, and the piece does not need a second one beside it.
+          rung: _railOpen ? _rung : 0,
+          open: _railOpen,
           onTap: () {},
           closedWidth: 100 * s,
+          openWidth: 232 * s,
         ),
       ),
     );
@@ -479,7 +498,7 @@ class MillionaireExplainStage extends StatelessWidget {
     return Positioned(
       left: 0,
       top: y + (row - bandH) / 2,
-      width: 100 * s,
+      width: _railWidth(s),
       height: bandH,
       child: IgnorePointer(
         child: Opacity(
@@ -707,8 +726,8 @@ class MillionaireExplainStage extends StatelessWidget {
   /// how far fifteen questions is.
   Widget _counter(double w, double h, double s) {
     final double appear = _at(
-      MillionaireExplainBeats.hundred - 0.2,
-      MillionaireExplainBeats.hundred + 0.35,
+      MillionaireExplainBeats.medals,
+      MillionaireExplainBeats.medals + 0.35,
     );
     if (appear <= 0) {
       return const SizedBox.shrink();
