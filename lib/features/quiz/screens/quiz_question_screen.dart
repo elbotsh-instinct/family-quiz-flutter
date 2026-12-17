@@ -234,6 +234,9 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                             // of the room it was given, so the leftover is two small
                             // gaps instead of one 400 px block.
                             child: Column(
+                              // The card fills the band and spreads its own
+                              // content: the question sits in the middle of the
+                              // room it was given, the reveal row at its foot.
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
@@ -588,8 +591,13 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     // on a 390-wide phone and a thin line on a 1080-wide one, where the middle
     // of the screen was bare background. The long-question steps stay, because
     // a longer sentence has to fit the same card.
-    final double shortest = MediaQuery.sizeOf(context).shortestSide;
-    final double base = (shortest * 0.065).clamp(20.0, 64.0);
+    final Size screen = MediaQuery.sizeOf(context);
+    final double base = (screen.shortestSide * 0.065).clamp(20.0, 64.0);
+    // And the height steps it up. Width alone meant a 412x915 phone drew the
+    // same 26.8 px as a 412x700 one, so the taller the screen the more bare room
+    // around a question that never grew into it. Short screens are untouched:
+    // the bonus is zero below 700 and the 320 case does not lose a pixel.
+    final double taller = ((screen.height - 700) / 40).clamp(0.0, 6.0);
     final double scale = text.length > 140
         ? 0.78
         : text.length > 90
@@ -601,7 +609,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         text,
         textAlign: TextAlign.center,
         style: AppTypography.textTheme.headlineLarge?.copyWith(
-          fontSize: base * scale,
+          fontSize: (base + taller) * scale,
           height: compact ? 1.3 : 1.35,
           fontWeight: FontWeight.w800,
           color: AppColors.cream,

@@ -102,7 +102,7 @@ class QuizTimerRing extends StatelessWidget {
               QuizStrings.questionClock,
               maxLines: 1,
               style: AppTypography.textTheme.labelSmall?.copyWith(
-                fontSize: AppTypeSize.tiny,
+                fontSize: AppType.caption,
                 color: AppColors.creamMuted,
                 fontWeight: FontWeight.w600,
               ),
@@ -142,9 +142,12 @@ class QuizTimerRing extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: onTap,
+          // 48 square: these two were 30x26, the smallest controls on the
+          // question screen and a finger and a half on a tablet. The icon stays
+          // 16 and the plate around it grows.
           child: SizedBox(
-            width: 30,
-            height: 26,
+            width: 48,
+            height: 48,
             child: Icon(icon, size: 16, color: AppColors.creamDim),
           ),
         ),
