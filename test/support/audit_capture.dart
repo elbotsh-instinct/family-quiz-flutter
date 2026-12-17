@@ -429,6 +429,26 @@ Future<AuditFrame> captureSurface(
     }
 
     if (_isTapTarget(widget) && object is RenderBox && object.hasSize) {
+      // A text field's inner editable carries an onTap Semantics node that is
+      // the line of text, not the control. The field's own box is what a finger
+      // aims at - 48 px tall with its border - while the line inside it is 31,
+      // so counting the line reported the name field on the millionaire start
+      // screen as a target 13 px under the floor on every size since the
+      // instrument was written. Found by asking why one surface had exactly one
+      // failing target at nine sizes and no other.
+      if (widget is Semantics) {
+        bool inTextField = false;
+        element.visitAncestorElements((Element ancestor) {
+          if (ancestor.widget is TextField || ancestor.widget is EditableText) {
+            inTextField = true;
+            return false;
+          }
+          return true;
+        });
+        if (inTextField) {
+          continue;
+        }
+      }
       // A tile scrolled past the edge of its list still reports the rectangle it
       // would occupy. Cut it to the viewport it is actually painted in, or the
       // button below the list looks like it is sitting on top of the tile.

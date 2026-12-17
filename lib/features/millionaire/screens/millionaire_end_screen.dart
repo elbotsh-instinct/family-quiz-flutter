@@ -211,7 +211,10 @@ class _MillionaireEndScreenState extends State<MillionaireEndScreen>
                     Expanded(
                       child: LozengePlate(
                         label: MillionaireStrings.exit,
-                        height: narrow ? 42 : 46,
+                        // 44, not 42: a 320 px phone gave the way out a target
+                        // two pixels under the floor, which is the only control
+                        // on the screen that ends the run.
+                        height: narrow ? 44 : 46,
                         fontSize: narrow ? 13 : 14,
                         opacity: 0.9,
                         onTap: widget.onExit,

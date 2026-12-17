@@ -212,3 +212,30 @@ its window reads as a red test in a log, and whoever is holding the branch when
 it shows up gets blamed for it. The fix, when it is taken, is to derive the
 frame budget from the work rather than a fixed count - the friend-note test was
 shortened the same way - or to mark it as a manual capture rather than a gate.
+
+## What the pictures find that the instrument cannot
+
+Three defects in one night were visible in a rendered frame and invisible to
+every number this instrument reports:
+
+* «قرارك النها...» — a label ellipsized to nothing useful beside two buttons.
+  An ellipsis is not a size, a floor, an overlap or an edge.
+* A confirm bar collapsed to zero height that still laid two 28 px controls over
+  the first answer plate. The overlap counter found this one; the pictures
+  explained it.
+* The ladder's amounts read as clipped in a frame while measuring 46% of their
+  column. That one was a misreading of Arabic-Indic zeros, which draw as dots —
+  the instrument was right and the eye was wrong, and the only way to tell the
+  two cases apart is to measure the thing the picture is about.
+
+The rule that follows: a frame and a table disagreeing is a question, not an
+answer. Measure what the picture shows before changing what the table measures.
+
+## The instrument's own blind spot, found and fixed
+
+`_isTapTarget` counted a text field's inner editable — a Semantics node with an
+onTap that is the line of text, not the control. On the millionaire start screen
+that reported the name field as a 31 px target on every one of the nine sizes,
+which read as a defect in the field rather than in the instrument. A field's own
+box is 48 px with its border; the line inside it is 31. Nodes inside a TextField
+or EditableText are skipped now.
