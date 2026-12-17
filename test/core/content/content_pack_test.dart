@@ -380,6 +380,47 @@ void main() {
       expect(File('${temp.path}/escape.webp').existsSync(), isFalse);
     });
 
+    test('a name that merely contains two dots is a name, not a climb', () async {
+      // The check is about where an entry lands, not about which characters it
+      // carries: `a..b.webp` is a file a pack may legitimately ship, and refusing
+      // it is a defect in the check rather than a defence.
+      final Archive archive = Archive();
+      final List<int> bank = utf8.encode('{"version":"v450","cats":[]}');
+      archive.addFile(ArchiveFile('bank.json', bank.length, bank));
+      final List<int> dotted = <int>[1, 2, 3];
+      archive.addFile(ArchiveFile('img/fl/a..b.webp', dotted.length, dotted));
+      final Uint8List body = Uint8List.fromList(ZipEncoder().encode(archive)!);
+
+      final ActivePack pack = await storeWith(body).install(manifestFor(body));
+
+      expect(
+        File('${pack.imageDirectory.path}/fl/a..b.webp').existsSync(),
+        isTrue,
+        reason: 'the picture the pack shipped is on disk under the pack',
+      );
+    });
+
+    test('a name that climbs with Windows separators is refused', () async {
+      final Archive archive = Archive();
+      final List<int> bank = utf8.encode('{"version":"v450","cats":[]}');
+      archive.addFile(ArchiveFile('bank.json', bank.length, bank));
+      final List<int> evil = <int>[1, 2, 3];
+      archive.addFile(ArchiveFile(r'..\..\escape.webp', evil.length, evil));
+      final Uint8List body = Uint8List.fromList(ZipEncoder().encode(archive)!);
+
+      await expectLater(
+        storeWith(body).install(manifestFor(body)),
+        throwsA(
+          isA<ContentPackException>().having(
+            (ContentPackException e) => e.message,
+            'm',
+            contains('مسار مرفوض'),
+          ),
+        ),
+      );
+      expect(File('${temp.path}/escape.webp').existsSync(), isFalse);
+    });
+
     test('a second pack replaces the first, and the old one goes at the next boot', () async {
       final Uint8List first = buildPack(version: 'v450');
       final ContentPackStore packs = storeWith(first);
