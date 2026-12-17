@@ -69,6 +69,21 @@ bottom as unproven rather than counted as passing.
     flutter test test/visual/update_panel_shots_test.dart --dart-define=SHOT_DIR=/tmp/shots
     flutter test
 
+## One defect that was reported and then explained
+
+A test that drove the downloader through the real `httpOpener` got
+`HttpException: HTTP 400` while its loopback server recorded no request at all.
+It looked like a download defect and was carried as open until it was closed.
+
+It was the harness. `flutter_test` installs an `HttpOverrides` that answers every
+request with a fake 400 and never opens a connection, which is exactly why the
+server saw nothing. `test/features/update/update_real_socket_test.dart` proves
+both halves: with the override in place the same opener gets a 400 and a plain
+`ServerSocket` receives zero bytes; with `HttpOverrides.global = null` the bytes
+arrive, a full download ends in a verified file, and a resume sends
+`Range: bytes=5000-` that the server records. Any future test that needs a real
+socket must clear the override first.
+
 ## What is not proven here
 
 | Item | Why | What would prove it |
