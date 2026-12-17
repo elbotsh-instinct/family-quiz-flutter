@@ -140,6 +140,9 @@ abstract final class QuizStrings {
   static const String chainPlus = '+';
   static const String challengeBadge = 'تحدي';
 
+  /// The stake on the steal panel: a value with a caption, not a sentence.
+  static const String challengeStake = 'نص النقط';
+
   /// The half of the challenge rule the board's own note buries at the end of a
   /// paragraph: a team that takes the challenge and misses it loses nothing.
   /// The explanation says it on the frame where the half crosses over.

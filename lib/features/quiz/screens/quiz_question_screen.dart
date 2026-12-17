@@ -270,7 +270,15 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                                     ),
                                   )
                                 else if (current.challengeStep == 0)
-                                  _revealRow(compact),
+                                  _revealRow(compact)
+                                else if (current.challengeStep == 2)
+                                  _stealPanel(
+                                    current,
+                                    compact: compact,
+                                    minHeight: compact
+                                        ? 0
+                                        : (constraints.maxHeight * .42).clamp(96.0, 260.0),
+                                  ),
                               ],
                             ),
                           ),
@@ -936,6 +944,70 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   /// than as air: a filled bar is the strongest "content ends here" mark on a
   /// screen. Growing the panel and giving the height to the answer uses the
   /// space instead of hiding it behind a surface.
+  /// The steal, as a surface under the question.
+  ///
+  /// The challenge state hides the lifelines and has no reveal row, so the
+  /// question floated in 400 px of air with only the verdict bar under it. This
+  /// is the content that space was missing: who is answering, and what it is
+  /// worth, as a value rather than a sentence.
+  Widget _stealPanel(QuizCurrent current, {required bool compact, required double minHeight}) {
+    final bool roomy = MediaQuery.sizeOf(context).width >= 380;
+    final String answering = game.team(1 - current.team).name;
+    return Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        roomy ? AppSpacing.sm : 6,
+        AppSpacing.md,
+        roomy ? AppSpacing.sm : 6,
+      ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: <Color>[
+            AppColors.warning.withValues(alpha: 0.18),
+            AppColors.surfaceRaised,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '${QuizStrings.answers} $answering',
+            style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
+              color: AppColors.cream,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: roomy ? AppSpacing.xs : 2),
+          Text(
+            '+${arabicDigits('${current.challengePoints}')}',
+            style: AppTypeSnap.of(AppTypography.textTheme.displayMedium)?.copyWith(
+              fontFamily: AppFonts.body,
+              fontSize: roomy ? AppType.display : AppType.question,
+              height: AppType.heightOf(roomy ? AppType.display : AppType.question),
+              color: AppColors.warning,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: roomy ? AppSpacing.xs : 2),
+          Text(
+            '${QuizStrings.challengeStake} · ${QuizStrings.challengeSafe}',
+            textAlign: TextAlign.center,
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+              fontSize: AppDense.small,
+              color: AppColors.creamDim,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _answerSheet(QuizCurrent current, {required double minHeight}) {
     final Question question = current.question;
     final String explanation = (question.explanation ?? '').trim();
