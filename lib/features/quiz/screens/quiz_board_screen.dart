@@ -59,7 +59,7 @@ class QuizBoardScreen extends StatelessWidget {
           AppSpacing.md,
           MediaQuery.sizeOf(context).width < 380 ? 4 : AppSpacing.sm,
           AppSpacing.md,
-          MediaQuery.sizeOf(context).width < 380 ? 4 : AppSpacing.sm,
+          MediaQuery.sizeOf(context).width < 380 ? 0 : AppSpacing.sm,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,7 +196,7 @@ class QuizBoardScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.xs),
+            SizedBox(height: MediaQuery.sizeOf(context).width < 380 ? 0 : AppSpacing.xs),
             Expanded(
               child: QuizBoardGrid(
                 game: game,
