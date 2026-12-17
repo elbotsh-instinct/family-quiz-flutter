@@ -205,8 +205,37 @@ class UpdateInstallFailed extends UpdateView {
   UpdatePhase get phase => UpdatePhase.failed;
 }
 
+/// Why an update did not finish, in the few classes that send a person to
+/// different places. One line for "something went wrong" is a line nobody can
+/// act on: no space needs freeing space, a corrupt file needs another download,
+/// and a version that does not fit this phone needs nothing at all.
+enum UpdateFailureKind {
+  /// The network stopped, timed out, or the server answered with an error.
+  network,
+
+  /// The file arrived wrong: short, too long, or the wrong hash.
+  corrupt,
+
+  /// There is no room on the phone.
+  noSpace,
+
+  /// The manifest arrived and could not be trusted.
+  manifest,
+
+  /// This release has nothing this phone can install.
+  incompatible,
+
+  /// Nothing more specific is known.
+  unknown,
+}
+
 class UpdateFailed extends UpdateView {
-  const UpdateFailed(this.message, {this.corrupt = false, this.noSpace = false});
+  const UpdateFailed(
+    this.message, {
+    this.corrupt = false,
+    this.noSpace = false,
+    this.kind = UpdateFailureKind.unknown,
+  });
 
   @override
   final String message;
@@ -215,6 +244,8 @@ class UpdateFailed extends UpdateView {
   /// The phone is out of room. The row offers the way forward that can work
   /// (freeing space), not a retry that cannot.
   final bool noSpace;
+
+  final UpdateFailureKind kind;
 
   @override
   UpdatePhase get phase => UpdatePhase.failed;
@@ -341,6 +372,15 @@ class UpdateController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The check's failure class, in the words the panel uses for recovery.
+  static UpdateFailureKind _kindOf(UpdateCheckFailure kind) => switch (kind) {
+    UpdateCheckFailure.offline || UpdateCheckFailure.timeout || UpdateCheckFailure.server =>
+      UpdateFailureKind.network,
+    UpdateCheckFailure.notFound => UpdateFailureKind.network,
+    UpdateCheckFailure.badManifest => UpdateFailureKind.manifest,
+    UpdateCheckFailure.unsupportedDevice => UpdateFailureKind.incompatible,
+  };
+
   Future<void> _noteCheck(UpdateCheck result) async {
     _lastCheckAt = clock.now();
     final UpdateStore? saved = store;
@@ -383,7 +423,7 @@ class UpdateController extends ChangeNotifier {
     _show(switch (result) {
       UpdateUpToDate() => UpdateCurrent(result.current),
       UpdateAvailable() => UpdateOffer(result),
-      UpdateCheckFailed() => UpdateFailed(result.message),
+      UpdateCheckFailed() => UpdateFailed(result.message, kind: _kindOf(result.kind)),
     });
   }
 
@@ -491,8 +531,19 @@ class UpdateController extends ChangeNotifier {
                     }
                   }),
                 );
-              case UpdateDownloadFailed(:final bool noSpace):
-                _show(UpdateFailed(step.message, corrupt: step.corrupt, noSpace: noSpace));
+              case UpdateDownloadFailed(:final bool noSpace, :final bool corrupt):
+                _show(
+                  UpdateFailed(
+                    step.message,
+                    corrupt: corrupt,
+                    noSpace: noSpace,
+                    kind: noSpace
+                        ? UpdateFailureKind.noSpace
+                        : corrupt
+                        ? UpdateFailureKind.corrupt
+                        : UpdateFailureKind.network,
+                  ),
+                );
             }
           },
           // The technical cause is for the log, not for the player: a
@@ -504,7 +555,10 @@ class UpdateController extends ChangeNotifier {
             }
             debugPrint('update download failed: $error');
             _show(
-              const UpdateFailed('التحميل وقف. جرّب تاني، ولو وقف تاني استنى شوية وارجع.'),
+              const UpdateFailed(
+                'التحميل وقف. جرّب تاني، ولو وقف تاني استنى شوية وارجع.',
+                kind: UpdateFailureKind.network,
+              ),
             );
           },
           onDone: () {
