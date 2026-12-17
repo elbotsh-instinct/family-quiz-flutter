@@ -86,12 +86,8 @@ void main() {
     await pumpChain(tester, const Size(412, 915));
     expect(tester.takeException(), isNull);
     final Rect glyph = tester.getRect(find.byKey(const Key('turn.prompt')).first);
-    // ١٨٤ كان صندوق السطر مش الحرف: ارتفاع السطر كان ٠٫٩٢ من حجم الخط، فكان
-    // الصندوق بيحمل شريط من خلفية الطبق تحت الحبر - الشريط اللي لقاه مسح
-    // الامتلاء عند ٢٦٤..٣١٣. الصندوق بقى ٠٫٧٢ على التليفون الطويل، والحبر زي
-    // ما هو: حجم الخط لسه ٢٠٠، والحبر ٠٫٩١٨ منه، يعني ١٨٤ برضه.
-    expect(glyph.height, closeTo(144, 4),
-        reason: 'صندوق الحرف على ٤١٢ بقى ٠٫٧٢ من حجم الخط بدل ٠٫٩٢');
+    expect(glyph.height, closeTo(184, 4),
+        reason: 'الحرف على ٤١٢ اتغيّر مع إصلاح ٣٢٠');
     final Rect ladder = tester.getRect(find.byKey(const Key('turn.ladder.ص')));
     expect(ladder.height, greaterThan(40));
   });

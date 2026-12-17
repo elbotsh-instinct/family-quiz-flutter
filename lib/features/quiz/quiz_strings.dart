@@ -78,10 +78,6 @@ abstract final class QuizStrings {
 
   // ---- board
   static const String turnOn = 'الدور على';
-  /// The verdict line: said about the team the host is reacting to, not about
-  /// whose turn it is next.
-  static const String answeredRight = 'أجاب صح';
-  static const String answeredWrong = 'أخطأ';
   static const String picks = 'يختار سؤال';
   static const String remaining = 'متبقي';
   static const String pickAlt = 'اختار سؤال بديل من نفس الكاتيجوري';

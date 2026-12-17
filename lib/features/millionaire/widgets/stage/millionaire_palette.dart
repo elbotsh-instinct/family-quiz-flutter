@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 /// The studio's own palette, page 1 of the design. It is not the app's warm
 /// room: this mode is a night studio under stage light, and the two never mix.
 abstract final class MillionairePalette {
-  static const Color ink = Color(0xFF05080F);
-  static const Color navy = Color(0xFF0B1430);
-  static const Color studio = Color(0xFF1D3A8A);
-  static const Color amber = Color(0xFFF2B33D);
-  static const Color amberLit = Color(0xFFFFD27A);
-  static const Color gold = Color(0xFFC9A227);
+  static const Color beamBlue = Color(0xFF65C8FF);
+  static const Color beamViolet = Color(0xFFC080FF);
+  static const Color ink = Color(0xFF060822);
+  static const Color navy = Color(0xFF101336);
+  static const Color studio = Color(0xFF34358A);
+  static const Color amber = Color(0xFFF9BC53);
+  static const Color amberLit = Color(0xFFFFE6A7);
+  static const Color gold = Color(0xFFFFD479);
   static const Color cream = Color(0xFFF5EFE3);
   static const Color dim = Color(0xFF9FB0D0);
   static const Color coral = Color(0xFFE4593F);
@@ -16,8 +18,8 @@ abstract final class MillionairePalette {
   /// The design page's «أخضر هادي #4FAF82». The correct answer is the most
   /// important signal on the screen, and the earlier darker pair read as moss
   /// rather than as right; the darkness belongs to the room, not to the signal.
-  static const Color green = Color(0xFF4FAF82);
-  static const Color greenLit = Color(0xFF4FAF82);
+  static const Color green = Color(0xFF07513F);
+  static const Color greenLit = Color(0xFF10765A);
 
   // ---- the set: shadows, the floor, the glow
   //
@@ -30,13 +32,13 @@ abstract final class MillionairePalette {
   static const Color labelShadow = Color(0x8C000000);
 
   /// The studio floor under the band: bright at the wall, night at the front.
-  static const Color floorTop = Color(0xFF2A4EA8);
-  static const Color floorMid = Color(0xFF16295C);
+  static const Color floorTop = Color(0xFF493AA4);
+  static const Color floorMid = Color(0xFF241F62);
   static const Color floorBottom = Color(0xFF0A1020);
 
   /// The ambient glow: amber that fades to nothing.
-  static const Color amberGlow = Color(0x29F2B33D);
-  static const Color amberGlowOff = Color(0x00F2B33D);
+  static const Color amberGlow = Color(0x29F9BC53);
+  static const Color amberGlowOff = Color(0x00F9BC53);
 
   /// The LED wall's own light, and the two states it fades between.
   static const Color white = Color(0xFFFFFFFF);
@@ -44,17 +46,17 @@ abstract final class MillionairePalette {
   static const Color whiteFaint = Color(0x59FFFFFF);
 
   // ---- the rail
-  static const Color railEdgeFade = Color(0xB305080F);
-  static const Color railBorder = Color(0x33F2B33D);
+  static const Color railEdgeFade = Color(0xB3060822);
+  static const Color railBorder = Color(0x33F9BC53);
 
   // ---- the plates
-  static const Color plateProminentTop = Color(0xFF335FCC);
-  static const Color plateProminentBottom = Color(0xFF1A3480);
-  static const Color plateIdleTop = Color(0xFF1B3378);
-  static const Color plateIdleBottom = Color(0xFF0D1B3E);
-  static const Color plateWrongTop = Color(0xFF3A1C28);
-  static const Color plateWrongBottom = Color(0xFF22101A);
-  static const Color plateWrongInk = Color(0xFFFF9A85);
+  static const Color plateProminentTop = Color(0xFF3E55B0);
+  static const Color plateProminentBottom = Color(0xFF211E65);
+  static const Color plateIdleTop = Color(0xFF273773);
+  static const Color plateIdleBottom = Color(0xFF100F32);
+  static const Color plateWrongTop = Color(0xFF692438);
+  static const Color plateWrongBottom = Color(0xFF351329);
+  static const Color plateWrongInk = Color(0xFFFFD3C5);
 
   /// Dark ink on an amber face: the chosen plate, the «نهائي» pill, the current
   /// rung's amount.
@@ -66,8 +68,8 @@ abstract final class MillionairePalette {
 
   // ---- the medals
   static const Color medalFaceTop = Color(0x66FFF0CD);
-  static const Color medalFaceGlow = Color(0x1AF2B33D);
-  static const Color medalFaceBottom = Color(0xF20B1430);
+  static const Color medalFaceGlow = Color(0x1AF9BC53);
+  static const Color medalFaceBottom = Color(0xF2101336);
   static const Color medalRimOn = Color(0x4DFFF6DE);
   static const Color medalRimOff = Color(0x00FFF6DE);
 

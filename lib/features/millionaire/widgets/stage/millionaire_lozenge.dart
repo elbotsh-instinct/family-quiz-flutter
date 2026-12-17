@@ -1,3 +1,4 @@
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +48,7 @@ class LozengePlate extends StatelessWidget {
     this.semanticLabel,
     this.prominent = false,
     this.eyebrow,
+    this.marker,
   });
 
   final String label;
@@ -76,6 +78,7 @@ class LozengePlate extends StatelessWidget {
   /// 15». It rides with the question instead of taking a row of its own, so a
   /// short phone has nothing to squeeze out of the layout to make room for it.
   final String? eyebrow;
+  final String? marker;
 
   @override
   Widget build(BuildContext context) {
@@ -89,14 +92,10 @@ class LozengePlate extends StatelessWidget {
             : MillionairePalette.amber.withValues(alpha: 0.28),
         MillionairePalette.cream,
       ),
-      // A chosen plate is marked, not painted: filled amber made the one plate
-      // the player touched look like the one plate that was right, which is the
-      // reveal's job. The amber is the rim and the glow; the face stays the
-      // set's navy and the words stay light.
       PlateState.chosen => (
-        <Color>[MillionairePalette.plateIdleTop, MillionairePalette.plateIdleBottom],
-        MillionairePalette.amberLit,
+        <Color>[MillionairePalette.amberLit, MillionairePalette.amber],
         MillionairePalette.cream,
+        MillionairePalette.onAmber,
       ),
       PlateState.correct => (
         <Color>[MillionairePalette.greenLit, MillionairePalette.green],
@@ -189,6 +188,37 @@ class LozengePlate extends StatelessWidget {
             ),
           ),
         ),
+        if (marker != null && (state == PlateState.idle || state == PlateState.chosen))
+          PositionedDirectional(
+            start: 10,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: ExcludeSemantics(
+                child: Text(
+                  marker!,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                    color: state == PlateState.chosen
+                        ? MillionairePalette.onAmber
+                        : MillionairePalette.amberLit,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (state == PlateState.correct || state == PlateState.wrong)
+          PositionedDirectional(
+            start: point * .55,
+            top: 0,
+            bottom: 0,
+            child: Icon(
+              state == PlateState.correct ? Icons.check_rounded : Icons.close_rounded,
+              size: point.clamp(10.0, 15.0),
+              color: text,
+            ),
+          ),
         // The bevel: a light edge where the face meets the rim at the top, a
         // dark one at the bottom, so the plate reads as an object on a set.
         Positioned.fill(
@@ -202,7 +232,20 @@ class LozengePlate extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       label: semanticLabel ?? label,
-      child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: plate),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: GameMotion(
+          event: (label, state),
+          beat: switch (state) {
+            PlateState.idle => MotionBeat.arrive,
+            PlateState.chosen => MotionBeat.pulse,
+            PlateState.correct => MotionBeat.land,
+            PlateState.wrong => MotionBeat.shake,
+          },
+          child: plate,
+        ),
+      ),
     );
   }
 }

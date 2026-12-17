@@ -164,11 +164,13 @@ void main() {
 
     final int wrong = (game.question!.correctIndex + 1) % 4;
     await tester.tap(find.byType(LozengePlate).at(1 + wrong));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('نهائي'));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 2500));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(game.chosen, wrong);
 
     await expectLater(
       find.byType(MaterialApp),
@@ -344,9 +346,9 @@ void main() {
       }
       await tester.pumpWidget(millionaireFrame(MillionaireQuestionScreen(game: game)));
       await tester.pump();
-    // A live studio never settles: advance the clock by a second instead of
-    // waiting for a quiet tree that no longer exists.
-    await tester.pump(const Duration(seconds: 1));
+      // A live studio never settles: advance the clock by a second instead of
+      // waiting for a quiet tree that no longer exists.
+      await tester.pump(const Duration(seconds: 1));
 
       final String expected = millionaireMoney(kMillionaireAmounts[rung - 1]);
       final MillionaireLadderRail rail = tester.widget<MillionaireLadderRail>(

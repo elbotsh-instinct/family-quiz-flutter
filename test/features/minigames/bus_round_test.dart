@@ -19,9 +19,7 @@ void main() {
     state = await prepareTestApp();
   });
 
-  testWidgets('a full round runs from the rules to a winner', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('a full round runs from the rules to a winner', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
     await tester.pumpWidget(quizFrame(BusScreen(onExit: () {}), state: state));
     await tester.pumpAndSettle();
@@ -33,8 +31,7 @@ void main() {
 
     // أتوبيس مبقاش بيفتح بمشهد شرح: اللوحة نفسها هي اللي بتوصل، والشيت
     // بينزل في مكانه. فبعد الإذن مباشرةً لازم تكون الورقة على الشاشة.
-    expect(find.byType(MiniIntro), findsNothing,
-        reason: 'لسه في مشهد شرح بيتلعب قبل اللوحة');
+    expect(find.byType(MiniIntro), findsNothing, reason: 'لسه في مشهد شرح بيتلعب قبل اللوحة');
     await tester.pumpAndSettle();
 
     // The clock is optional, and the row says which way it is set.
@@ -51,6 +48,10 @@ void main() {
     expect(find.text(MinigamesStrings.busLetterLabel), findsOneWidget);
 
     await tester.tap(find.text(MinigamesStrings.busStop));
+    await tester.pump();
+    expect(find.text(MinigamesStrings.busStopConfirm), findsOneWidget);
+    expect(find.text(MinigamesStrings.busDone), findsNothing);
+    await tester.tap(find.text(MinigamesStrings.busStopConfirm));
     await tester.pumpAndSettle();
 
     // The table opens at zero, displayed with Arabic-Indic digits.
@@ -62,10 +63,7 @@ void main() {
     expect(cell, findsOneWidget);
     await tester.tap(cell);
     await tester.pump();
-    expect(
-      find.descendant(of: cell, matching: find.text('١٠')),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: cell, matching: find.text('١٠')), findsOneWidget);
     await tester.tap(cell);
     await tester.pump();
     expect(find.descendant(of: cell, matching: find.text('٥')), findsOneWidget);
@@ -84,9 +82,7 @@ void main() {
   testWidgets('a scored table ends on a winner', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
     final BusGame game =
-        BusGame(
-            teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
-          )
+        BusGame(teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo])
           ..reveal()
           ..stop();
     game.cycle(0, 0);

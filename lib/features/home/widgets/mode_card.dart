@@ -5,6 +5,7 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
+import 'package:family_quiz/features/home/widgets/mode_emblem.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A mode on the home screen: a lit card on the table.
@@ -31,8 +32,17 @@ class ModeCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          gradient: AppGradients.cardSheen,
-          border: Border.all(color: ready ? AppColors.hairlineStrong : AppColors.hairline),
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: <Color>[
+              Color.lerp(AppColors.surfaceRaised, mode.accent.color, ready ? .29 : .04)!,
+              AppColors.surfaceRaised,
+              AppColors.inkSoft,
+            ],
+            stops: const <double>[0, .54, 1],
+          ),
+          border: Border.all(color: ready ? mode.accent.border : AppColors.hairline),
           boxShadow: shadows ? AppShadows.card : const <BoxShadow>[],
         ),
         child: Material(
@@ -40,7 +50,7 @@ class ModeCard extends StatelessWidget {
           child: InkWell(
             onTap: ready ? () => onTap(context) : null,
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            splashColor: AppColors.brassWash,
+            splashColor: mode.accent.wash,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Row(
@@ -50,22 +60,10 @@ class ModeCard extends StatelessWidget {
                   // pulled apart for, and here the colour said nothing - the
                   // icon shape and the words already tell the three apart. A
                   // mode keeps its accent inside its own screens.
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: AppColors.brassWash,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: AppColors.brass.withValues(alpha: 0.38),
-                      ),
-                    ),
-                    child: Icon(
-                      mode.icon,
-                      size: 26,
-                      color: ready ? AppColors.brass : AppColors.creamMuted,
-                    ),
-                  ),
+                  if (ready && ModeEmblem.supports(mode.id))
+                    ModeEmblem(id: mode.id, accent: mode.accent.color)
+                  else
+                    Icon(mode.icon, size: 42, color: AppColors.creamMuted),
                   const SizedBox(width: AppSpacing.lg),
                   Expanded(
                     child: Column(

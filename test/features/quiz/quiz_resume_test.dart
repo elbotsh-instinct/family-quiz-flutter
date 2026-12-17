@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
@@ -106,6 +109,42 @@ void main() {
       savedAt: DateTime(2026, 12, 15, 18),
     );
   }
+
+  test('resume recovers a running challenge with the exact time and order', () {
+    final QuestionBank bank = _bank();
+    final QuizGame game = QuizGame(bank: bank)..restore(snapshotFor(bank));
+    expect(game.openQuestion(1, 1), isTrue);
+    expect(game.wrong(), isTrue);
+    expect(game.startChallenge(), isTrue);
+    game.tickDown();
+    final QuizSnapshot saved = QuizSnapshot.decode(
+      jsonDecode(jsonEncode(game.snapshot().toJson())),
+    )!;
+    final QuizGame restored = QuizGame(bank: bank)..restore(saved);
+    expect(restored.phase, QuizPhase.question);
+    expect(restored.current!.question.id, game.current!.question.id);
+    expect(restored.current!.optionOrder, game.current!.optionOrder);
+    expect(restored.current!.secondsLeft, QuizGame.questionSeconds - 1);
+    expect(restored.current!.challengeStep, 2);
+    expect(restored.current!.challengePoints, game.current!.challengePoints);
+    expect(restored.challengeRight(), isTrue);
+    expect(restored.challengeRight(), isFalse);
+    game.dispose();
+    restored.dispose();
+  });
+
+  test('a pending save cannot resurrect a cleared round across stores', () async {
+    final Directory dir = await Directory.systemTemp.createTemp('quiz_save_');
+    addTearDown(() async {
+      await dir.delete(recursive: true);
+    });
+    final QuizResumeStore board = QuizResumeStore(directory: () async => dir);
+    final QuizResumeStore home = QuizResumeStore(directory: () async => dir);
+    await Future.wait(<Future<void>>[board.write(snapshotFor(_bank())), home.clear()]);
+    expect(await home.read(), isNull);
+    await board.write(snapshotFor(_bank()));
+    expect((await home.read())?.turn, 1);
+  });
 
   test('a snapshot from another bank version is refused, not repaired', () {
     final QuestionBank bank = _bank();

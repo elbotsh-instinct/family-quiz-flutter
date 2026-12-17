@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/app/routes.dart';
 import 'package:family_quiz/core/app_info.dart';
@@ -17,11 +16,14 @@ import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/settings/settings_store.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/update/apk_identity.dart';
 import 'package:family_quiz/core/update/apk_installer.dart';
+import 'package:family_quiz/core/update/storage_probe.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
 import 'package:family_quiz/core/update/update_source.dart';
+import 'package:family_quiz/core/update/update_store.dart';
 import 'package:family_quiz/core/update/version.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
@@ -35,6 +37,7 @@ import 'package:family_quiz/features/update/content_row.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
 import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:family_quiz/features/update/update_section.dart';
+import 'package:family_quiz/features/update/whats_new.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -74,7 +77,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _entrance = AnimationController(
     vsync: this,
     duration: AppMotion.entrance,
@@ -95,10 +99,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final AppVersion current = AppVersion.parse(AppInfo.version);
     return UpdateController(
       current: current,
+      currentBuild: AppInfo.buildNumber,
+      // What survives a launch: the last check and the install Android was
+      // handed. Without it the row cannot tell "the installer opened" from
+      // "the update happened".
+      store: UpdateStore.resolved(
+        () async {
+          final Directory base = await getApplicationSupportDirectory();
+          return File('${base.path}/updates/state.json');
+        },
+      ),
+      // Asked before anything is handed to Android: package id, versionCode and
+      // the signing certificate, which the hash cannot prove.
+      verifier: const PlatformApkVerifier(),
+      // The room left on the phone, from Android. Without this the downloader's
+      // space check would be a seam only a test fills in.
+      freeBytes: (Directory _) => const PlatformStorageProbe().freeBytes(),
       checker: UpdateChecker(
         fetcher: const HttpClientContentFetcher(),
         manifestUrl: Uri.parse(kUpdateManifestUrl),
         current: current,
+        currentBuild: AppInfo.buildNumber,
         abi: currentAbiName(),
       ),
       downloader: UpdateDownloader(
@@ -164,12 +185,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     _entrance.forward();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_startUp());
     unawaited(_startContent());
     // A newer build is looked for on every launch, quietly: it says something
     // only if there is an update to offer. Waiting for someone to press
     // "check" would make the app update only for people who remember to ask.
-    unawaited(_updates.checkQuietly());
+    // The install that was handed to Android last session is proven here, before
+    // any check: a launch on the new build is the only proof there is.
+    unawaited(_updates.confirmPendingInstall().then((_) => _updates.checkQuietly()));
   }
 
   /// A newer pack is fetched quietly at launch. Nothing is said on the home
@@ -303,6 +327,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 const SizedBox(height: AppSpacing.lg),
                 const _SettingsSwitches(),
                 const SizedBox(height: AppSpacing.sm),
+                WhatsNewCard(controller: _updates),
                 UpdateSection(controller: _updates),
                 if (_content != null) ...<Widget>[
                   const SizedBox(height: AppSpacing.md),
@@ -334,7 +359,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   @override
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from Android's settings is the moment the permission the row
+    // asked for may have been granted, so the row re-reads it instead of still
+    // asking for something that is already allowed.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_updates.onResumed());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _entrance.dispose();
     if (widget.updates == null) {
       _updates.dispose();
@@ -356,7 +393,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // phone the three modes take the spare height and the single Spacer between
     // the name row and the modes stays a gap instead of a hole; on a short phone
     // the cards keep their own height and the screen scrolls.
-    final double cardHeight = MediaQuery.sizeOf(context).height >= 700 ? 170 : 0;
+    final Size viewport = MediaQuery.sizeOf(context);
+    final double cardHeight = viewport.height < 700
+        ? 0
+        : ((viewport.height - (_resume == null ? 330 : 476)) / modes.length.clamp(1, 10)).clamp(
+            118.0,
+            198.0,
+          );
+    final double gutter = viewport.width > 760 ? (viewport.width - 720) / 2 : AppSpacing.gutter;
 
     return Scaffold(
       backgroundColor: AppColors.ink,
@@ -366,12 +410,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           scrollable: true,
           content: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.gutter,
-                AppSpacing.lg,
-                AppSpacing.gutter,
-                AppSpacing.xl,
-              ),
+              padding: EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, AppSpacing.xl),
               // The frame's band scrolls here, so it hands a minimum height
               // rather than a tight one; IntrinsicHeight is what lets the
               // column's Spacer see a bounded height inside it.

@@ -42,11 +42,92 @@ class UpdateAsset {
   }
 }
 
+/// What a release says about itself, grouped the way a person reads it.
+///
+/// A single run-on sentence is not a release note: the family wants to know what
+/// is new, what got better and what was fixed, and each of those is its own
+/// group even when it holds one line. The manifest carries the structure, so the
+/// screen never has to guess where one sentence ends and the next begins.
+@immutable
+class ReleaseNotes {
+  const ReleaseNotes({
+    this.welcome,
+    this.highlights = const <String>[],
+    this.improvements = const <String>[],
+    this.fixes = const <String>[],
+  });
+
+  /// One short line of greeting for the What's New card.
+  final String? welcome;
+
+  final List<String> highlights;
+  final List<String> improvements;
+  final List<String> fixes;
+
+  bool get isEmpty =>
+      (welcome == null || welcome!.isEmpty) &&
+      highlights.isEmpty &&
+      improvements.isEmpty &&
+      fixes.isEmpty;
+
+  /// One line for the update panel, where there is no room for groups.
+  String get line => <String>[...highlights, ...improvements, ...fixes].join('، ');
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    if (welcome != null) 'welcome': welcome,
+    if (highlights.isNotEmpty) 'highlights': highlights,
+    if (improvements.isNotEmpty) 'improvements': improvements,
+    if (fixes.isNotEmpty) 'fixes': fixes,
+  };
+
+  static ReleaseNotes? parse(Object? raw) {
+    if (raw is String) {
+      final String trimmed = raw.trim();
+      return trimmed.isEmpty
+          ? null
+          : ReleaseNotes(highlights: <String>[trimmed]);
+    }
+    if (raw is! Map) {
+      return null;
+    }
+    List<String> lines(Object? value) => value is List
+        ? <String>[
+            for (final Object? entry in value)
+              if (entry is String && entry.trim().isNotEmpty) entry.trim(),
+          ]
+        : const <String>[];
+    final Object? welcome = raw['welcome'];
+    final ReleaseNotes notes = ReleaseNotes(
+      welcome: welcome is String && welcome.trim().isNotEmpty ? welcome.trim() : null,
+      highlights: lines(raw['highlights']),
+      improvements: lines(raw['improvements']),
+      fixes: lines(raw['fixes']),
+    );
+    return notes.isEmpty ? null : notes;
+  }
+
+  static ReleaseNotes? fromJsonString(String? raw) {
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    try {
+      return parse(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  String toJsonString() => jsonEncode(toJson());
+}
+
 /// What the app is offered, per architecture, plus the universal fallback.
 ///
 /// ```json
 /// {
-///   "version": "0.1.3",
+///   "version": "0.2.1",
+///   "build": 25,
+///   "publishedAt": "2026-12-20T18:04:00Z",
+///   "notes": "شاشة تحديثات جديدة، وإصلاح التحميل اللي كان بيقف",
 ///   "apks": {
 ///     "arm64-v8a":   {"url": "…", "sha256": "…", "bytes": 24991045},
 ///     "armeabi-v7a": {"url": "…", "sha256": "…", "bytes": 22724717},
@@ -55,12 +136,39 @@ class UpdateAsset {
 ///   }
 /// }
 /// ```
+///
+/// `build` is the Android `versionCode`, and it is not decoration: a name can go
+/// up while the code goes down, and Android answers that pair with
+/// INSTALL_FAILED_VERSION_DOWNGRADE after the whole APK has been downloaded. The
+/// comparison is `(version, build)`, never the name alone.
 @immutable
 class UpdateManifest {
-  const UpdateManifest({required this.version, required this.apks});
+  const UpdateManifest({
+    required this.version,
+    required this.build,
+    required this.apks,
+    this.publishedAt,
+    this.notes,
+    this.hasBuild = true,
+  });
 
   final AppVersion version;
+
+  /// The Android `versionCode` this release was built with.
+  final int build;
+
   final Map<String, UpdateAsset> apks;
+
+  /// When the release was published, when the manifest says so.
+  final DateTime? publishedAt;
+
+  /// What is new, in the release's own words, grouped.
+  final ReleaseNotes? notes;
+
+  /// False when the manifest carried no `build` at all. Kept so a diagnostic can
+  /// say why an offer was refused instead of guessing, and so a manifest written
+  /// before this field existed still parses.
+  final bool hasBuild;
 
   static const String universal = 'universal';
 
@@ -74,6 +182,28 @@ class UpdateManifest {
       }
     }
     return apks[universal];
+  }
+
+  /// Whether this manifest is a build the phone does not have yet.
+  ///
+  /// The build number is the authority, because it is what Android checks.
+  ///
+  /// Android refuses an APK whose `versionCode` is not greater than the installed
+  /// one, whatever its name says: INSTALL_FAILED_VERSION_DOWNGRADE arrives after
+  /// the whole download. So a manifest is an update when its build is greater,
+  /// and a manifest whose build is older or equal is refused here, before a byte
+  /// is fetched - even when its name is newer, which is the pair that cost a
+  /// 24 MB download that could never install.
+  ///
+  /// A manifest with no `build` at all can only be compared by name. That is the
+  /// old format; the release pipeline always writes a build now, and a name-only
+  /// manifest is accepted only because refusing it outright would strand the
+  /// first update after this change.
+  bool isNewerThan({required AppVersion current, required int currentBuild}) {
+    if (hasBuild) {
+      return build > currentBuild;
+    }
+    return version.compareTo(current) > 0;
   }
 
   static UpdateManifest parse(String json, {String origin = 'update.json'}) {
@@ -96,6 +226,25 @@ class UpdateManifest {
     } on FormatException {
       throw UpdateManifestException('$origin version "$version" is not X.Y.Z', origin: origin);
     }
+    // A build that is present but unreadable is a broken manifest, not a zero:
+    // silently reading "22a" as 0 would make the next real release look newer
+    // than it is.
+    final Object? build = decoded['build'];
+    int buildNumber = 0;
+    bool hasBuild = false;
+    if (build != null) {
+      if (build is! int || build < 0) {
+        throw UpdateManifestException('$origin build is not a whole number', origin: origin);
+      }
+      buildNumber = build;
+      hasBuild = true;
+    }
+    final Object? published = decoded['publishedAt'];
+    DateTime? publishedAt;
+    if (published is String) {
+      publishedAt = DateTime.tryParse(published)?.toUtc();
+    }
+    final ReleaseNotes? notes = ReleaseNotes.parse(decoded['notes']);
     final Object? apks = decoded['apks'];
     if (apks is! Map<String, Object?>) {
       throw UpdateManifestException('$origin has no apks object', origin: origin);
@@ -105,6 +254,10 @@ class UpdateManifest {
     }
     return UpdateManifest(
       version: parsed,
+      build: buildNumber,
+      hasBuild: hasBuild,
+      publishedAt: publishedAt,
+      notes: notes,
       apks: <String, UpdateAsset>{
         for (final MapEntry<String, Object?> entry in apks.entries)
           entry.key: UpdateAsset.parse(entry.value, where: '$origin apks.${entry.key}'),

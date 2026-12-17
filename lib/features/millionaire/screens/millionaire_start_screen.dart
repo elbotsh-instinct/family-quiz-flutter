@@ -1,3 +1,4 @@
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/millionaire/millionaire_strings.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_ladder_card.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_lozenge.dart';
@@ -67,21 +68,29 @@ class _MillionaireStartScreenState extends State<MillionaireStartScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text(
-                MillionaireStrings.startTitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: MillionairePalette.amber,
-                  fontSize: widget.compact ? (narrow ? 24 : 28) : 34,
-                  fontWeight: FontWeight.w900,
-                  height: 1.2,
-                  shadows: const <Shadow>[
-                    Shadow(
-                      color: MillionairePalette.titleShadow,
-                      blurRadius: 10,
-                      offset: Offset(0, 2),
+              GameMotion(
+                event: MillionaireStrings.startTitle,
+                duration: const Duration(milliseconds: 680),
+                beat: MotionBeat.land,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    MillionaireStrings.startTitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: MillionairePalette.amber,
+                      fontSize: widget.compact ? (narrow ? 24 : 28) : 34,
+                      fontWeight: FontWeight.w900,
+                      height: 1.2,
+                      shadows: const <Shadow>[
+                        Shadow(
+                          color: MillionairePalette.titleShadow,
+                          blurRadius: 10,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               SizedBox(height: narrow ? 6 : 8),

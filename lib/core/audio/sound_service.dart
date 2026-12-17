@@ -104,6 +104,19 @@ enum SoundCue {
 
   /// A wrong answer: two falling notes under the verdict.
   stingWrong,
+  question,
+  lock,
+  reveal,
+  climb,
+  help,
+  fall,
+  slot,
+  sheet,
+  palm,
+  cheer,
+  board,
+  timeout,
+  finale,
 }
 
 /// What the service needs from one cue's player, and nothing else.
@@ -165,10 +178,10 @@ class SoundService {
   /// Where a cue's file would live. Paths match `pubspec.yaml`; a cue with no
   /// file is expected and is not an error.
   static const Map<SoundCue, String> cueAssets = <SoundCue, String>{
-    SoundCue.tap: 'assets/audio/tap.wav',
-    SoundCue.tick: 'assets/audio/tick.wav',
-    SoundCue.correct: 'assets/audio/correct.wav',
-    SoundCue.wrong: 'assets/audio/wrong.wav',
+    SoundCue.tap: 'assets/audio/show_tap.wav',
+    SoundCue.tick: 'assets/audio/show_tick.wav',
+    SoundCue.correct: 'assets/audio/show_correct.wav',
+    SoundCue.wrong: 'assets/audio/show_wrong.wav',
     SoundCue.win: 'assets/audio/ml_fx_win_sting.wav',
     SoundCue.stamp: 'assets/audio/stamp.wav',
     SoundCue.fxSlap: 'assets/audio/ml_fx_paddle_slap.wav',
@@ -193,6 +206,19 @@ class SoundService {
     SoundCue.crowdSettle: 'assets/audio/crowd_settle.wav',
     SoundCue.phoneRing: 'assets/audio/phone_ring.wav',
     SoundCue.stingWrong: 'assets/audio/sting_wrong.wav',
+    SoundCue.question: 'assets/audio/show_question.wav',
+    SoundCue.lock: 'assets/audio/show_lock.wav',
+    SoundCue.reveal: 'assets/audio/show_reveal.wav',
+    SoundCue.climb: 'assets/audio/show_climb.wav',
+    SoundCue.help: 'assets/audio/show_help.wav',
+    SoundCue.fall: 'assets/audio/show_fall.wav',
+    SoundCue.slot: 'assets/audio/show_slot.wav',
+    SoundCue.sheet: 'assets/audio/show_sheet.wav',
+    SoundCue.palm: 'assets/audio/show_palm.wav',
+    SoundCue.cheer: 'assets/audio/show_cheer.wav',
+    SoundCue.board: 'assets/audio/show_board.wav',
+    SoundCue.timeout: 'assets/audio/show_timeout.wav',
+    SoundCue.finale: 'assets/audio/show_finale.wav',
   };
 
   final AssetBundle _bundle;
@@ -245,14 +271,32 @@ class SoundService {
   }
 
   /// Builds one cue's player, or remembers that there is nothing to build.
-  Future<CuePlayer?> _buildPlayer(SoundCue cue, String asset) async {
+  final Map<SoundCue, Future<CuePlayer?>> _loading = <SoundCue, Future<CuePlayer?>>{};
+  final Map<SoundCue, int> _requests = <SoundCue, int>{};
+  int _generation = 0;
+
+  Future<CuePlayer?> _buildPlayer(SoundCue cue, String asset) {
+    final CuePlayer? cached = _players[cue];
+    if (cached != null || _noFile.contains(cue)) {
+      return Future<CuePlayer?>.value(cached);
+    }
+    return _loading.putIfAbsent(
+      cue,
+      () => _load(cue, asset).whenComplete(() {
+        _loading.removeWhere((SoundCue key, _) => key == cue);
+      }),
+    );
+  }
+
+  Future<CuePlayer?> _load(SoundCue cue, String asset) async {
     final bool present = await _hasAsset(asset);
     if (!present) {
       _noFile.add(cue);
       return null;
     }
+    CuePlayer? player;
     try {
-      final CuePlayer player = _newPlayer();
+      player = _newPlayer();
       // ReleaseMode.stop, not the package default of release. On the web a
       // released player tears its audio element down on `ended`
       // (audioplayers_web: onEnded -> release()), and the next play() then has
@@ -262,6 +306,7 @@ class SoundService {
       _players[cue] = player;
       return player;
     } catch (error) {
+      if (player != null) await _release(player);
       debugPrint('sound: $asset could not be prepared ($error)');
       return null;
     }
@@ -272,7 +317,13 @@ class SoundService {
     if (settings.value.muted) {
       return;
     }
+    final int generation = _generation;
+    final int request = (_requests[cue] ?? 0) + 1;
+    _requests[cue] = request;
+    bool stale() => generation != _generation || settings.value.muted || _requests[cue] != request;
+
     await _haptic(cue);
+    if (stale()) return;
     CuePlayer? player = _players[cue];
     // A cue whose player was never built - a pass that failed, or a play before
     // the pass finished - is built here, once, rather than falling back to the
@@ -288,27 +339,39 @@ class SoundService {
         // stop() rewinds, and rebuilds the element on a player that released
         // one; seek() would instead wait for a seeked event that a released
         // element never sends, and the cue would be dropped.
+        if (stale()) return;
         await player.stop();
+        if (stale()) return;
         await player.resume();
         return;
       } catch (error) {
         debugPrint('sound: ${cue.name} failed to play ($error)');
       }
     }
-    await _system(cue);
+    if (!stale()) await _system(cue);
   }
 
   /// Stops everything and gives the players back. Called when the audio is
   /// rebuilt or the app is closing; a game that is torn down mid-cue is silent
   /// either way.
   Future<void> dispose() async {
-    for (final CuePlayer player in _players.values) {
-      await player.dispose();
-    }
+    _generation++;
+    await _preparing;
+    await Future.wait(_loading.values.toList());
+    final List<CuePlayer> players = _players.values.toList();
     _players.clear();
     _noFile.clear();
     _preparing = null;
     _prepared = false;
+    await Future.wait(players.map(_release));
+  }
+
+  Future<void> _release(CuePlayer player) async {
+    try {
+      await player.dispose();
+    } catch (error) {
+      debugPrint('sound: release failed ($error)');
+    }
   }
 
   Future<bool> _hasAsset(String path) async {
@@ -324,6 +387,11 @@ class SoundService {
   Future<void> _haptic(SoundCue cue) async {
     try {
       switch (cue) {
+        case SoundCue.question:
+        case SoundCue.reveal:
+        case SoundCue.sheet:
+        case SoundCue.slot:
+        case SoundCue.board:
         case SoundCue.tap:
         case SoundCue.tick:
         case SoundCue.fxPageTurn:
@@ -338,6 +406,10 @@ class SoundService {
         case SoundCue.crowdMurmur:
         case SoundCue.crowdSettle:
           await HapticFeedback.selectionClick();
+        case SoundCue.climb:
+        case SoundCue.help:
+        case SoundCue.cheer:
+        case SoundCue.finale:
         case SoundCue.correct:
         case SoundCue.win:
         case SoundCue.fxRing:
@@ -345,6 +417,10 @@ class SoundService {
         case SoundCue.applause:
         case SoundCue.phoneRing:
           await HapticFeedback.mediumImpact();
+        case SoundCue.lock:
+        case SoundCue.fall:
+        case SoundCue.palm:
+        case SoundCue.timeout:
         case SoundCue.wrong:
         case SoundCue.stamp:
         case SoundCue.fxSlap:

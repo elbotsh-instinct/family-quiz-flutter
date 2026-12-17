@@ -3,26 +3,26 @@ import 'package:material_ui/material_ui.dart';
 /// Colour tokens for the whole app.
 abstract final class AppColors {
   // Base surfaces, darkest to lightest.
-  static const Color ink = Color(0xFF0B0908);
-  static const Color inkSoft = Color(0xFF12100E);
-  static const Color surface = Color(0xFF1B1613);
-  static const Color surfaceRaised = Color(0xFF241D18);
-  static const Color surfaceHigh = Color(0xFF2C231C);
+  static const Color ink = Color(0xFF080F19);
+  static const Color inkSoft = Color(0xFF101828);
+  static const Color surface = Color(0xFF142232);
+  static const Color surfaceRaised = Color(0xFF1B2D41);
+  static const Color surfaceHigh = Color(0xFF253B50);
 
   // Text.
-  static const Color cream = Color(0xFFF4E9D8);
-  static const Color creamDim = Color(0xFFCDBCA4);
-  static const Color creamMuted = Color(0xFF9C8B76);
+  static const Color cream = Color(0xFFFFF3DB);
+  static const Color creamDim = Color(0xFFD8DCE2);
+  static const Color creamMuted = Color(0xFFACBAC8);
 
   // Brass — the primary accent (lamps, medals, borders that matter).
-  static const Color brass = Color(0xFFD3A85B);
-  static const Color brassDeep = Color(0xFF9A7434);
-  static const Color brassSoft = Color(0xFFF0D8A6);
+  static const Color brass = Color(0xFFF2BC63);
+  static const Color brassDeep = Color(0xFFB68C49);
+  static const Color brassSoft = Color(0xFFFFE0A3);
 
   // Mode accents.
-  static const Color clay = Color(0xFFC1553F);
-  static const Color sapphire = Color(0xFF3C6DB0);
-  static const Color teal = Color(0xFF2F8073);
+  static const Color clay = Color(0xFFF28268);
+  static const Color sapphire = Color(0xFF72A8F8);
+  static const Color teal = Color(0xFF56CEB4);
 
   // Tea in a glass: amber-brown, because tea is not a coral trapezoid. Light at
   // the surface where the lamp reaches it, deep where the glass is thick.
@@ -39,14 +39,14 @@ abstract final class AppColors {
   static const Color transparent = Color(0x00000000);
   static const Color onBrass = Color(0xFF1A1206);
   static const Color tealDeep = Color(0xFF1D3833);
-  static const Color brassWash = Color(0x1AD3A85B);
-  static const Color creamWash = Color(0x0FF4E9D8);
-  static const Color brassGlow = Color(0x66D3A85B);
+  static const Color brassWash = Color(0x1AF2BC63);
+  static const Color creamWash = Color(0x0FFFF3DB);
+  static const Color brassGlow = Color(0x66F2BC63);
   static const Color vignette = Color(0x52000000);
 
   /// Ink at zero alpha, for gradient stops that fade a surface out. Named
   /// rather than written as a raw hex so the fade matches the background exactly.
-  static const Color inkClear = Color(0x000B0908);
+  static const Color inkClear = Color(0x00080F19);
 
   /// The family row's edge mask. A ShaderMask reads only alpha, so these are
   /// white on purpose: full white paints the row, zero hides it.
@@ -61,21 +61,21 @@ abstract final class AppColors {
   // reads as the same piece of fired clay under different strengths instead of
   // three traffic lights. Value rises with depth; the points stay the same
   // cream on all three.
-  static const Color glazeLight = Color(0xFF3B2D22);
-  static const Color glazeMid = Color(0xFF4B3424);
-  static const Color glazeDeep = Color(0xFF5E3A27);
+  static const Color glazeLight = Color(0xFF15595B);
+  static const Color glazeMid = Color(0xFF27477C);
+  static const Color glazeDeep = Color(0xFF753E49);
 
   /// A played cell: the tile turned over. Barely a colour at all, because the
   // hole the piece left is what the eye should read.
-  static const Color glazePlayed = Color(0xFF171310);
+  static const Color glazePlayed = Color(0xFF101C28);
 
   /// A cell one team has played and the other has not: quiet, but the
   /// points have to stay readable, because the other team can still take it.
-  static const Color glazeClosed = Color(0xFF2A2019);
+  static const Color glazeClosed = Color(0xFF243041);
 
   // Lines and washes.
-  static const Color hairline = Color(0x1FF4E9D8);
-  static const Color hairlineStrong = Color(0x38F4E9D8);
+  static const Color hairline = Color(0x1FFFF3DB);
+  static const Color hairlineStrong = Color(0x38FFF3DB);
   static const Color scrim = Color(0xB3000000);
   static const Color shadow = Color(0x99000000);
 }
@@ -132,19 +132,19 @@ abstract final class AppGradients {
   static const LinearGradient room = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[Color(0xFF1A120C), Color(0xFF130D09), Color(0xFF221609)],
+    colors: <Color>[Color(0xFF11263A), Color(0xFF09121F), Color(0xFF122834)],
     stops: <double>[0, 0.55, 1],
   );
 
   /// Lamp pool behind the header.
   static const RadialGradient lamp = RadialGradient(
-    colors: <Color>[Color(0x33D3A85B), Color(0x000D0B0A)],
+    colors: <Color>[Color(0x33F2BC63), Color(0x000D0B0A)],
     stops: <double>[0, 1],
   );
 
   /// Cool bounce from the far side of the room, so the dark is not flat.
   static const RadialGradient bounce = RadialGradient(
-    colors: <Color>[Color(0x142F8073), Color(0x00000000)],
+    colors: <Color>[Color(0x1456CEB4), Color(0x00000000)],
     stops: <double>[0, 1],
   );
 
@@ -152,6 +152,6 @@ abstract final class AppGradients {
   static const LinearGradient cardSheen = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[Color(0xFF2A221C), Color(0xFF1E1815)],
+    colors: <Color>[Color(0xFF24374A), Color(0xFF142031)],
   );
 }

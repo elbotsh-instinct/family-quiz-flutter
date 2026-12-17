@@ -14,7 +14,16 @@ on:
   push:
     tags:
       - 'v*'
+  # A manual run builds and tests, and by default publishes nothing: it writes
+  # the manifest and uploads it as an artifact, so the release path can be
+  # exercised without telling every phone there is an update. Publishing from a
+  # manual run takes `publish: true`.
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the release. Off means build, test and write the manifest only.'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -61,7 +70,9 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze
+        # --fatal-infos, not a plain analyze: an info that is allowed to pass is
+        # how a deprecated API reaches a release and then a phone.
+        run: dart analyze --fatal-infos
 
       - name: Test
         # A red run has to explain itself in a place anyone can read. The step
@@ -124,41 +135,53 @@ jobs:
           done
 
       - name: Write update.json
+        # The manifest is written by tools/release/make_update_json.sh from the
+        # APKs on disk: version and build from pubspec, size and hash from each
+        # file. It fails on a tag that disagrees with pubspec, on a missing
+        # required APK, and on a file it cannot hash - all three before anything
+        # is published, because a manifest that disagrees with its APK is a phone
+        # that downloads and then refuses to install.
         run: |
           set -euo pipefail
-          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | cut -d+ -f1)
-          TAG="${GITHUB_REF_NAME}"
           OUT="build/app/outputs/flutter-apk"
-          entry() {
-            local name="$1" file="$2"
-            local sha bytes
-            sha=$(sha256sum "$file" | cut -d' ' -f1)
-            bytes=$(stat -c %s "$file")
-            printf '      "%s": {"url": "https://github.com/%s/releases/download/%s/%s", "sha256": "%s", "bytes": %s}' \
-              "$name" "$GITHUB_REPOSITORY" "$TAG" "$(basename "$file")" "$sha" "$bytes"
-          }
-          {
-            echo '{'
-            echo '  "version": "'"$VERSION"'",'
-            echo '  "apks": {'
-            for pair in "arm64-v8a:$OUT/app-arm64-v8a-release.apk" \
-                        "armeabi-v7a:$OUT/app-armeabi-v7a-release.apk" \
-                        "x86_64:$OUT/app-x86_64-release.apk"; do
-              abi="${pair%%:*}"; file="${pair#*:}"
-              if [ -f "$file" ]; then
-                entry "$abi" "$file"; echo ','
-              fi
-            done
-            entry universal "$OUT/app-release.apk"
-            echo ''
-            echo '  }'
-            echo '}'
-          } > update.json
-          cat update.json
           cp "$OUT"/app-*-release.apk .
           cp "$OUT/app-release.apk" .
+          NOTES=()
+          if [ -f RELEASE_NOTES.md ]; then
+            NOTES=(--notes-file RELEASE_NOTES.md)
+          fi
+          # The platform's own answer about what is inside the APK: the manifest
+          # is written from pubspec, and this proves the two agree before a phone
+          # is ever told about the release.
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT" dump badging "$OUT/app-arm64-v8a-release.apk" > badging.txt
+          head -1 badging.txt
+          bash tools/release/make_update_json.sh \
+            --pubspec pubspec.yaml \
+            --tag "${GITHUB_REF_NAME}" \
+            --apk-dir "$OUT" \
+            --out update.json \
+            --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --repository "${GITHUB_REPOSITORY}" \
+            --badging-file badging.txt \
+            "${NOTES[@]}"
+          cat update.json
+
+      - name: Keep the manifest and the APKs from a dry run
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish != true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dry-run
+          path: |
+            update.json
+            app-release.apk
+            app-arm64-v8a-release.apk
+            app-armeabi-v7a-release.apk
+            app-x86_64-release.apk
 
       - name: Publish the release
+        # A tag publishes. A manual run publishes only when asked to.
+        if: ${{ github.event_name == 'push' || inputs.publish == true }}
         uses: softprops/action-gh-release@v2
         with:
           files: |

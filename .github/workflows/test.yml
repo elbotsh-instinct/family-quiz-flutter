@@ -1,0 +1,40 @@
+name: test
+
+# A read-only workflow. It looks at the code and says whether it is green, and it can do nothing else: no secrets, no
+# signing keystore, no release, no writes. The publishing path lives in release.yml, which only runs from a v* tag or a
+# deliberate dispatch, and it carries contents: write and the family keystore.
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # The version the project pins in .fvmrc and in release.yml. Not `channel: stable` on its own: the goldens are
+          # drawn by one Skia, and a floating channel lets the reference images and the toolchain drift apart without a
+          # commit.
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --fatal-infos
+
+      - name: Test
+        run: flutter test --reporter expanded

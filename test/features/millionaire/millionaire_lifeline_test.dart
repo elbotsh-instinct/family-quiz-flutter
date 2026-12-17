@@ -108,7 +108,28 @@ void main() {
     await tester.pump();
     // A live studio never settles: advance the clock by a second instead of
     // waiting for a quiet tree that no longer exists.
-    await tester.pump(const Duration(seconds: 1));
+    // Wait for the count-up to finish, which is the condition the assertions
+    // actually need. The poll lands in the first 100 ms, but each plate counts
+    // up to its share over the next second: at 600 ms the plates show 3, 32, 8
+    // and 1 on their way to 4, 46, 20 and 30. A wait tied to `game.audience`
+    // stops before the count starts and a wait tied to "a share is painted"
+    // stops in the middle of it - both were tried here and both failed on the
+    // same assertion for different reasons. This waits until every painted share
+    // IS the share the game holds. Bounded, so a stuck count-up fails on the
+    // assertion below rather than hanging.
+    final Set<String> expectedShares =
+        game.audience == null ? <String>{} : game.audience!.map(MillionaireStrings.share).toSet();
+    for (int i = 0; i < 240; i++) {
+      final Set<String> painted = find
+          .textContaining('٪')
+          .evaluate()
+          .map((Element e) => (e.widget as Text).data ?? '')
+          .toSet();
+      if (game.audience != null && expectedShares.every(painted.contains)) {
+        break;
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+    }
 
     expect(game.audience, isNotNull);
     for (final int share in game.audience!) {

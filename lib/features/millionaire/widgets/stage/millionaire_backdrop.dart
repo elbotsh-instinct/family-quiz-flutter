@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/core/widgets/screen_placeholder.dart';
 import 'package:family_quiz/features/millionaire/millionaire_timing.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_palette.dart';
@@ -65,7 +66,17 @@ class _MillionaireBackdropState extends State<MillionaireBackdrop>
   late final AnimationController _sweep = AnimationController(
     vsync: this,
     duration: MillionaireTiming.studioCycle,
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (gameMotionEnabled(context)) {
+      if (!_sweep.isAnimating) _sweep.repeat();
+    } else {
+      _sweep.stop();
+    }
+  }
 
   @override
   void dispose() {

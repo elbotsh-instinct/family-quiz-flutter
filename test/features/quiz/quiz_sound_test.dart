@@ -17,7 +17,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/test_harness.dart' show loadTestFonts;
 import 'quiz_frame.dart' show quizFrame;
 
-
 /// The frame these screens are rendered in, the same chrome the app gives a
 /// mode: real theme, Arabic locale, RTL, the warm room behind it.
 Widget frame(Widget child) {
@@ -29,10 +28,8 @@ Widget frame(Widget child) {
     locale: const Locale('ar', 'EG'),
     supportedLocales: const <Locale>[Locale('ar', 'EG'), Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    builder: (BuildContext context, Widget? inner) => Directionality(
-      textDirection: TextDirection.rtl,
-      child: inner ?? const SizedBox.shrink(),
-    ),
+    builder: (BuildContext context, Widget? inner) =>
+        Directionality(textDirection: TextDirection.rtl, child: inner ?? const SizedBox.shrink()),
     home: Scaffold(
       backgroundColor: AppColors.ink,
       body: WarmBackground(child: SafeArea(child: child)),
@@ -108,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('١٠').first);
     await tester.pumpAndSettle();
-    expect(spy.cues, contains(SoundCue.tap));
+    expect(spy.cues, contains(SoundCue.board));
   });
 
   testWidgets('the reveal stamps and the verdicts answer', (WidgetTester tester) async {

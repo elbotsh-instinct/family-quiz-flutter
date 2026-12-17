@@ -1,6 +1,7 @@
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,7 +58,14 @@ class QuizTeamBar extends StatelessWidget {
         AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: active ? accent.withValues(alpha: 0.12) : AppColors.surface.withValues(alpha: 0.8),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: <Color>[
+            Color.lerp(AppColors.surface, accent, active ? .32 : .07)!,
+            AppColors.surface,
+          ],
+        ),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: active ? accent : AppColors.hairline, width: active ? 1.6 : 1),
         boxShadow: active
@@ -265,17 +273,22 @@ class QuizRaceBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         child: SizedBox(
           height: 6,
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                flex: share,
-                child: const ColoredBox(color: AppColors.clay),
-              ),
-              Expanded(
-                flex: 100 - share,
-                child: ColoredBox(color: AppColors.sapphire.withValues(alpha: 0.75)),
-              ),
-            ],
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 50, end: share.toDouble()),
+            curve: Curves.easeOutCubic,
+            duration: gameMotionEnabled(context) ? AppMotion.slow : Duration.zero,
+            builder: (BuildContext context, double value, Widget? child) => Row(
+              children: <Widget>[
+                Expanded(
+                  flex: value.round(),
+                  child: const ColoredBox(color: AppColors.clay),
+                ),
+                Expanded(
+                  flex: 100 - value.round(),
+                  child: const ColoredBox(color: AppColors.sapphire),
+                ),
+              ],
+            ),
           ),
         ),
       ),

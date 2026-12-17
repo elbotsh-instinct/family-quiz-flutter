@@ -34,17 +34,8 @@ void main() {
     expect(missing, isEmpty, reason: 'كيوهات بتشاور على ملف مش موجود: $missing');
   });
 
-  test('الصمت قرار مش سهو: بس اللي صوته لسه ما اتعملش', () {
-    final Set<String> silent = kMiniCueSound.entries
-        .where((MapEntry<String, SoundCue?> e) => e.value == null)
-        .map((MapEntry<String, SoundCue?> e) => e.key)
-        .toSet();
-    expect(silent, <String>{
-      MiniCue.chainSlot, // the slot slide
-      MiniCue.busSheet, // the paper slide
-      MiniCue.busSlap, // a palm flat on the table
-      MiniCue.whoCorrect, // the cheer, which needs a real crowd recording
-    });
+  test('every mini-game event has an audible cue', () {
+    expect(kMiniCueSound.values, everyElement(isNotNull));
   });
 
   test('كل ملف افكت جاي من الأوديو وراه كيو', () {
