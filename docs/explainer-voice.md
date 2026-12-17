@@ -78,6 +78,26 @@ that the default, swap the `stage` argument in `ModeCard`
 | `quiz` | كويز العيلة | `assets/audio/explain_quiz.wav` | Sadaltager |
 | `millionaire` | مسابقات المليونير | `assets/audio/explain_millionaire.wav` | Alnilam |
 
+### One recorded line is out of date: the safe stations
+
+The `millionaire` clip is still the recording of a line the game no longer
+agrees with. The script said «ثلاث محطات آمنة: الخامس والعاشر والخامس عشر»; the
+engine has two safe stations, ٥ and ١٠, and rung ١٥ is the prize, not a place a
+loss can fall back to (`kMillionaireSafeRungs` and `millionairePayout` in
+`millionaire_rules.dart`, and `_isSafe` in `millionaire_ladder_rail.dart` already
+withholds the haven mark from the top rung). The string was corrected on
+17 Dec 2026 to «محطتان آمنتان: الخامس والعاشر».
+
+So `assets/audio/explain_millionaire.wav` still speaks the old line, and until it
+is regenerated the caption says two stations while the voice names three. That is
+a known divergence, not a sync bug: the clip is the clock and the caption follows
+the clock's onsets. When the host voice is settled, regenerate this clip from
+`MillionaireStrings.explainer` as it now reads - not from a copy of this note.
+
+The corrected line, exactly:
+
+> خمسة عشر سؤالاً من مئة جنيه إلى مليون، وأربع وسائل مساعدة. محطتان آمنتان: الخامس والعاشر. الخطأ ينهي الجولة عند آخر محطة آمنتها، والانسحاب يحفظ مالك.
+
 The scripts live in the strings file that owns each mode's copy:
 `MinigamesStrings.voiceScripts` for the eight games, `QuizStrings.explainer` and
 `MillionaireStrings.explainer` for the two modes. All of them are Modern Standard

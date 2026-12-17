@@ -23,7 +23,7 @@ abstract final class MillionaireStrings {
   // ---- start
   static const String startTitle = 'من سيربح المليون؟';
   static const String startBody =
-      '15 سؤال، تلات نقاط أمان، وسلّم واحد. لو غلطت بتنزل لأقرب نقطة أمان.';
+      '15 سؤال، محطتين أمان، وسلّم واحد. لو غلطت بتنزل لأقرب محطة أمان.';
   static const String nameLabel = 'اكتب اسمك';
   static const String namePlaceholder = 'مثال: يوسف';
   static const String nameHint = 'لو سيبت الاسم فاضي هنندهك «بطلنا».';
@@ -283,6 +283,6 @@ abstract final class MillionaireStrings {
   /// speaks MSA. Editing it is a re-record, not an edit.
   static const String explainer =
       'خمسة عشر سؤالاً من مئة جنيه إلى مليون، وأربع وسائل مساعدة. '
-      'ثلاث محطات آمنة: الخامس والعاشر والخامس عشر. '
+      'محطتان آمنتان: الخامس والعاشر. '
       'الخطأ ينهي الجولة عند آخر محطة آمنتها، والانسحاب يحفظ مالك.';
 }
