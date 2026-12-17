@@ -81,6 +81,24 @@ abstract final class AppColors {
 }
 
 abstract final class AppSpacing {
+  // The ladder. Phase 2 fixes one grid for spacing and every new value is a rung
+  // on it: 4, 8, 12, 16, 20, 24, 32, 40, 48. The audit found ten text sizes on
+  // one screen because nothing said which numbers were allowed; this says.
+  static const double s4 = 4;
+  static const double s8 = 8;
+  static const double s12 = 12;
+  static const double s16 = 16;
+  static const double s20 = 20;
+  static const double s24 = 24;
+  static const double s32 = 32;
+  static const double s40 = 40;
+  static const double s48 = 48;
+
+  // The names the tree already uses. Each one keeps the value it always had, so
+  // nothing moves; 2B and 2C migrate call sites onto the rungs above. `xxs` and
+  // `jumbo` are deliberately off the ladder (a hairline gap and a hero gap) and
+  // are the only two that are.
+
   static const double xxs = 2;
   static const double xs = 4;
   static const double sm = 8;
@@ -96,11 +114,83 @@ abstract final class AppSpacing {
 }
 
 abstract final class AppRadius {
+  // Radii on the same grid as spacing, so a corner and the gap beside it come
+  // from one set of numbers. The four named values below are the tuned ones the
+  // screens ship with; they stay, and new work takes a rung.
+  static const double r8 = 8;
+  static const double r12 = 12;
+  static const double r16 = 16;
+  static const double r24 = 24;
+  static const double r32 = 32;
+
   static const double sm = 10;
   static const double md = 16;
   static const double lg = 22;
   static const double xl = 28;
   static const double pill = 999;
+}
+
+/// The type ladder: the six sizes a screen is allowed to speak in.
+///
+/// The audit measured ten distinct sizes on the quiz setup screen and twelve on
+/// the board, which is what happens when every screen picks its own number. The
+/// ladder is the answer, and 2.5 is the sub-phase that moves the `TextTheme`
+/// onto it. Nothing reads these yet on purpose: rewiring the theme in 2A would
+/// have changed every screen and every golden before a single layout was fixed.
+///
+/// The mapping 2.5 executes, one line per current style:
+///
+///   displayLarge 40 -> display       headlineLarge 26 -> screenTitle
+///   displayMedium 30 -> display      headlineMedium 22 -> screenTitle
+///   titleLarge 19 -> sectionHeader   titleMedium 16.5 -> sectionHeader
+///   bodyLarge 16 -> body             bodyMedium 14.5 -> body
+///   labelLarge 15 -> button          bodySmall 13 -> caption
+///   labelMedium 13 -> caption        labelSmall 11.5 -> caption
+///
+/// Arabic needs the height: under 1.35 the descenders of one line touch the
+/// next, and letter spacing stays zero because Arabic is connected script.
+abstract final class AppType {
+  static const double caption = 12;
+  static const double body = 16;
+
+  /// A button reads at body size and carries its weight instead: a seventh
+  /// number for "slightly bigger than body" is how a screen ends up with ten.
+  static const double button = body;
+  static const double sectionHeader = 20;
+  static const double question = 24;
+  static const double screenTitle = 32;
+  static const double display = 40;
+
+  /// Line heights, paired with the sizes above. One function so a caller
+  /// cannot take a size and invent its own leading.
+  static double heightOf(double size) {
+    if (size >= display) {
+      return 1.2;
+    }
+    if (size >= screenTitle) {
+      return 1.3;
+    }
+    if (size >= question) {
+      return 1.45;
+    }
+    if (size >= sectionHeader) {
+      return 1.4;
+    }
+    if (size >= button) {
+      return 1.4;
+    }
+    return 1.55;
+  }
+
+  /// Every rung, low to high. The one list a test and a picker both read.
+  static const List<double> ladder = <double>[
+    caption,
+    body,
+    sectionHeader,
+    question,
+    screenTitle,
+    display,
+  ];
 }
 
 abstract final class AppMotion {
