@@ -73,6 +73,58 @@ jobs:
           path: test-report.json
           if-no-files-found: warn
 
+  media:
+    # The pictures and the video. Separate from the daily verification on
+    # purpose: it writes files, and a media run must not be able to turn the
+    # verification red or the other way round. The daily job runs the same
+    # tests without the defines, so no assertion is lost by splitting them.
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Render the panel states and the in-game shots
+        run: |
+          flutter test test/visual/update_panel_shots_test.dart \
+            --dart-define=SHOT_DIR="$RUNNER_TEMP/shots"
+          flutter test test/visual/update_in_home_shots_test.dart \
+            --dart-define=SHOT_DIR="$RUNNER_TEMP/shots"
+
+      - name: Render the update cycle frames
+        run: |
+          flutter test test/visual/update_cycle_frames_test.dart \
+            --dart-define=FRAME_DIR="$RUNNER_TEMP/frames"
+          flutter test test/visual/update_cycle_frames_test.dart \
+            --dart-define=FRAME_DIR="$RUNNER_TEMP/frames" \
+            --dart-define=SEGMENT=after --dart-define=APP_VERSION=0.2.1
+
+      - name: Stitch the video
+        run: |
+          ffmpeg -y -framerate 15 -i "$RUNNER_TEMP/frames/frame-%04d.png" \
+            -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
+            "$RUNNER_TEMP/update-cycle-simulated.mp4"
+
+      - name: Keep the media
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/frames
+            ${{ runner.temp }}/update-cycle-simulated.mp4
+          if-no-files-found: warn
+
   build:
     # The Android answer, independent of the test answer.
     needs: test
