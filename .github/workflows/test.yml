@@ -37,4 +37,35 @@ jobs:
         run: flutter analyze --fatal-infos
 
       - name: Test
-        run: flutter test --reporter expanded
+        # tee so a red can be named after the fact: the expanded reporter prints the
+        # failing test on an [E] line, and the job log needs admin rights to read.
+        run: |
+          set +e
+          flutter test --reporter expanded 2>&1 | tee "$RUNNER_TEMP/flutter-test.log"
+          STATUS=${PIPESTATUS[0]}
+          exit $STATUS
+
+      - name: Name the failing tests
+        if: always()
+        run: |
+          LOG="$RUNNER_TEMP/flutter-test.log"
+          {
+            echo "### flutter test"
+            if [ -s "$LOG" ]; then
+              grep -E '\[E\]' "$LOG" | sed -E 's/^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?: //' | sort -u | head -40 | sed 's/^/- /'
+              echo
+              echo '```'
+              tail -3 "$LOG"
+              echo '```'
+            else
+              echo "no test log was written"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-log
+          path: ${{ runner.temp }}/flutter-test.log
+          if-no-files-found: warn
