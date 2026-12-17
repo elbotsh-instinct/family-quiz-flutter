@@ -256,7 +256,18 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                                   GameMotion(
                                     event: current.question.id,
                                     beat: MotionBeat.land,
-                                    child: _answerSheet(current),
+                                    child: _answerSheet(
+                                      current,
+                                      // A short phone sizes the panel to its
+                                      // content: the band there is 241 px and a
+                                      // panel with a floor under it pushed the
+                                      // answer past the fold behind a scroll cue.
+                                      // A tall phone gives it a third of the band,
+                                      // which is the room the answer was missing.
+                                      minHeight: compact
+                                          ? 0
+                                          : (constraints.maxHeight * .34).clamp(96.0, 220.0),
+                                    ),
                                   )
                                 else if (current.challengeStep == 0)
                                   _revealRow(compact),
@@ -917,17 +928,28 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     );
   }
 
-  Widget _answerSheet(QuizCurrent current) {
+  /// The answer, as the hero of its panel.
+  ///
+  /// The panel takes a share of the band it sits in, and the answer is set
+  /// large and centred inside it. Before this the panel was a strip with the
+  /// answer at 19 px, and the air that followed it read as leftover rather
+  /// than as air: a filled bar is the strongest "content ends here" mark on a
+  /// screen. Growing the panel and giving the height to the answer uses the
+  /// space instead of hiding it behind a surface.
+  Widget _answerSheet(QuizCurrent current, {required double minHeight}) {
     final Question question = current.question;
     final String explanation = (question.explanation ?? '').trim();
+    final bool roomy = MediaQuery.sizeOf(context).width >= 380;
     return Container(
-      constraints: const BoxConstraints(maxHeight: 190),
+      // No max height: a sentence-long answer wraps to three lines at 24 on a
+      // 320 phone, and a cap here clipped it to one.
+      constraints: BoxConstraints(minHeight: minHeight),
       margin: const EdgeInsets.only(top: AppSpacing.sm),
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
+        roomy ? AppSpacing.sm : 6,
         AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
+        roomy ? AppSpacing.sm : 6,
       ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -936,38 +958,56 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AppColors.success.withValues(alpha: 0.5)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  '${QuizStrings.answerPrefix}${question.answer}',
-                  style: AppTypography.textTheme.titleLarge?.copyWith(
-                    color: AppColors.cream,
-                    fontWeight: FontWeight.w800,
-                  ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(0, roomy ? 24 : 14, 0, roomy ? 24 : 14),
+            child: Center(
+              child: Text(
+                '${QuizStrings.answerPrefix}${question.answer}',
+                textAlign: TextAlign.center,
+                // The six-rung ladder, not the dense scale: this screen has the
+                // room, and the answer is the one thing on it to read from the
+                // far side of a table.
+                style: AppTypography.textTheme.displayMedium?.copyWith(
+                  fontFamily: AppFonts.body,
+                  fontSize: roomy ? AppType.screenTitle : AppType.question,
+                  height: AppType.heightOf(roomy ? AppType.screenTitle : AppType.question),
+                  color: AppColors.cream,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              IconButton(
-                onPressed: game.hideAnswer,
-                iconSize: 18,
-                // 40x40 with 34x32 of ink was under the floor: the one control
-                // on the reveal that a thumb has to find on a phone held by a
-                // child. Compact density was what shrank it.
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                padding: EdgeInsets.zero,
-                tooltip: QuizStrings.lfUsed,
-                icon: const Icon(Icons.close_rounded, color: AppColors.creamMuted),
-              ),
-            ],
+            ),
+          ),
+          PositionedDirectional(
+            top: -8,
+            start: -8,
+            child: IconButton(
+              onPressed: game.hideAnswer,
+              iconSize: 18,
+              // 40x40 with 34x32 of ink was under the floor: the one control
+              // on the reveal that a thumb has to find on a phone held by a
+              // child. Compact density was what shrank it.
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              padding: EdgeInsets.zero,
+              tooltip: QuizStrings.lfUsed,
+              icon: const Icon(Icons.close_rounded, color: AppColors.creamMuted),
+            ),
           ),
           if (explanation.isNotEmpty)
-            Flexible(
-              child: SingleChildScrollView(
-                child: Text(explanation, style: AppTypography.textTheme.bodyMedium),
+            PositionedDirectional(
+              bottom: 0,
+              start: 0,
+              end: 0,
+              child: Text(
+                explanation,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTypography.textTheme.bodyMedium?.copyWith(
+                  fontSize: AppType.body,
+                  color: AppColors.creamDim,
+                ),
               ),
             ),
         ],
