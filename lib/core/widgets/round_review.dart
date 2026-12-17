@@ -18,6 +18,8 @@ class RoundReview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextButton.icon(
+      // 40 px of ink in a footer row: the floor is a floor on every screen.
+      style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
       onPressed: entries.isEmpty
           ? null
           : () => showModalBottomSheet<void>(

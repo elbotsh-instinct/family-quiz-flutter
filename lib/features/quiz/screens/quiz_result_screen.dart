@@ -63,6 +63,9 @@ class QuizResultScreen extends StatelessWidget {
                 Expanded(
                   child: TextButton(
                     onPressed: game.backToSetup,
+                    // 40 px of ink was under the floor: the way out of the
+                    // result screen is a target like any other.
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
                     child: FittedBox(
                       child: Text(
                         QuizStrings.backToSetup,
