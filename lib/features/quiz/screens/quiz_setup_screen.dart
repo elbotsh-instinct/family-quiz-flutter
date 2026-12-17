@@ -389,7 +389,11 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
           ),
           ),
         ),
-        _startBar(pickedCount, blocker),
+        // The bar is the call to action, so it arrives with the screen and not
+        // before it: on entry it used to be drawn while the middle of the screen
+        // was still empty, which asks the player to start a night whose
+        // categories they cannot see yet. Last in the stagger, not outside it.
+        QuizEntrance(order: 12, child: _startBar(pickedCount, blocker)),
       ],
     );
   }
