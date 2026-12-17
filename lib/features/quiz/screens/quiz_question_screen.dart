@@ -237,7 +237,16 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                               // The card fills the band and spreads its own
                               // content: the question sits in the middle of the
                               // room it was given, the reveal row at its foot.
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              // Anchored at the top: the team pills and the timer
+                              // row are one header block, not two blocks with
+                              // 170 px between them. What is left over is spent
+                              // by the question below, not by the gap above it.
+                              // The card sits at the foot of its band, so what is
+                              // left over is air above the question - the one
+                              // place on this screen where empty space belongs to
+                              // something - instead of a gap between the reveal
+                              // button and the lifelines below it.
+                              mainAxisAlignment: MainAxisAlignment.end,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
                                 _card(context, current, compact),
@@ -602,7 +611,11 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     // same 26.8 px as a 412x700 one, so the taller the screen the more bare room
     // around a question that never grew into it. Short screens are untouched:
     // the bonus is zero below 700 and the 320 case does not lose a pixel.
-    final double taller = ((screen.height - 700) / 40).clamp(0.0, 6.0);
+    // The question is the only thing on this screen the family is reading, so
+    // the height a tall phone has over a short one goes into it, bounded at both
+    // ends: a long question never drops below the width-driven base, and a short
+    // one never becomes a poster.
+    final double taller = ((screen.height - 700) / 14).clamp(0.0, 26.0);
     final double scale = text.length > 140
         ? 0.78
         : text.length > 90
