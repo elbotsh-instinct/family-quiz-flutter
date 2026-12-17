@@ -108,11 +108,22 @@ jobs:
             --dart-define=FRAME_DIR="$RUNNER_TEMP/frames" \
             --dart-define=SEGMENT=after --dart-define=APP_VERSION=0.2.1
 
+      - name: Install ffmpeg
+        # A stock ubuntu-latest runner does not ship ffmpeg, and the first run of
+        # this job died on the stitch with exit 127 - command not found. The
+        # install is explicit and prints its version, so if a future image drops
+        # it the failure names the missing tool instead of the step that uses it.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+
       - name: Stitch the video
         run: |
           ffmpeg -y -framerate 15 -i "$RUNNER_TEMP/frames/frame-%04d.png" \
             -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
             "$RUNNER_TEMP/update-cycle-simulated.mp4"
+          ls -l "$RUNNER_TEMP/update-cycle-simulated.mp4"
 
       - name: Keep the media
         if: always()

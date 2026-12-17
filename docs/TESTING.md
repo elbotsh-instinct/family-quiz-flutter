@@ -31,6 +31,21 @@ result as an artifact. It is a separate job so a media run cannot make the daily
 verification red, and the daily job still runs the same assertions without it.
 Nothing is skipped and nothing is deleted to make either job pass.
 
+## What the media job needs, and what it does not
+
+The three visual tests need **no display and no system font**. They render in the
+headless test engine, and every font they draw with comes from the app's own
+bundle through `rootBundle` (`loadTestFonts` in `test/support/test_harness.dart`),
+which is why a runner with no X server and no installed Arabic fonts can render
+Arabic correctly. If a font asset ever went missing, `_probe_test.dart` fails on
+its ink measurement rather than quietly drawing boxes.
+
+The only extra the job needs is **ffmpeg**, and only for the stitch. A stock
+`ubuntu-latest` runner does not ship it — the first run of the media job failed
+with exit 127 on that step — so the job installs it explicitly and prints
+`ffmpeg -version` before stitching, so a future image that drops it fails on the
+install step with the tool's name in the log.
+
 ## Platforms
 
 | Platform | What works | What does not |
