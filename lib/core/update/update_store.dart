@@ -166,9 +166,17 @@ class UpdateStore {
     if (resolve == null) {
       return file;
     }
-    final File answer = await resolve();
-    _resolved = answer;
-    return answer;
+    try {
+      final File answer = await resolve();
+      _resolved = answer;
+      return answer;
+    } on Object catch (error) {
+      // No plugin, no directory, no permission: the update system keeps working
+      // for this session and remembers nothing. Losing the record costs a launch
+      // check; throwing here would take the home screen with it.
+      debugPrint('update: no directory for the record ($error)');
+      return file;
+    }
   }
 
   Future<UpdateRecord> read() async {

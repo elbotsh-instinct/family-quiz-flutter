@@ -118,6 +118,10 @@ const Map<UpdatePhase, Set<UpdatePhase>> kUpdateTransitions = <UpdatePhase, Set<
     UpdatePhase.cancelled,
   },
   UpdatePhase.readyToInstall: <UpdatePhase>{
+    // A person with a proven file may still ask the release what it has. The
+    // file stays on disk; if the answer is newer, that download replaces it and
+    // the stale one is cleaned when the new one is proven.
+    UpdatePhase.checking,
     UpdatePhase.awaitingPermission,
     UpdatePhase.installerOpened,
     UpdatePhase.failed,

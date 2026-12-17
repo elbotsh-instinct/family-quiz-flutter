@@ -41,3 +41,33 @@ To export quiz frames in PowerShell, set the following variables in the current 
     flutter test --timeout 10m test/visual/explain_record_test.dart
 
 The app uses live Flutter scenes. Exported MP4 previews are optional and stay outside the Android bundle.
+
+## The update system, for the next developer
+
+Read `docs/UPDATE_SYSTEM.md` before touching anything under `lib/core/update` or
+`lib/features/update`. The short version:
+
+- `lib/core/update/update_state.dart` holds the thirteen phases and the only legal
+  moves between them. `UpdateController` enforces the table: an illegal transition
+  asserts in a test and is refused with a log line on a phone. Adding a phase means
+  adding a row and a case in `test/core/update/update_state_test.dart`.
+- The offer is decided by `versionCode`, not by the version name. `update.json`
+  carries `build`, and a manifest whose build is not greater is refused before
+  anything is downloaded. Bump `version: X.Y.Z+N` in `pubspec.yaml` on every
+  release and keep `lib/core/app_info.dart` in step (a test enforces it).
+- One authoritative state: `UpdateView` on `UpdateController`. The checker and the
+  downloader report steps; nothing else decides what the row says.
+- Every check, download and install takes a generation number. A step that comes
+  back with an older number is dropped. Do not add an async path that skips this.
+- Nothing is claimed before it is proven. "Ready" means size, SHA-256 and the APK
+  identity all passed; "installed" means a later launch is running the new build
+  (`confirmPendingInstall`).
+- A partial download is kept on purpose. Only a file proven wrong is deleted.
+- The content pack is a separate system: one install at a time, never under an
+  open round, and never a failure that reaches the screen nobody asked from.
+- `docs/UPDATE_TEST_MATRIX.md` maps the twenty-four scenarios to their tests and
+  says which ones are simulated. The native seam in `MainActivity.kt` is not
+  compiled on this machine; treat it as reviewed, not proven.
+
+Releasing: `docs/RELEASE_GUIDE.md`. The manifest is written by
+`tools/release/make_update_json.sh` from the built APKs, never by hand.

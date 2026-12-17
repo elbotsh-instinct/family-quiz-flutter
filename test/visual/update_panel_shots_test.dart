@@ -89,6 +89,11 @@ class _Installer implements ApkInstaller {
 }
 
 void main() {
+  // In setUpAll, not in the test body: loading fonts notifies the system-fonts
+  // listener, which schedules a frame, and a frame scheduled inside a test body
+  // is still pending when that test ends.
+  setUpAll(loadTestFonts);
+
   final File apk = File('/tmp/family-quiz-abc123.apk');
   const String sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   final UpdateAvailable offer = UpdateAvailable(
@@ -134,7 +139,6 @@ void main() {
   };
 
   testWidgets('every update state renders at 412 by 915', (WidgetTester tester) async {
-    await loadTestFonts();
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -193,5 +197,10 @@ void main() {
         File('$_shotDir/${entry.key}.png').writeAsBytesSync(data!.buffer.asUint8List());
       });
     }
+
+    // Take the tree down and let the scheduler settle, so a frame callback this
+    // test registered cannot fire inside the next test in the same process.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }
