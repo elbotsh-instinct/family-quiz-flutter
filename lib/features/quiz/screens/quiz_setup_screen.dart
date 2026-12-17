@@ -585,7 +585,11 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                         : null,
                     tooltip: QuizStrings.movePlayer,
                     iconSize: 16,
-                    visualDensity: VisualDensity.compact,
+                    // Compact density shrank this to 23x44: the floor is a
+                    // square, not a height. Third of the three compact
+                    // IconButtons the sweep found on these screens.
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    padding: EdgeInsets.zero,
                     icon: const Icon(Icons.swap_horiz_rounded, color: AppColors.creamMuted),
                   ),
                   IconButton(
@@ -594,7 +598,8 @@ class _QuizSetupScreenState extends State<QuizSetupScreen> {
                         : null,
                     tooltip: QuizStrings.removePlayer,
                     iconSize: 16,
-                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    padding: EdgeInsets.zero,
                     icon: const Icon(Icons.close_rounded, color: AppColors.creamMuted),
                   ),
                 ],
