@@ -124,7 +124,9 @@ void main() {
     );
   });
 
-  testWidgets('a typed name becomes the player the host will call', (WidgetTester tester) async {
+  testWidgets('a typed name becomes the player, and no caption promises a host', (
+    WidgetTester tester,
+  ) async {
     await _pumpScreen(tester, devTools: false);
 
     await tester.enterText(find.byType(TextField), '  عبد الرحمن ');
@@ -133,7 +135,12 @@ void main() {
     // The caption under the figure carries the name; the title never repeats it.
     expect(find.text('عبد الرحمن'), findsOneWidget);
     expect(find.text('اختار شخصيتك'), findsOneWidget);
-    expect(find.textContaining('المذيع هينادي عليك'), findsOneWidget);
+    // This used to assert «المذيع هينادي عليك: <name>» was on screen. It was
+    // removed on purpose: nothing in the game says the name. The quiz has no
+    // host voice, `PlayerNames` has no caller, and the Millionaire host uses the
+    // name typed on its own start screen. The guard is inverted rather than
+    // deleted so the promise cannot come back without a host behind it.
+    expect(find.textContaining('المذيع هينادي عليك'), findsNothing);
   });
 
   // Decode outside the fake-async test zone: real asset I/O never completes
@@ -248,7 +255,7 @@ void main() {
     expect(tester.widget<CharacterSprite>(preview).beat, CharacterBeat.waiting);
   });
 
-  testWidgets('the name is written under the figure and the host uses it', (
+  testWidgets('the name is written under the figure, and only there', (
     WidgetTester tester,
   ) async {
     await _pumpScreen(tester);
@@ -258,10 +265,12 @@ void main() {
     await tester.enterText(find.byType(TextField), '  عبد   الرحمن ');
     await tester.pumpAndSettle();
 
-    // Header, caption under the figure, and the host's line.
+    // Header and the caption under the figure. The host's line that used to be
+    // asserted here is gone with the promise behind it: see the note in the
+    // test above.
     expect(find.text('عبد الرحمن'), findsOneWidget);
     expect(find.text('اختار شخصيتك'), findsOneWidget);
-    expect(find.text('المذيع هينادي عليك: عبد الرحمن'), findsOneWidget);
+    expect(find.textContaining('هينادي'), findsNothing);
     expect(
       tester.widget<CharacterSprite>(find.byType(CharacterSprite).first).id,
       CharacterId.playerSlate,

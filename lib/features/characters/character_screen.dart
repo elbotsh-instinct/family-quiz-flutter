@@ -360,14 +360,12 @@ class _CharacterScreenState extends State<CharacterScreen> {
                 ],
               ),
             ),
-            if (_named != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Text(
-                  'المذيع هينادي عليك: ${_named!.displayName}',
-                  style: AppTypography.textTheme.bodySmall,
-                ),
-              ),
+            // The line that stood here said «المذيع هينادي عليك: <name>». No host
+            // says it: the quiz has no host voice, `PlayerNames` is a hook with
+            // no caller, and the Millionaire host uses the name typed on its own
+            // start screen. A caption that promises what the code does not do is
+            // worse than no caption, so the promise is gone rather than made
+            // true - wiring a host to say it is a feature, not a fix.
             if (widget.devTools) ...<Widget>[
               const SizedBox(height: AppSpacing.lg),
               Text('الصف كله على أرضية واحدة', style: AppTypography.textTheme.titleMedium),
