@@ -495,7 +495,13 @@ Future<AuditFrame> captureSurface(
           // null means nothing scrolls it: the text is cut by a fixed box, and
           // that is the only one of the three that is always a defect.
           'scroll': axis,
-          'by': offScreen ? 'screen' : 'box',
+          // What the field means, in the name: the text runs past the screen
+          // edge or past a fixed box. Neither is automatically a defect - text
+          // below the fold of a scroll view is past the edge and perfectly
+          // reachable - so [defect] carries that answer and this one does not
+          // pretend to. It used to be called `by`, which read like a verdict.
+          'beyond': offScreen ? 'screen' : 'box',
+          'defect': axis == null,
         });
       }
     }
