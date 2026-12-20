@@ -17,6 +17,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/painted.dart';
 import '../support/test_harness.dart';
 
 /// What the merged row looks like when the thing it is reporting on is the
@@ -138,6 +139,7 @@ void main() {
       );
       await tester.pump();
       expect(tester.takeException(), isNull, reason: '${entry.key} threw while laying out');
+      await expectPainted(tester, key, reason: '${entry.key} painted an empty card');
       if (_shotDir.isEmpty) {
         continue;
       }

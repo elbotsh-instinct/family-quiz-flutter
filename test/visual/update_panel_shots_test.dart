@@ -17,6 +17,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/painted.dart';
 import '../support/test_harness.dart';
 
 /// One picture per state of the update panel, at the phone size the family
@@ -209,6 +210,9 @@ void main() {
       );
       await tester.pump();
       expect(tester.takeException(), isNull, reason: '${entry.key} threw while laying out');
+      // The state has to be on the screen, not merely laid out: this is the
+      // assertion that was missing while every shot in this file was blank.
+      await expectPainted(tester, key, reason: '${size.key}-${entry.key} painted an empty card');
 
       if (_shotDir.isEmpty) {
         continue;

@@ -17,6 +17,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/painted.dart';
 import '../support/test_harness.dart';
 
 /// The panel where the family actually meets it: inside the home screen, among
@@ -148,6 +149,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      await expectPainted(tester, key, reason: '${entry.key} painted an empty sheet');
       if (_shotDir.isEmpty) {
         return;
       }
