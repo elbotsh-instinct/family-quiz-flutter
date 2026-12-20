@@ -157,6 +157,7 @@ class AuditFrame {
     required this.imageShare,
     required this.failures,
     required this.edgeInk,
+    required this.inkColours,
     this.note,
   });
 
@@ -204,6 +205,11 @@ class AuditFrame {
   /// Bright pixels touching each boundary of the picture. A cut title leaves
   /// ink in row 0; a card half off the side leaves ink in column 0.
   final Map<String, int> edgeInk;
+
+  /// Distinct colours in the picture, sampled across it. One or two means the
+  /// surface painted nothing: the same failure the screenshot harnesses had,
+  /// where an empty box laid out perfectly and every run was green.
+  final int inkColours;
   final String? note;
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -232,6 +238,7 @@ class AuditFrame {
     'imageShare': _r(imageShare),
     'failures': failures,
     'edgeInk': edgeInk,
+    'inkColours': inkColours,
     if (note != null) 'note': note,
   };
 }
@@ -670,6 +677,7 @@ Future<AuditFrame> captureSurface(
   // or column of bright pixels on the boundary means something is drawn off the
   // screen there.
   final Map<String, int> edgeInk = <String, int>{'top': 0, 'bottom': 0, 'left': 0, 'right': 0};
+  int inkColours = 0;
   await tester.runAsync(() async {
     final ui.Codec codec = await ui.instantiateImageCodec(png);
     final ui.Image decoded = (await codec.getNextFrame()).image;
@@ -692,6 +700,14 @@ Future<AuditFrame> captureSurface(
         if (bright(0, y)) edgeInk['left'] = edgeInk['left']! + 1;
         if (bright(w - 1, y)) edgeInk['right'] = edgeInk['right']! + 1;
       }
+      // The same buffer, a different question: how many different colours are
+      // on this surface at all. Every 97th pixel is enough to separate a
+      // painted screen from a flat one by a wide margin.
+      final Set<int> distinct = <int>{};
+      for (int i = 0; i + 3 < rgba.length; i += 4 * 97) {
+        distinct.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+      }
+      inkColours = distinct.length;
     }
   });
 
@@ -718,6 +734,7 @@ Future<AuditFrame> captureSurface(
     imageShare: imageArea / (width * height),
     failures: failures,
     edgeInk: edgeInk,
+    inkColours: inkColours,
     note: note,
   );
 
@@ -732,6 +749,29 @@ Future<AuditFrame> captureSurface(
     ),
   );
   return frame;
+}
+
+/// The frames in this run that painted one flat colour, named by surface, size
+/// and text scale so a failure says which ones and not merely that one did.
+List<String> flatFrames() => auditIndex
+    .where((AuditFrame f) => f.inkColours <= 2)
+    .map(
+      (AuditFrame f) =>
+          '${f.id}@${f.size.label}${f.textScale == 1.0 ? '' : '@${(f.textScale * 100).round()}%'}'
+          ' (${f.inkColours} colours)',
+    )
+    .toList();
+
+/// Judged once, at the end of a run.
+///
+/// The instrument measures everything first and judges once, because an audit
+/// that stops at the first bad surface stops measuring the other two hundred.
+/// A blank surface is still a finding, and the message names every one of them:
+/// a run that says "a frame was blank" and stops is barely better than one that
+/// says nothing.
+void expectNoFlatFrames() {
+  final List<String> flat = flatFrames();
+  expect(flat, isEmpty, reason: 'surfaces that painted one flat colour: ${flat.join(', ')}');
 }
 
 /// Clears the viewport overrides a capture set, so the next test starts clean.

@@ -377,6 +377,7 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       }
       resetAuditView(tester);
+      expectNoFlatFrames();
     }, tags: 'audit');
   }
 
@@ -398,6 +399,7 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       }
       resetAuditView(tester);
+      expectNoFlatFrames();
     }, tags: 'audit');
   }
 }
