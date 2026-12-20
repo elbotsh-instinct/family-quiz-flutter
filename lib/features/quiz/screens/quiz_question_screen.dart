@@ -1468,6 +1468,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       widget.onToast(QuizStrings.lfUsed);
       return;
     }
+    // The second gate, and it stays: `hintAllowed` already carries the row's
+    // hint text, so the chip cannot reach this branch, but the deduction below
+    // must never depend on a chip's state to be safe. Same reason `useHint()`
+    // keeps its own check.
     if (!game.hasHintText) {
       widget.onToast(QuizStrings.noHint);
       return;

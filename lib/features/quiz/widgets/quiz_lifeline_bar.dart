@@ -46,7 +46,10 @@ class QuizLifelineBar extends StatelessWidget {
     final QuizTeam team = game.team(current.team);
 
     final bool choicesUsable = game.choicesAllowed && !current.halved && team.choicesLeft > 0;
-    final bool hintUsable = game.hintAllowed && !current.hinted && team.hintLeft > 0;
+    // [QuizGame.hintAllowed] carries the row's own hint text, so the chip goes
+    // off rather than live on a row the bank has nothing for.
+    final bool hintPossible = game.hintAllowed;
+    final bool hintUsable = hintPossible && !current.hinted && team.hintLeft > 0;
     final bool changeUsable = game.canChange();
 
     return Row(
@@ -94,10 +97,17 @@ class QuizLifelineBar extends StatelessWidget {
             label: QuizStrings.lfHint,
             sub: QuizStrings.lfHintSub,
             remaining: team.hintLeft,
+            // Three different reasons a chip can be pressed or not, and they
+            // are not the same message. [off] is the row: this question has no
+            // hint to sell, so the chip sits there drawn off and says nothing
+            // it cannot back. [spent] is the team: the hint was used, or there
+            // is none left - the only case where «اتستخدم» is true.
             state: current.hinted
                 ? _LifelineState.active
                 : hintUsable
                 ? _LifelineState.available
+                : !game.hasHintText
+                ? _LifelineState.off
                 : _LifelineState.spent,
             onTap: onHint,
             onExplain: () => onExplain(2),
@@ -136,7 +146,11 @@ class QuizLifelineBar extends StatelessWidget {
   }
 }
 
-enum _LifelineState { available, active, spent }
+/// [off] and [spent] look the same on purpose - both are unpressable - and
+/// differ only in the line under the label: [off] keeps the chip's own price,
+/// because nothing was used and «اتستخدم» would be a lie, while [spent] says
+/// «اتستخدم» because that is exactly what happened.
+enum _LifelineState { available, active, spent, off }
 
 class _Lifeline extends StatelessWidget {
   const _Lifeline({
@@ -162,6 +176,7 @@ class _Lifeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool available = state == _LifelineState.available;
     final bool active = state == _LifelineState.active;
+    final bool off = state == _LifelineState.off;
     // Brass for both live states; the difference is the fill and the word under
     // the icon («شغال» against the price). Green stays the colour of «صح» on
     // this screen: one colour, one meaning, which is the rule the board was
@@ -232,6 +247,8 @@ class _Lifeline extends StatelessWidget {
                             ? (remaining > 1
                                   ? '×${arabicDigits('$remaining')}'
                                   : sub)
+                            : off
+                            ? sub
                             : QuizStrings.lfUsed,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

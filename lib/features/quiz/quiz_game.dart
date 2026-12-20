@@ -365,7 +365,22 @@ class QuizGame extends ChangeNotifier {
       _current!.question.choices.isNotEmpty &&
       !_current!.question.optionsAreVerdicts;
 
-  bool get hintAllowed => _current != null && _current!.question.format != QuestionFormat.whoAmI;
+  /// A hint can be sold on this row at all: the format allows one and the
+  /// bank has text for it.
+  ///
+  /// The second term is not a detail. Without it the chip stayed live on every
+  /// row the bank has nothing for - 2,527 of the tree's 5,801 items - and a tap
+  /// bought «مفيش تلميح على السؤال ده». `useHint()` already refused, so no
+  /// lifeline was ever lost; what was wrong was a chip offering something it
+  /// did not have. The web build settled this in 9.90, drawing its chip off on
+  /// such a row because it "spent a tap to say nothing on 72.9% of the bank".
+  ///
+  /// No category list is needed for this: a shelf can be partly hinted (أمثال
+  /// شعبية is 116 of 178), so the row is the only honest place to ask.
+  bool get hintAllowed =>
+      _current != null &&
+      _current!.question.format != QuestionFormat.whoAmI &&
+      hasHintText;
 
   // ---------------------------------------------------------------- setup
 
