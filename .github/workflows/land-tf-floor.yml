@@ -47,7 +47,10 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin "${{ inputs.scratch_branch }}"
-          git show "origin/${{ inputs.scratch_branch }}:${{ inputs.patch_path }}" > /tmp/mg.patch
+          # FETCH_HEAD, not origin/<branch>: actions/checkout configures the remote with a refspec for the one ref it
+          # checked out, so a plain git fetch origin <branch> lands in FETCH_HEAD and does NOT create the
+          # remote-tracking ref. Reading origin/<branch> then fails with exit 128, which is what run #2 did.
+          git show "FETCH_HEAD:${{ inputs.patch_path }}" > /tmp/mg.patch
           echo "patch is $(wc -c < /tmp/mg.patch) bytes"
           head -1 /tmp/mg.patch
 
