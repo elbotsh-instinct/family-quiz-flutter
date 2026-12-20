@@ -166,6 +166,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   ContentUpdater? _content;
 
+  /// Why the content path is off, when it could not be built. Null is the normal
+  /// case; anything else is shown once, quietly, in the settings sheet.
+  String? _contentProblem;
+
   /// When the content check last ran. Coming back to the app is the one moment a
   /// failed check can quietly become a success: the phone was in a pocket, or
   /// offline, when the launch ran. The retry is rate-limited so that switching
@@ -259,11 +263,21 @@ class _HomeScreenState extends State<HomeScreen>
         updater.dispose();
         return;
       }
-      setState(() => _content = updater);
+      setState(() {
+        _content = updater;
+        _contentProblem = null;
+      });
       await updater.run();
-    } on Object {
-      // No directory, no network, no manifest: the bundled game plays and the
-      // screen says nothing about it.
+    } on Object catch (error) {
+      // No directory, no store: the bundled game plays. That part is fine. What
+      // is not fine is saying nothing about it - a phone whose content path never
+      // started looks exactly like a phone with nothing newer to fetch, so the
+      // reason goes to the log and the settings row says the path is off.
+      debugPrint('content: the updater could not be built ($error), content updates are off');
+      if (!mounted) {
+        return;
+      }
+      setState(() => _contentProblem = '$error');
     }
   }
 
@@ -503,7 +517,11 @@ class _HomeScreenState extends State<HomeScreen>
                 const _SettingsSwitches(),
                 const SizedBox(height: AppSpacing.sm),
                 WhatsNewCard(controller: _updates),
-                UpdateSection(controller: _updates, content: _content),
+                UpdateSection(
+    controller: _updates,
+    content: _content,
+    contentUnavailable: _contentProblem != null,
+  ),
                 const SizedBox(height: AppSpacing.lg),
                 const OrnamentDivider(),
                 const SizedBox(height: AppSpacing.lg),

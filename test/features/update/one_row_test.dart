@@ -56,6 +56,60 @@ class _Body implements ContentFetcher {
   }
 }
 
+/// The content path is off, and the sheet says so instead of saying nothing.
+///
+/// This is the shape of the empty catch that used to be there: a phone whose
+/// content path never started looked exactly like a phone with nothing newer to
+/// fetch, and both were silent.
+void _unavailableCase(UpdateController Function() quietApp) {
+  testWidgets('a content path that could not start says so, quietly', (WidgetTester tester) async {
+    final UpdateController app = quietApp();
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(
+      AppScope(
+        state: AppState(registry: buildRegistryForTest(), bank: null, images: testImages),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: TextDirection.rtl,
+              child: UpdateSection(controller: app, contentUnavailable: true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('تحديثات الأسئلة مش شغالة'), findsOneWidget);
+    // No card, no button: it is a line, not an update waiting to be installed.
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+  });
+
+  testWidgets('and says nothing at all when the path is fine', (WidgetTester tester) async {
+    final UpdateController app = quietApp();
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(
+      AppScope(
+        state: AppState(registry: buildRegistryForTest(), bank: null, images: testImages),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: TextDirection.rtl,
+              child: UpdateSection(controller: app),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('تحديثات الأسئلة مش شغالة'), findsNothing);
+  });
+}
+
 class _NoInstall implements ApkInstaller {
   const _NoInstall();
 
@@ -123,6 +177,28 @@ void main() {
       installer: const _NoInstall(),
       rowStyle: UpdateRowStyle.onlyWhenThereIsNews,
       policy: const DownloadPolicy(autoOnWifi: false),
+    );
+  }
+
+  UpdateController quietApp() {
+    final AppVersion current = AppVersion.parse('0.2.4');
+    return UpdateController(
+      current: current,
+      checker: UpdateChecker(
+        fetcher: _Body(
+          '{"version":"0.2.4","apks":{"arm64-v8a":{"url":"https://example.test/app.apk",'
+          '"sha256":"${'a' * 64}","bytes":1}}}',
+        ),
+        manifestUrl: Uri.parse('https://example.test/update.json'),
+        current: current,
+        abi: 'arm64-v8a',
+      ),
+      downloader: UpdateDownloader(
+        directory: () async => root,
+        open: (Uri _) => const Stream<List<int>>.empty(),
+      ),
+      installer: const _NoInstall(),
+      rowStyle: UpdateRowStyle.onlyWhenThereIsNews,
     );
   }
 
@@ -203,6 +279,8 @@ void main() {
     expect(selectUpdateRow(app: app, content: content), isNull);
   });
 
+  _unavailableCase(quietApp);
+
   testWidgets('one section draws the content failure and its retry runs content', (
     WidgetTester tester,
   ) async {
@@ -238,6 +316,11 @@ void main() {
     // content's, and the only action on it is the content's own retry.
     expect(find.textContaining('آخر فحص'), findsNothing);
     expect(find.text('نزّل التحديث'), findsNothing);
+    // The content path's own next step. The app's sentence here promises a
+    // resume from the bytes already downloaded, which is true of the APK
+    // downloader and false of the content fetch, so it must not appear.
+    expect(find.textContaining('هنحاول تاني لوحدنا'), findsOneWidget);
+    expect(find.textContaining('هنكمّل من اللي نزل'), findsNothing);
 
     final int before = fetcher.fetches;
     await tester.tap(find.text('جرّب تاني'));

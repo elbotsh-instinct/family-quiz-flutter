@@ -46,7 +46,12 @@ UpdateRowChoice? selectUpdateRow({
 }
 
 class UpdateSection extends StatelessWidget {
-  const UpdateSection({super.key, required this.controller, this.content});
+  const UpdateSection({
+    super.key,
+    required this.controller,
+    this.content,
+    this.contentUnavailable = false,
+  });
 
   final UpdateController controller;
 
@@ -54,6 +59,14 @@ class UpdateSection extends StatelessWidget {
   /// vocabulary as [controller], so the two draw one row and not two: an app
   /// update and a content pack are the same question about different things.
   final ContentUpdater? content;
+
+  /// True when the content path could not even be built: no application support
+  /// directory, or a store that would not open. The row then says so, quietly.
+  ///
+  /// This used to be an empty catch, which meant a phone with a broken content
+  /// path looked exactly like a phone with nothing newer to fetch: both said
+  /// nothing. Silence is the one answer that cannot be told apart from working.
+  final bool contentUnavailable;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +78,7 @@ class UpdateSection extends StatelessWidget {
         // there rather than a condition here.
         final UpdateRowChoice? shown = selectUpdateRow(app: controller, content: content);
         if (shown == null) {
-          return const SizedBox.shrink();
+          return contentUnavailable ? const _ContentUnavailable() : const SizedBox.shrink();
         }
         final UpdateView view = shown.view;
         final bool calm = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -99,6 +112,35 @@ class UpdateSection extends StatelessWidget {
   }
 }
 
+/// The content path is off on this phone, and it says so.
+///
+/// Deliberately the quietest thing in the sheet: no card, no button, no tone.
+/// It is not an error the person caused or can fix, and it must not look like an
+/// update waiting to be installed - only like a line where the usual silence was.
+class _ContentUnavailable extends StatelessWidget {
+  const _ContentUnavailable();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.creamMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'تحديثات الأسئلة مش شغالة على الموبايل ده، واللعبة شغالة على البنك اللي معاها',
+            style: AppTypography.textTheme.bodySmall!.copyWith(
+              color: AppColors.creamMuted,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Body extends StatelessWidget {
   const _Body({required this.view, required this.controller, this.content});
 
@@ -116,7 +158,7 @@ class _Body extends StatelessWidget {
     // The hint and the facts describe the app's own next step. A content line
     // says its one sentence and offers its one button; the app's instructions
     // under it would be instructions for the wrong thing.
-    final String? hint = content == null ? _hint(view) : null;
+    final String? hint = content == null ? _hint(view) : _contentHint(view);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -261,6 +303,19 @@ class _Body extends StatelessWidget {
         ];
     }
   }
+
+  /// What a content failure should say next, in the content path's own words.
+  ///
+  /// The app's line here says «وهنكمّل من اللي نزل» and it is true there: the APK
+  /// downloader asks for ranges and keeps the bytes it got. The content fetch is
+  /// one straight GET with no range and starts over on the next attempt, so that
+  /// sentence would be the app promising a resume it cannot do. What is true is
+  /// smaller and worth saying: it will try again by itself, and the game is
+  /// already playing the bank it has.
+  String? _contentHint(UpdateView view) => switch (view) {
+    UpdateFailed() => 'هنحاول تاني لوحدنا، واللعبة شغالة على البنك اللي معاها',
+    _ => null,
+  };
 
   /// A content line has one action at most. Nothing here pauses, installs or
   /// checks the app: the app's own buttons belong to the app's own row.
