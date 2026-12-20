@@ -21,7 +21,7 @@ abstract interface class BankImages {
 
 /// Resolves a bank ref against a content pack and the bundled assets.
 class BankImageResolver implements BankImages {
-  BankImageResolver({required this.bundledRefs, this.packImageRoot});
+  BankImageResolver({required this.bundledRefs, this.packImageRoot, this.blobFiles});
 
   /// Refs the app ships, as they appear in `bank.json` (`fl/ae`, not a path).
   final Set<String> bundledRefs;
@@ -29,6 +29,14 @@ class BankImageResolver implements BankImages {
   /// The `img/` directory of the active pack, or null when the app is running
   /// on the bundle alone.
   final Directory? packImageRoot;
+
+  /// Pictures from the split content store, keyed by the ref the bank uses.
+  ///
+  /// The files are named by their hash, so this map is the only thing that
+  /// knows which file answers for `rb/soccer_0`. It comes from the category
+  /// files the store downloaded, and it wins over the pack and the bundle: a
+  /// split bank's own pictures are the ones its questions were written against.
+  final Map<String, File>? blobFiles;
 
   /// Reads the refs the app ships, so a missing picture is a lookup rather than
   /// an exception on the first frame that draws it.
@@ -81,11 +89,28 @@ class BankImageResolver implements BankImages {
     return File('${root.path}/$ref.webp');
   }
 
+  File? _blobFile(String ref) {
+    final File? file = blobFiles?[ref];
+    if (file == null) {
+      return null;
+    }
+    // A map entry whose file is gone is not a picture: the store verifies on
+    // write, but a file can be deleted between launches, and a resolver that
+    // answered yes would put a broken image on a question instead of dropping
+    // the question it cannot draw.
+    return file.existsSync() ? file : null;
+  }
+
   @override
-  bool has(String ref) => _packFile(ref) != null || bundledRefs.contains(ref);
+  bool has(String ref) =>
+      _blobFile(ref) != null || _packFile(ref) != null || bundledRefs.contains(ref);
 
   @override
   ImageProvider provider(String ref) {
+    final File? blob = _blobFile(ref);
+    if (blob != null) {
+      return FileImage(blob);
+    }
     final File? packed = _packFile(ref);
     if (packed != null) {
       return FileImage(packed);

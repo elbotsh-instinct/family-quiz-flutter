@@ -72,12 +72,23 @@ class AssembledBank {
     required this.categories,
     required this.questions,
     required this.droppedForMissingPictures,
+    required this.images,
   });
 
   final String version;
   final String json;
   final int categories;
   final int questions;
+
+  /// Where each picture the bank refers to actually lives on disk, keyed by the
+  /// ref the bank uses (`rb/soccer_0`).
+  ///
+  /// Derived, never maintained: the publisher writes this mapping inside every
+  /// category file, from the same bank it split, in the same run, and the store
+  /// is parsing those files to build this. A picture that was renamed is a new
+  /// ref in a new category file, so the map cannot drift away from the bank the
+  /// way a hand-kept index would.
+  final Map<String, File> images;
 
   /// Questions left out because a picture they need is not on the phone. The
   /// game already refuses to draw a question whose picture is missing; this is
@@ -275,6 +286,7 @@ class IncrementalContentStore {
       return null;
     }
     final List<Map<String, Object?>> cats = <Map<String, Object?>>[];
+    final Map<String, File> pictures = <String, File>{};
     int dropped = 0;
     for (final String id in state.order) {
       final File file = _categoryFile(id);
@@ -297,6 +309,12 @@ class IncrementalContentStore {
         }
         tiers[tier] = kept;
       }
+      for (final MapEntry<String, IncrementalImage> entry in category.images.entries) {
+        final IncrementalImage image = entry.value;
+        if (!image.isMissing) {
+          pictures[entry.key] = _blobFile(image.sha256, image.ext);
+        }
+      }
       cats.add(<String, Object?>{'name': category.name, ...tiers});
     }
     if (cats.isEmpty) {
@@ -317,6 +335,7 @@ class IncrementalContentStore {
             (cat['hard'] as List<Object?>).length,
       ),
       droppedForMissingPictures: dropped,
+      images: Map<String, File>.unmodifiable(pictures),
     );
   }
 
