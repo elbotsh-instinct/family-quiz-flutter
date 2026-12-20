@@ -8,6 +8,11 @@
          install intent opens nothing without it, so the app holds it and the
          native side asks for the per-app allowance the first time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Reading which network the phone is on is what makes "download on Wi-Fi
+         only" a fact instead of a promise: without it the app cannot tell a
+         metered connection from an unmetered one, and would either download on
+         his data or never download at all. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="ليلة الألعاب"
         android:name="${applicationName}"

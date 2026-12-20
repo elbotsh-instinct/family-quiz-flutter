@@ -35,6 +35,7 @@ dependencies:
   # plays `assets/intro/` and falls back to the drawn animation whenever the file
   # is missing, slow or broken. Added for that intro and nothing else.
   video_player: ^2.14.1
+  connectivity_plus: ^7.3.2
 
 dev_dependencies:
   flutter_test:

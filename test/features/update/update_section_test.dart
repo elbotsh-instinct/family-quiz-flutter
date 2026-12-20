@@ -7,6 +7,7 @@ import 'package:family_quiz/core/content/content_pack_store.dart'
     show ContentFetcher, ContentPackException;
 import 'package:family_quiz/core/update/apk_installer.dart';
 import 'package:family_quiz/core/update/check_schedule.dart';
+import 'package:family_quiz/core/update/download_policy.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
@@ -36,6 +37,16 @@ class _ManifestFetcher implements ContentFetcher {
     }
     return Uint8List.fromList(body.codeUnits);
   }
+}
+
+/// A phone that is on a connection the test chooses.
+class _Network implements NetworkStatus {
+  _Network(this.kind);
+
+  NetworkKind kind;
+
+  @override
+  Future<NetworkKind> current() async => kind;
 }
 
 /// A fetcher whose answer can change between calls, so a test can watch a
@@ -96,6 +107,8 @@ UpdateController controller({
   Directory? directory,
   ApkInstaller? installer,
   UpdateRowStyle rowStyle = UpdateRowStyle.always,
+  NetworkStatus? network,
+  DownloadPolicy policy = const DownloadPolicy(),
 }) {
   final UpdateAsset asset = assetFor(download ?? payload);
   final String body =
@@ -118,6 +131,8 @@ UpdateController controller({
     ),
     installer: installer ?? _Installer(InstallOutcome.started),
     rowStyle: rowStyle,
+    network: network,
+    policy: policy,
   );
 }
 
@@ -144,6 +159,45 @@ Future<void> pumpSection(WidgetTester tester, UpdateController subject) async {
 void main() {
   setUpAll(() async {
     await loadTestImages();
+  });
+
+  test('on Wi-Fi an offered update starts by itself', () async {
+    final UpdateController subject = controller(
+      current: AppVersion.parse('0.1.2'),
+      network: _Network(NetworkKind.wifi),
+    );
+    addTearDown(subject.dispose);
+
+    await subject.checkQuietly();
+    // The download is a stream that finishes immediately in this harness, so the
+    // proof is that it ran at all: the offer turned into a file.
+    expect(subject.view, isA<UpdateReady>(), reason: 'nobody pressed anything');
+  });
+
+  test('on mobile data the same offer waits for a tap', () async {
+    final UpdateController subject = controller(
+      current: AppVersion.parse('0.1.2'),
+      network: _Network(NetworkKind.mobile),
+    );
+    addTearDown(subject.dispose);
+
+    await subject.checkQuietly();
+
+    expect(subject.view, isA<UpdateOffer>());
+    expect(subject.canDownload, isTrue, reason: 'he can still say yes, on his own data');
+  });
+
+  test('a person who turned auto-download off is asked, even on Wi-Fi', () async {
+    final UpdateController subject = controller(
+      current: AppVersion.parse('0.1.2'),
+      network: _Network(NetworkKind.wifi),
+      policy: const DownloadPolicy(autoOnWifi: false),
+    );
+    addTearDown(subject.dispose);
+
+    await subject.checkQuietly();
+
+    expect(subject.view, isA<UpdateOffer>());
   });
 
   testWidgets('variant A draws nothing when the app is current', (WidgetTester tester) async {

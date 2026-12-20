@@ -20,6 +20,7 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/update/apk_identity.dart';
 import 'package:family_quiz/core/update/apk_installer.dart';
+import 'package:family_quiz/core/update/download_policy.dart';
 import 'package:family_quiz/core/update/storage_probe.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
@@ -150,6 +151,9 @@ class _HomeScreenState extends State<HomeScreen>
         openFrom: UpdateDownloader.httpOpenerFrom(),
       ),
       installer: widget.installer ?? const PlatformApkInstaller(),
+      // The phone's own answer about the connection, so "download on Wi-Fi
+      // only" is a fact and not a promise.
+      network: const PlatformNetworkStatus(),
     );
   }
 

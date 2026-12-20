@@ -6,6 +6,7 @@ import 'package:family_quiz/core/update/apk_identity.dart';
 import 'package:family_quiz/core/update/apk_installer.dart';
 import 'package:family_quiz/core/update/check_schedule.dart';
 import 'package:family_quiz/core/update/download_control.dart';
+import 'package:family_quiz/core/update/download_policy.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
@@ -303,6 +304,8 @@ class UpdateController extends ChangeNotifier {
     this.freeBytes,
     this.schedule = const CheckSchedule(),
     this.rowStyle = UpdateRowStyle.onlyWhenThereIsNews,
+    this.network,
+    this.policy = const DownloadPolicy(),
   }) {
     _view = UpdateIdle(current);
   }
@@ -338,6 +341,14 @@ class UpdateController extends ChangeNotifier {
   /// when the app is current, and still shows it when a check failed: an app
   /// that cannot tell you whether it is current has to say so.
   final UpdateRowStyle rowStyle;
+
+  /// Where the app learns what connection the phone is on. Null means it never
+  /// starts a download by itself, which is what a test gets unless it says
+  /// otherwise, and what a build with no plugin would get.
+  final NetworkStatus? network;
+
+  /// The rule for starting a download unasked.
+  final DownloadPolicy policy;
 
   /// Room left on the phone, from the platform. Null means the download runs
   /// without the check, which is what a build with no probe gets.
@@ -499,6 +510,9 @@ class UpdateController extends ChangeNotifier {
       UpdateAvailable() => UpdateOffer(result),
       UpdateCheckFailed() => UpdateFailed(result.message, kind: _kindOf(result.kind)),
     });
+    if (result is UpdateAvailable) {
+      await _startIfAllowed();
+    }
   }
 
   /// The launch check: it speaks only when there is something to act on.
@@ -537,6 +551,7 @@ class UpdateController extends ChangeNotifier {
         _failures = 0;
         _lastGoodCheckAt = clock.now();
         _show(UpdateOffer(result));
+        await _startIfAllowed();
       // A check that failed is said out loud, whether or not anybody asked for
       // it. This used to be `break`: a phone with no network looked exactly like
       // a phone that was current, which is how a family ends up playing last
@@ -575,6 +590,37 @@ class UpdateController extends ChangeNotifier {
 
   /// How many automatic checks in a row have failed.
   int get consecutiveFailures => _failures;
+
+  /// Starts the download without being asked, when the policy and the phone
+  /// both allow it.
+  ///
+  /// The connection is read from the platform every time rather than remembered:
+  /// a phone that was on Wi-Fi a minute ago may be on a train now, and the
+  /// download is the expensive half.
+  Future<void> _startIfAllowed() async {
+    final NetworkStatus? status = network;
+    if (status == null || _view is! UpdateOffer || busy) {
+      return;
+    }
+    final NetworkKind kind = await status.current();
+    if (_disposed || _view is! UpdateOffer || busy) {
+      return;
+    }
+    if (!policy.mayStartWithoutAsking(kind)) {
+      return;
+    }
+    await download();
+  }
+
+  /// What the phone is on right now, for a row that has to explain why it is
+  /// waiting. Null when the app has no way to ask.
+  Future<NetworkKind?> currentNetwork() async {
+    final NetworkStatus? status = network;
+    if (status == null) {
+      return null;
+    }
+    return status.current();
+  }
 
   /// Starts, or continues, the download of the offered release.
   Future<void> download() async {
