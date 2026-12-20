@@ -77,5 +77,18 @@ Read `docs/UPDATE_SYSTEM.md` before touching anything under `lib/core/update` or
   says which ones are simulated. The native seam in `MainActivity.kt` is not
   compiled on this machine; treat it as reviewed, not proven.
 
+## Pushing, and who can
+
+No task lane has a git credential for this repository. From inside one: `gh auth
+status` reports no signed-in host, no credential helper is configured, and the
+environment carries no token. A commit made in a task lane's worktree therefore
+stays in that worktree until a lane that can push applies it - and a worktree is
+not a backup. A commit is not delivered until it is on the remote.
+
+So a lane that cannot push hands over the work as files, not as a branch name:
+`git format-patch --stdout <base>..<tip>` (one mbox, applies with `git am`), or
+`git bundle create` for an exact copy, with the base sha and the tip tree stated
+beside them. The lane that can push applies them in order and reports the tip.
+
 Releasing: `docs/RELEASE_GUIDE.md`. The manifest is written by
 `tools/release/make_update_json.sh` from the built APKs, never by hand.
