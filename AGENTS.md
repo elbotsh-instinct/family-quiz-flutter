@@ -90,5 +90,13 @@ So a lane that cannot push hands over the work as files, not as a branch name:
 `git bundle create` for an exact copy, with the base sha and the tip tree stated
 beside them. The lane that can push applies them in order and reports the tip.
 
+One trap in this checkout, and it is a clone problem rather than a patch problem:
+`git am` can die with "unable to unpack ... is not a valid object" because the
+worktree shares an object store with an older clone whose packfiles are
+unreadable (the same packs print "not a GIT packfile" during worktree commands).
+`git apply` never reads that store, so apply the mails one at a time with
+`git apply` and commit the result, or use the bundle. A fresh clone does not have
+the problem.
+
 Releasing: `docs/RELEASE_GUIDE.md`. The manifest is written by
 `tools/release/make_update_json.sh` from the built APKs, never by hand.
