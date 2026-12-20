@@ -68,6 +68,14 @@ class _Shown extends UpdateController {
 
   @override
   DateTime? get lastCheckAt => DateTime(2026, 12, 17, 1, 40);
+
+  // The row's own visibility rule belongs to the controller, and a picture of a
+  // state is a picture of a state that is on screen. Without this the variant A
+  // rule reads the base's quiet field, answers "nothing to say" for every state
+  // photographed here, and every shot comes out empty - which is what happened
+  // between the variant A commit and this line.
+  @override
+  bool get rowVisible => true;
 }
 
 class _Dead implements ContentFetcher {
