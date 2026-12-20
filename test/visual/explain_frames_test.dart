@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/frame_assertions.dart';
+import '../support/painted.dart';
 import '../support/test_harness.dart';
 
 /// Frames of the two mode explainers, written to disk so they can be looked at.
@@ -61,6 +62,11 @@ Widget _frame(Widget stage) {
 }
 
 Future<void> _shoot(WidgetTester tester, String name) async {
+  // Every frame of both pieces goes through here, so this is the one place that
+  // can tell a frame with a room and a host in it from a frame of flat ink. The
+  // file already warns in prose that a frame can lose the host when the atlas
+  // never decodes; this is that warning as an assertion.
+  await expectPainted(tester, _shot, reason: '$name painted one flat colour: an empty frame would still be written');
   final RenderRepaintBoundary boundary = tester.renderObject(find.byKey(_shot)) as RenderRepaintBoundary;
   await tester.runAsync(() async {
     final ui.Image image = await boundary.toImage(pixelRatio: 2);

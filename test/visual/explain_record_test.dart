@@ -19,6 +19,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/painted.dart';
 import '../support/test_harness.dart';
 
 /// The two pieces, recorded: one PNG per frame, at a fixed step, in real time.
@@ -119,6 +120,10 @@ void main() {
                 ),
         ),
       );
+      // The recording is the source of the videos: a frame that painted one
+      // flat colour is a black hole in the finished piece, and nothing else in
+      // this loop would notice.
+      await expectPainted(tester, _shot, reason: 'frame $i painted one flat colour');
       final RenderRepaintBoundary boundary =
           tester.renderObject(find.byKey(_shot)) as RenderRepaintBoundary;
       await tester.runAsync(() async {

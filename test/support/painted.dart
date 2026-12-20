@@ -17,9 +17,9 @@ import 'package:material_ui/material_ui.dart';
 /// It reads real pixels rather than the widget tree on purpose: `find.text`
 /// passes on a text widget that is transparent, clipped to zero, or painted
 /// under the card, and those are exactly the ways a row goes quiet.
-Future<void> expectPainted(WidgetTester tester, GlobalKey key, {String? reason}) async {
+Future<void> expectPainted(WidgetTester tester, Key key, {String? reason}) async {
   final RenderRepaintBoundary boundary =
-      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
   ByteData? data;
   await tester.runAsync(() async {
     final ui.Image shot = await boundary.toImage(pixelRatio: 1);
