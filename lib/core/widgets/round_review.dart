@@ -1,5 +1,7 @@
+import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
 import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,7 +68,10 @@ class _ReviewListState extends State<_ReviewList> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                const CloseButton(),
+                DismissControl(
+                  tooltip: AppStrings.back,
+                  onTap: () => Navigator.of(context).pop(),
+                ),
               ],
             ),
             // The switch and its words are one control, so they sit together at

@@ -1,5 +1,7 @@
+import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,7 +31,10 @@ Future<void> showScoreDetails(BuildContext context, QuizGame game) {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                const CloseButton(),
+                DismissControl(
+                  tooltip: AppStrings.back,
+                  onTap: () => Navigator.of(context).pop(),
+                ),
               ],
             ),
             for (int index = 0; index < 2; index++)

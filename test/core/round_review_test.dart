@@ -1,3 +1,4 @@
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
 import 'package:family_quiz/core/widgets/round_review.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +34,7 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(find.text('alpha'), findsOneWidget);
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(find.byType(DismissControl));
     await tester.pumpAndSettle();
     expect(find.text('alpha'), findsNothing);
   });

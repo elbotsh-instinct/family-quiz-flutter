@@ -7,6 +7,7 @@ import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/bank_picture.dart';
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
 import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/quiz/quiz_category_copy.dart';
@@ -1264,16 +1265,9 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           PositionedDirectional(
             top: -8,
             start: -8,
-            child: IconButton(
-              onPressed: game.hideAnswer,
-              iconSize: 18,
-              // 40x40 with 34x32 of ink was under the floor: the one control
-              // on the reveal that a thumb has to find on a phone held by a
-              // child. Compact density was what shrank it.
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              padding: EdgeInsets.zero,
+            child: DismissControl(
+              onTap: game.hideAnswer,
               tooltip: QuizStrings.lfUsed,
-              icon: const Icon(Icons.close_rounded, color: AppColors.creamMuted),
             ),
           ),
           if (explanation.isNotEmpty)

@@ -2,6 +2,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/bank/bank_image_assets.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
 import 'package:family_quiz/core/widgets/game_ui.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
@@ -68,7 +69,7 @@ void main() {
     await tester.tap(find.textContaining('الإحصائيات'));
     await tester.pumpAndSettle();
     expect(find.text('آخر الأدوار'), findsOneWidget);
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(find.byType(DismissControl));
     await tester.pumpAndSettle();
     expect(game.turn, turn);
     expect(game.team(0).score, score);

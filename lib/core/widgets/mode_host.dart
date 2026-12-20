@@ -2,6 +2,7 @@ import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
 import 'package:family_quiz/core/widgets/warm_background.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,21 +96,11 @@ class _BackButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: AppStrings.back,
-      child: Material(
-        color: AppColors.surface.withValues(alpha: 0.7),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: const BorderSide(color: AppColors.hairline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: const SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(Icons.arrow_back_rounded, size: 20, color: AppColors.creamDim),
-          ),
-        ),
+      child: DismissControl(
+        icon: Icons.arrow_back_rounded,
+        variant: DismissVariant.chrome,
+        tooltip: AppStrings.back,
+        onTap: onTap,
       ),
     );
   }
