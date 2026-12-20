@@ -134,6 +134,25 @@ jobs:
             echo "$APK signed by the family release key: $ACTUAL"
           done
 
+      - name: Keep the built APKs
+        # ABOVE THE GUARDS ON PURPOSE. A dry run that trips the version floor or
+        # the manifest check still has four signed APKs on disk, and getting one
+        # of them is usually the whole reason for running it. This upload used to
+        # sit at the bottom of the job, so a green "Build the release APKs" step
+        # produced no file at all - twice, on 20 Dec. Do not move it back down.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          # What it is, which ref, which commit: a later run is not a guessing
+          # game about which APK is which.
+          name: apks-${{ github.ref_name }}-${{ github.sha }}
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            build/app/outputs/flutter-apk/app-x86_64-release.apk
+          if-no-files-found: warn
+
       - name: Refuse a versionCode that is not above the published one
         # NOTE, and it has cost a run: the artifact upload sits AFTER this step,
         # so a green "Build the release APKs" step does not mean there is a file
