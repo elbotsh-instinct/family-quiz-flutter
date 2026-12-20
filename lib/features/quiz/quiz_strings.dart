@@ -212,6 +212,10 @@ abstract final class QuizStrings {
   static const String tieNote =
       'سؤال فاصل: اسأل سؤال واحد للفريقين، وأسرع فريق يجاوب صح يكسب. اضغط على الفريق اللي جاوب صح الأول:';
   static const String afterTiebreak = '(بعد السؤال الفاصل) ';
+
+  /// The way back from a mis-tapped tie-break team. Undo takes the deciding
+  /// point with it, so the tie card comes back at the score it had.
+  static const String undoTiebreak = 'تراجع عن نقطة الترجيح';
   static const String playAgain = 'العب تاني';
   static const String backToSetup = 'رجوع للتجهيز';
   static const String bestCategory = 'أقوى كاتيجوري:';

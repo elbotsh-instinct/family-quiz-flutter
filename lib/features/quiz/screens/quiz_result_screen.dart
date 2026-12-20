@@ -147,12 +147,37 @@ class QuizResultScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: AppTypography.display(size: 30),
                         ),
-                        if (game.tiebreakWinner != null)
+                        if (game.tiebreakWinner != null) ...<Widget>[
                           Text(
                             QuizStrings.afterTiebreak,
                             textAlign: TextAlign.center,
                             style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
                           ),
+                          // The tie-break team is picked with one tap on a
+                          // screen where a mis-tap decides the night, so the
+                          // way back sits where the finger just was. It is
+                          // here only while the deciding point exists, and
+                          // `undo()` takes the point with the card - a tie
+                          // card reading 61 to 60 under the word «تعادل!» is
+                          // the defect this exists to prevent.
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: game.canUndo ? game.undo : null,
+                              icon: const Icon(Icons.undo_rounded, size: 16),
+                              label: Text(
+                                QuizStrings.undoTiebreak,
+                                style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
+                              ),
+                              style: TextButton.styleFrom(
+                                // 44 px of ink, the floor every other control
+                                // on this screen was measured against.
+                                minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                                foregroundColor: AppColors.creamDim,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ],
                   ),
