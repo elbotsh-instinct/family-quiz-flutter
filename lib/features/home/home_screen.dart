@@ -9,6 +9,7 @@ import 'package:family_quiz/core/content/content_checker.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart' show ContentPackStore;
 import 'package:family_quiz/core/content/content_pack_store.dart' show HttpClientContentFetcher;
 import 'package:family_quiz/core/content/content_source.dart';
+import 'package:family_quiz/core/content/incremental_store.dart';
 import 'package:family_quiz/core/l10n/app_strings.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/modes/game_mode.dart';
@@ -300,6 +301,14 @@ class _HomeScreenState extends State<HomeScreen>
       store: ContentPackStore(
         root: Directory('${base.path}/content'),
         fetcher: const HttpClientContentFetcher(),
+      ),
+      // The split index first, in its own folder beside the packs so the two
+      // layouts cannot write over each other. It answers while the publisher
+      // has not written content-v2.json yet, and the zip above answers then.
+      incremental: IncrementalContentStore(
+        root: Directory('${base.path}/content/split'),
+        fetcher: const HttpClientContentFetcher(),
+        manifestUrl: Uri.parse(kContentIncrementalManifestUrl),
       ),
     );
   }

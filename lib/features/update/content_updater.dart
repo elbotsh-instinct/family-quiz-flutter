@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_quiz/core/content/content_checker.dart';
 import 'package:family_quiz/core/content/content_manifest.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
+import 'package:family_quiz/core/content/incremental_store.dart';
 import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,10 +21,23 @@ import 'package:material_ui/material_ui.dart';
 /// something newer than what I have?") asked about two different things. Only
 /// the noun changes.
 class ContentUpdater extends ChangeNotifier {
-  ContentUpdater({required this.checker, required this.store, this.activeRound});
+  ContentUpdater({
+    required this.checker,
+    required this.store,
+    this.incremental,
+    this.activeRound,
+  });
 
   final ContentChecker checker;
+
+  /// The whole-pack path: one zip, unpacked, activated on the next launch.
   final ContentPackStore store;
+
+  /// The split path: one file per category, each with its own hash, so a
+  /// publish of three categories costs three categories. Tried first, because
+  /// it is the path the publisher is moving to; [store] answers while the
+  /// publisher has not written the split index yet.
+  final IncrementalContentStore? incremental;
 
   /// Whether a round is open right now. A pack is never activated under a game
   /// that is being played: the questions on the board would change between two
@@ -59,7 +73,7 @@ class ContentUpdater extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Check and, if the published pack is newer, install it.
+  /// Check and, if the published bank is newer, take it.
   Future<void> run() async {
     if (_running || _disposed) {
       return;
@@ -67,7 +81,97 @@ class ContentUpdater extends ChangeNotifier {
     _running = true;
     final int generation = ++_generation;
     try {
-      final ContentCheck check = await checker.check();
+      final IncrementalContentStore? split = incremental;
+      if (split != null && await _splitPass(split, generation)) {
+        return;
+      }
+      await _packPass(generation);
+    } finally {
+      if (generation == _generation) {
+        _running = false;
+      }
+    }
+  }
+
+  /// The split index, when the publisher has written one.
+  ///
+  /// Returns false only when the index is not there at all (a 404): that is the
+  /// publisher saying this path is not open yet, not a failure, and the
+  /// whole-pack path answers instead. Every other outcome is reported here and
+  /// ends the run, because a second attempt down the zip path would spend ten
+  /// megabytes to learn what this one already knows.
+  Future<bool> _splitPass(IncrementalContentStore store, int generation) async {
+    final IncrementalRun run;
+    try {
+      run = await store.update();
+    } on ContentPackException catch (error) {
+      if (error.status == 404) {
+        return false;
+      }
+      _recordFailure(error);
+      return true;
+    } on Object catch (error) {
+      _recordFailure(error);
+      return true;
+    }
+    if (generation != _generation || _disposed) {
+      return true;
+    }
+    if (!run.changed) {
+      if (run.failures.isEmpty) {
+        // Nothing newer, and nothing left broken from last time.
+        _show(null);
+      } else {
+        _show(UpdateFailed(
+          'ما قدرناش ننزّل الأسئلة الجديدة · بنلعب بالبنك اللي معانا',
+          kind: UpdateFailureKind.network,
+          detail: _detailOf(run),
+        ));
+      }
+      return true;
+    }
+    final AssembledBank? bank = await store.assembled();
+    if (generation != _generation || _disposed) {
+      return true;
+    }
+    if (bank == null) {
+      _show(UpdateFailed(
+        'الأسئلة نزلت بس مش قادرين نقراها · هنحاول تاني',
+        kind: UpdateFailureKind.manifest,
+        detail: 'assembled() held nothing after a run that fetched '
+            '${run.fetchedCategories.length} categories',
+      ));
+      return true;
+    }
+    // A partial publish is a partial update, not a broken one: say what landed
+    // and that the rest is still coming, in the same breath.
+    final String remainder = run.failures.isEmpty
+        ? ''
+        : ' · فاضل جزء هينزل في الفحص اللي بعده';
+    // No promise about the next launch here. The split files are on the phone,
+    // and that is what this line reports; turning them into the bank the game
+    // plays is activation, which is not built yet. A sentence that said "it
+    // will show next time you open the game" would be the app claiming a state
+    // it cannot prove.
+    _show(UpdateInstalled(null, sentence: 'نزلت أسئلة جديدة (${bank.version})$remainder'));
+    return true;
+  }
+
+  String _detailOf(IncrementalRun run) => <String>[
+    for (final MapEntry<String, String> entry in run.failures.entries) '${entry.key}: ${entry.value}',
+    for (final MapEntry<String, String> entry in run.failedImages.entries) 'img ${entry.key}: ${entry.value}',
+  ].join(' · ');
+
+  void _recordFailure(Object error) {
+    _show(UpdateFailed(
+      'ما قدرناش ننزّل الأسئلة الجديدة · بنلعب بالبنك اللي معانا',
+      kind: UpdateFailureKind.network,
+      detail: '$error',
+    ));
+  }
+
+  Future<void> _packPass(int generation) async {
+    final ContentCheck check = await checker.check();
       if (generation != _generation || _disposed) {
         return;
       }
@@ -91,11 +195,6 @@ class ContentUpdater extends ChangeNotifier {
           }
           await _install(manifest);
       }
-    } finally {
-      if (generation == _generation) {
-        _running = false;
-      }
-    }
   }
 
   Future<void> _install(ContentManifest manifest) async {
