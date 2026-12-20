@@ -95,6 +95,7 @@ UpdateController controller({
   Exception? downloadFailure,
   Directory? directory,
   ApkInstaller? installer,
+  UpdateRowStyle rowStyle = UpdateRowStyle.always,
 }) {
   final UpdateAsset asset = assetFor(download ?? payload);
   final String body =
@@ -116,9 +117,13 @@ UpdateController controller({
           : Stream<List<int>>.fromIterable(<List<int>>[download ?? payload]),
     ),
     installer: installer ?? _Installer(InstallOutcome.started),
+    rowStyle: rowStyle,
   );
 }
 
+/// Renders the row as variant B draws it - always present - because these cases
+/// are about how each state looks. Variant A hides the row when the app is
+/// current, and that rule has its own case below.
 Future<void> pumpSection(WidgetTester tester, UpdateController subject) async {
   await tester.pumpWidget(
     AppScope(
@@ -139,6 +144,51 @@ Future<void> pumpSection(WidgetTester tester, UpdateController subject) async {
 void main() {
   setUpAll(() async {
     await loadTestImages();
+  });
+
+  testWidgets('variant A draws nothing when the app is current', (WidgetTester tester) async {
+    final UpdateController subject = controller(
+      current: AppVersion.parse('0.1.3'),
+      manifest:
+          '{"version":"0.1.3","apks":{"arm64-v8a":{"url":"https://example.test/a.apk",'
+          '"sha256":"${'a' * 64}","bytes":1}}}',
+      rowStyle: UpdateRowStyle.onlyWhenThereIsNews,
+    );
+    addTearDown(subject.dispose);
+    await pumpSection(tester, subject);
+
+    expect(find.textContaining('0.1.3'), findsNothing, reason: 'the sheet is clean');
+    expect(find.text('تحقق من التحديثات'), findsNothing);
+
+    await subject.checkQuietly();
+    await tester.pumpAndSettle();
+
+    expect(subject.view, isA<UpdateCurrent>());
+    expect(
+      find.textContaining('أنت على آخر نسخة'),
+      findsNothing,
+      reason: 'variant A: a current app says nothing at all',
+    );
+  });
+
+  testWidgets('variant A still draws a check that failed', (WidgetTester tester) async {
+    final UpdateController subject = controller(
+      current: AppVersion.parse('0.1.2'),
+      manifestFailure: const ContentPackException('الشبكة قطعت'),
+      rowStyle: UpdateRowStyle.onlyWhenThereIsNews,
+    );
+    addTearDown(subject.dispose);
+    await pumpSection(tester, subject);
+
+    await subject.checkQuietly();
+    await tester.pumpAndSettle();
+
+    expect(subject.view, isA<UpdateFailed>());
+    expect(
+      find.textContaining('مش قادرين'),
+      findsOneWidget,
+      reason: 'the row has to be able to say it could not check',
+    );
   });
 
   testWidgets('the row starts by naming the version it is on', (WidgetTester tester) async {
@@ -388,6 +438,7 @@ void main() {
         manifest:
             '{"version":"0.1.3","apks":{"arm64-v8a":{"url":"https://example.test/a.apk",'
             '"sha256":"${'a' * 64}","bytes":1}}}',
+        rowStyle: UpdateRowStyle.onlyWhenThereIsNews,
       );
       addTearDown(hidden.dispose);
       await hidden.checkQuietly();

@@ -26,6 +26,12 @@ class UpdateSection extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (BuildContext context, Widget? _) {
+        // Variant A: a current app shows nothing. The decision lives on the
+        // controller so the screen cannot disagree with it, and it is a switch
+        // there rather than a condition here.
+        if (!controller.rowVisible) {
+          return const SizedBox.shrink();
+        }
         final UpdateView view = controller.view;
         final bool calm = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
         final Duration swap = calm ? Duration.zero : const Duration(milliseconds: 240);
