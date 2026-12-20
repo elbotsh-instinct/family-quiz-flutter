@@ -47,23 +47,22 @@ class DismissControl extends StatelessWidget {
       // child has to find this one.
       constraints: const BoxConstraints(minWidth: minimum, minHeight: minimum),
       padding: EdgeInsets.zero,
-      tooltip: tooltip,
+      // The tooltip is also the screen-reader label, so the control is named
+      // once: an outer Semantics label beside it made two «رجوع» nodes on the
+      // same screen and a test that tapped by label found both.
+      tooltip: tooltip ?? AppStrings.back,
       icon: Icon(icon, color: AppColors.creamMuted),
     );
-    return Semantics(
-      button: true,
-      label: tooltip ?? AppStrings.back,
-      child: variant == DismissVariant.chrome
-          ? Material(
-              color: AppColors.surface.withValues(alpha: 0.7),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                side: const BorderSide(color: AppColors.hairline),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(width: minimum, height: minimum, child: button),
-            )
-          : button,
-    );
+    return variant == DismissVariant.chrome
+        ? Material(
+            color: AppColors.surface.withValues(alpha: 0.7),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              side: const BorderSide(color: AppColors.hairline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(width: minimum, height: minimum, child: button),
+          )
+        : button;
   }
 }
