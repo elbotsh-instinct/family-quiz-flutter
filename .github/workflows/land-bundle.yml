@@ -1,0 +1,105 @@
+# TEMPORARY, 2026-12-20. Dispatch-only: there is NO push or pull_request trigger, because a commit to main must not be
+# able to run this. It pushes a git bundle's refs to a branch as a backup, so work that exists only in one clone stops
+# existing only there. It removes itself and the scratch branch it read from in the same run.
+#
+# It checks the bundle, then the tip and the tree before pushing, and it pushes to the named branch only. Nothing is
+# merged, nothing is built from it.
+name: land-bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      scratch_branch:
+        description: 'Branch holding the bundle file'
+        required: true
+        default: 'courier/engine-16'
+      bundle_path:
+        description: 'Path of the bundle inside that branch'
+        required: true
+        default: 'update-engine-e45563c-113e5cf-816cadc1.bundle'
+      ref_name:
+        description: 'The ref inside the bundle to push'
+        required: true
+        default: 'update/engine'
+      target_branch:
+        description: 'Branch name to create on the remote'
+        required: true
+        default: 'update/engine'
+      expect_tip:
+        description: 'The commit the pushed branch must point at'
+        required: true
+        default: '113e5cf6db5279e9adb1263c06d6793d56fc196f'
+      expect_tree:
+        description: 'The tree that commit must carry'
+        required: true
+        default: 'f1d615d56e322966f9e89ed215606abcf11e0ce0'
+
+permissions:
+  contents: write
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The bundle is thin and needs e45563c, which is in this branch's history, so check out the branch that has it.
+      - uses: actions/checkout@v4
+        with:
+          ref: phase2/final
+          fetch-depth: 0
+
+      - name: fetch the bundle from the scratch branch
+        run: |
+          set -euo pipefail
+          git fetch origin "${{ inputs.scratch_branch }}"
+          git show "origin/${{ inputs.scratch_branch }}:${{ inputs.bundle_path }}" > /tmp/u.bundle
+          echo "bundle is $(wc -c < /tmp/u.bundle) bytes"
+          git bundle list-heads /tmp/u.bundle
+          git bundle verify /tmp/u.bundle
+
+      - name: check the tip and the tree, then push the branch
+        run: |
+          set -euo pipefail
+          git fetch /tmp/u.bundle "refs/heads/${{ inputs.ref_name }}:refs/heads/${{ inputs.ref_name }}"
+          TIP=$(git rev-parse "refs/heads/${{ inputs.ref_name }}")
+          TREE=$(git rev-parse "refs/heads/${{ inputs.ref_name }}^{tree}")
+          echo "bundle tip:  $TIP"
+          echo "bundle tree: $TREE"
+          [ "$TIP" = "${{ inputs.expect_tip }}" ] || { echo "::error::the bundle tip is $TIP, not ${{ inputs.expect_tip }}. Nothing pushed."; exit 1; }
+          [ "$TREE" = "${{ inputs.expect_tree }}" ] || { echo "::error::the bundle tree is $TREE, not ${{ inputs.expect_tree }}. Nothing pushed."; exit 1; }
+          echo "commits in the bundle, newest first:"
+          git log --oneline -16 "refs/heads/${{ inputs.ref_name }}"
+          git push origin "refs/heads/${{ inputs.ref_name }}:refs/heads/${{ inputs.target_branch }}"
+
+      - name: check out main beside it, for the self-delete
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: mainrepo
+
+      - name: delete the scratch branch and this workflow, and say whether each worked
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "deleting the scratch branch ${{ inputs.scratch_branch }}"
+          if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${{ inputs.scratch_branch }}" >/dev/null 2>&1; then
+            echo "scratch branch deleted: YES"
+          else
+            echo "::warning::scratch branch deleted: NO - delete ${{ inputs.scratch_branch }} by hand"
+          fi
+          cd mainrepo
+          git config user.name "land-bundle"
+          git config user.email "land-bundle@users.noreply.github.com"
+          if git rm -q .github/workflows/land-bundle.yml; then
+            git commit -m "remove the temporary land-bundle workflow: it has done its job"
+            if git push origin main; then
+              echo "workflow removed from main: YES"
+            else
+              echo "::warning::workflow removed from main: NO - the commit did not push"
+            fi
+          else
+            echo "::warning::workflow removed from main: NO - the file was not there to remove"
+          fi
