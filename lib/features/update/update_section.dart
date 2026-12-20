@@ -1,6 +1,7 @@
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
+import 'package:family_quiz/features/update/content_updater.dart';
 import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,23 +17,57 @@ import 'package:material_ui/material_ui.dart';
 /// and hairline as a card - so an update does not look like a different app
 /// interrupting this one. Every string is Egyptian Arabic a family reads without
 /// translating.
+/// What the one update row shows, and where it came from.
+typedef UpdateRowChoice = ({UpdateView view, bool fromContent});
+
+/// Picks the row's one line out of the two updaters.
+///
+/// A pending app update wins over a content line: installing the app is the
+/// bigger ask, and stacking two notices in one card makes a person read two
+/// before doing one. When neither has anything to say there is no row at all.
+///
+/// This is a plain function rather than a closure inside the widget so a test
+/// can hold the exact object the row draws: the point of the merge is that a
+/// content pack and an app build are the same [UpdateView], not two vocabularies
+/// that happen to print similar words.
+@visibleForTesting
+UpdateRowChoice? selectUpdateRow({
+  required UpdateController app,
+  ContentUpdater? content,
+}) {
+  if (app.rowVisible) {
+    return (view: app.view, fromContent: false);
+  }
+  final UpdateView? contentView = content?.view;
+  if (contentView == null) {
+    return null;
+  }
+  return (view: contentView, fromContent: true);
+}
+
 class UpdateSection extends StatelessWidget {
-  const UpdateSection({super.key, required this.controller});
+  const UpdateSection({super.key, required this.controller, this.content});
 
   final UpdateController controller;
+
+  /// The content updater, when there is one. It speaks the same [UpdateView]
+  /// vocabulary as [controller], so the two draw one row and not two: an app
+  /// update and a content pack are the same question about different things.
+  final ContentUpdater? content;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge(<Listenable?>[controller, content]),
       builder: (BuildContext context, Widget? _) {
         // Variant A: a current app shows nothing. The decision lives on the
         // controller so the screen cannot disagree with it, and it is a switch
         // there rather than a condition here.
-        if (!controller.rowVisible) {
+        final UpdateRowChoice? shown = selectUpdateRow(app: controller, content: content);
+        if (shown == null) {
           return const SizedBox.shrink();
         }
-        final UpdateView view = controller.view;
+        final UpdateView view = shown.view;
         final bool calm = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
         final Duration swap = calm ? Duration.zero : const Duration(milliseconds: 240);
         return AnimatedSize(
@@ -48,8 +83,14 @@ class UpdateSection extends StatelessWidget {
               children: <Widget>[...previous, ?current],
             ),
             child: KeyedSubtree(
-              key: ValueKey<String>(view.phase.name),
-              child: _Body(view: view, controller: controller),
+              // The source is part of the identity: the same phase arriving from
+              // the other updater is a different thing to say.
+              key: ValueKey<String>('${shown.fromContent ? 'content' : 'app'}:${view.phase.name}'),
+              child: _Body(
+                view: view,
+                controller: controller,
+                content: shown.fromContent ? content : null,
+              ),
             ),
           ),
         );
@@ -59,18 +100,27 @@ class UpdateSection extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.view, required this.controller});
+  const _Body({required this.view, required this.controller, this.content});
 
   final UpdateView view;
   final UpdateController controller;
 
+  /// Set when [view] came from the content updater rather than the app's. The
+  /// card is the same; the header, the facts and the buttons are the app's, and
+  /// a content line has none of them.
+  final ContentUpdater? content;
+
   @override
   Widget build(BuildContext context) {
     final _Tone tone = _toneOf(view);
+    // The hint and the facts describe the app's own next step. A content line
+    // says its one sentence and offers its one button; the app's instructions
+    // under it would be instructions for the wrong thing.
+    final String? hint = content == null ? _hint(view) : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _Header(lastCheckAt: controller.lastCheckAt),
+        if (content == null) _Header(lastCheckAt: controller.lastCheckAt),
         const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
@@ -103,7 +153,7 @@ class _Body extends StatelessWidget {
                   ),
                 ],
               ),
-              if (_showsFacts(view)) ...<Widget>[
+              if (content == null && _showsFacts(view)) ...<Widget>[
                 const SizedBox(height: 10),
                 _Facts(view: view, offer: controller.offer),
               ],
@@ -111,7 +161,7 @@ class _Body extends StatelessWidget {
                 const SizedBox(height: 10),
                 _Progress(view: view),
               ],
-              if (_hint(view) case final String hint) ...<Widget>[
+              if (hint != null) ...<Widget>[
                 const SizedBox(height: 8),
                 Text(
                   hint,
@@ -125,7 +175,11 @@ class _Body extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: _buttons(view)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: content == null ? _buttons(view) : _contentButtons(view),
+        ),
       ],
     );
   }
@@ -206,6 +260,18 @@ class _Body extends StatelessWidget {
           _quiet('تحقق من التحديثات', controller.busy ? null : controller.check),
         ];
     }
+  }
+
+  /// A content line has one action at most. Nothing here pauses, installs or
+  /// checks the app: the app's own buttons belong to the app's own row.
+  List<Widget> _contentButtons(UpdateView view) {
+    final ContentUpdater source = content!;
+    return switch (view) {
+      UpdateFailed() => <Widget>[
+        _quiet('جرّب تاني', source.running ? null : source.run),
+      ],
+      _ => const <Widget>[],
+    };
   }
 
   Widget _primary(String label, VoidCallback action) =>

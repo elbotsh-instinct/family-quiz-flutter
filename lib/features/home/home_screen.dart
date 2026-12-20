@@ -38,7 +38,6 @@ import 'package:family_quiz/features/home/widgets/home_header.dart';
 import 'package:family_quiz/features/home/widgets/mode_band.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
-import 'package:family_quiz/features/update/content_row.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
 import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:family_quiz/features/update/update_section.dart';
@@ -276,7 +275,7 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _recheckContent() async {
     final ContentUpdater? updater = _content;
     final DateTime? last = _lastContentCheck;
-    final bool failed = updater?.view is ContentFailed;
+    final bool failed = updater?.view is UpdateFailed;
     if (!failed && last != null && DateTime.now().difference(last) < const Duration(minutes: 10)) {
       return;
     }
@@ -495,11 +494,7 @@ class _HomeScreenState extends State<HomeScreen>
                 const _SettingsSwitches(),
                 const SizedBox(height: AppSpacing.sm),
                 WhatsNewCard(controller: _updates),
-                UpdateSection(controller: _updates),
-                if (_content != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.md),
-                  ContentRow(controller: _content!),
-                ],
+                UpdateSection(controller: _updates, content: _content),
                 const SizedBox(height: AppSpacing.lg),
                 const OrnamentDivider(),
                 const SizedBox(height: AppSpacing.lg),

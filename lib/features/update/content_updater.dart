@@ -3,76 +3,8 @@ import 'dart:async';
 import 'package:family_quiz/core/content/content_checker.dart';
 import 'package:family_quiz/core/content/content_manifest.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
+import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// What the content row is showing.
-@immutable
-sealed class ContentView {
-  const ContentView();
-
-  String get message;
-
-  /// Only a visible state puts anything on screen. The row is in settings, not
-  /// over the game, so a failure may be visible: what must never happen is a
-  /// pack that failed to arrive and a screen that says nothing about it.
-  bool get visible;
-}
-
-class ContentQuiet extends ContentView {
-  const ContentQuiet();
-
-  @override
-  String get message => '';
-
-  @override
-  bool get visible => false;
-}
-
-class ContentDownloading extends ContentView {
-  const ContentDownloading({required this.received, required this.total});
-
-  final int received;
-  final int? total;
-
-  double? get fraction => total == null || total == 0 ? null : received / total!;
-
-  @override
-  String get message => total == null
-      ? 'بننزّل الأسئلة الجديدة · ${_mb(received)} ميجا'
-      : 'بننزّل الأسئلة الجديدة · ${_mb(received)} من ${_mb(total!)} ميجا';
-
-  @override
-  bool get visible => true;
-}
-
-/// The pack is installed. It is not the bank this session is playing: the bank
-/// is loaded once at boot, so the new questions arrive on the next launch and
-/// the row says exactly that instead of pretending the game changed.
-class ContentInstalled extends ContentView {
-  const ContentInstalled(this.version);
-
-  final String version;
-
-  @override
-  String get message => 'نزلت أسئلة جديدة ($version) · هتظهر لما تفتح اللعبة تاني';
-
-  @override
-  bool get visible => true;
-}
-
-class ContentFailed extends ContentView {
-  const ContentFailed(this.reason);
-
-  final String reason;
-
-  @override
-  String get message => 'ما قدرناش نفحص الأسئلة الجديدة · بنلعب بالبنك اللي معانا';
-
-  @override
-  bool get visible => true;
-}
-
-String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
 /// Checks for a newer content pack and installs it.
 ///
@@ -81,6 +13,12 @@ String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 /// bank's own line and a check that failed silently there is a person looking at
 /// an old bank with no way to know why. The row lives in settings and nowhere
 /// else, so recording the failure puts nothing in front of a player.
+///
+/// [view] is an [UpdateView] - the same object the app updater speaks. A content
+/// pack and an app build travel the same row, through the same visibility rule
+/// and the same failure line, because they are the same question ("is there
+/// something newer than what I have?") asked about two different things. Only
+/// the noun changes.
 class ContentUpdater extends ChangeNotifier {
   ContentUpdater({required this.checker, required this.store, this.activeRound});
 
@@ -94,7 +32,7 @@ class ContentUpdater extends ChangeNotifier {
   /// caller cannot get it wrong.
   final bool Function()? activeRound;
 
-  ContentView _view = const ContentQuiet();
+  UpdateView? _view;
   bool _disposed = false;
 
   /// One check at a time. The launch runs one and a person pressing "check" can
@@ -108,9 +46,12 @@ class ContentUpdater extends ChangeNotifier {
 
   bool get running => _running;
 
-  ContentView get view => _view;
+  /// What the content line says, or null when it says nothing. Quiet is the
+  /// absence of a view, not a view that renders empty: nothing to show and
+  /// nothing on screen are the same fact.
+  UpdateView? get view => _view;
 
-  void _show(ContentView view) {
+  void _show(UpdateView? view) {
     if (_disposed) {
       return;
     }
@@ -133,15 +74,19 @@ class ContentUpdater extends ChangeNotifier {
       switch (check) {
         case ContentCheckFailed(:final String reason):
           // Recorded, not announced: the row that reads it is in settings.
-          _show(ContentFailed(reason));
+          _show(UpdateFailed(
+            'ما قدرناش نفحص الأسئلة الجديدة · بنلعب بالبنك اللي معانا',
+            kind: UpdateFailureKind.network,
+            detail: reason,
+          ));
         case ContentUpToDate():
           // The one thing that clears a recorded failure.
-          _show(const ContentQuiet());
+          _show(null);
         case ContentAvailable(:final ContentManifest manifest):
           if (activeRound?.call() ?? false) {
             // Nothing is downloaded and nothing is activated: the pack waits
             // for the next launch, when no round is open.
-            _show(const ContentQuiet());
+            _show(null);
             return;
           }
           await _install(manifest);
@@ -155,7 +100,11 @@ class ContentUpdater extends ChangeNotifier {
 
   Future<void> _install(ContentManifest manifest) async {
     final int generation = _generation;
-    _show(ContentDownloading(received: 0, total: manifest.archive.bytes));
+    _show(UpdateDownloading(
+      received: 0,
+      total: manifest.archive.bytes,
+      label: 'بننزّل الأسئلة الجديدة',
+    ));
     try {
       await store.install(
         manifest,
@@ -163,15 +112,26 @@ class ContentUpdater extends ChangeNotifier {
           if (generation != _generation || _disposed) {
             return;
           }
-          _show(ContentDownloading(received: received, total: total ?? manifest.archive.bytes));
+          _show(UpdateDownloading(
+            received: received,
+            total: total ?? manifest.archive.bytes,
+            label: 'بننزّل الأسئلة الجديدة',
+          ));
         },
       );
       if (generation != _generation || _disposed) {
         return;
       }
-      _show(ContentInstalled(manifest.version));
+      _show(UpdateInstalled(
+        null,
+        sentence: 'نزلت أسئلة جديدة (${manifest.version}) · هتظهر لما تفتح اللعبة تاني',
+      ));
     } on Object catch (error) {
-      _show(ContentFailed('$error'));
+      _show(UpdateFailed(
+        'ما قدرناش ننزّل الأسئلة الجديدة · بنلعب بالبنك اللي معانا',
+        kind: UpdateFailureKind.network,
+        detail: '$error',
+      ));
     }
   }
 

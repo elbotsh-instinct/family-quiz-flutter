@@ -90,7 +90,12 @@ class UpdateDownloading extends UpdateView {
     this.restarted = false,
     this.bytesPerSecond,
     this.eta,
+    this.label,
   });
+
+  /// What is being downloaded, when it is not the app. One row draws both, so
+  /// the shape is shared and only the noun changes.
+  final String? label;
 
   final int received;
   final int total;
@@ -118,7 +123,7 @@ class UpdateDownloading extends UpdateView {
       ? 'السيرفر مش راضي يكمّل التحميل، فبنبدأ من الأول · '
             '${(received / (1024 * 1024)).toStringAsFixed(1)} من '
             '${(total / (1024 * 1024)).toStringAsFixed(1)} ميجا'
-      : 'بننزّل التحديث · ${(received / (1024 * 1024)).toStringAsFixed(1)} من '
+      : '${label ?? 'بننزّل التحديث'} · ${(received / (1024 * 1024)).toStringAsFixed(1)} من '
             '${(total / (1024 * 1024)).toStringAsFixed(1)} ميجا';
 }
 
@@ -197,15 +202,21 @@ class UpdateReady extends UpdateView {
 /// state exists so that "it worked" is something the app can prove rather than
 /// something it assumes.
 class UpdateInstalled extends UpdateView {
-  const UpdateInstalled(this.version);
+  const UpdateInstalled(this.version, {this.sentence});
 
-  final AppVersion version;
+  /// The app build that landed. Null when what landed was not the app; the
+  /// sentence then carries what did.
+  final AppVersion? version;
+
+  /// Said instead of the default line when the thing that finished was not the
+  /// app. One row draws both; the sentence belongs to whatever landed.
+  final String? sentence;
 
   @override
   UpdatePhase get phase => UpdatePhase.installed;
 
   @override
-  String get message => 'اللعبة بقت على النسخة $version · التحديث خلص';
+  String get message => sentence ?? 'اللعبة بقت على النسخة $version · التحديث خلص';
 }
 
 /// The installer refused to start. The file is kept so the retry is one tap.
@@ -252,10 +263,15 @@ class UpdateFailed extends UpdateView {
     this.corrupt = false,
     this.noSpace = false,
     this.kind = UpdateFailureKind.unknown,
+    this.detail,
   });
 
   @override
   final String message;
+
+  /// The technical reason behind [message], kept for tests and logs. Never
+  /// shown: the row says what happened in a family's words, not in a stack's.
+  final String? detail;
   final bool corrupt;
 
   /// The phone is out of room. The row offers the way forward that can work

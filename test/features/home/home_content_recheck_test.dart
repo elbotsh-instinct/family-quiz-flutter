@@ -12,6 +12,7 @@ import 'package:family_quiz/features/characters/seat_store.dart';
 import 'package:family_quiz/features/home/home_screen.dart';
 import 'package:family_quiz/features/quiz/quiz_resume.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
+import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,7 +79,7 @@ void main() {
     await tester.pumpWidget(homeWith(content));
     await tester.pump(const Duration(milliseconds: 100));
     expect(fetcher.fetches, 1, reason: 'the launch runs one check');
-    expect(content.view, isA<ContentFailed>());
+    expect(content.view, isA<UpdateFailed>());
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(milliseconds: 100));
@@ -97,7 +98,7 @@ void main() {
     await tester.pumpWidget(homeWith(content));
     await tester.pump(const Duration(milliseconds: 100));
     expect(fetcher.fetches, 1);
-    expect(content.view, isA<ContentQuiet>());
+    expect(content.view, isNull);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(milliseconds: 100));

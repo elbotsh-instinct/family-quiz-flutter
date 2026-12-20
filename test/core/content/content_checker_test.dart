@@ -8,6 +8,7 @@ import 'package:family_quiz/core/content/content_checker.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
 import 'package:family_quiz/core/content/content_version.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
+import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Fetcher implements ContentFetcher {
@@ -170,8 +171,9 @@ void main() {
 
       await subject.run();
 
-      expect(subject.view, isA<ContentInstalled>());
-      expect(subject.view.message, contains('هتظهر لما تفتح اللعبة تاني'));
+      expect(subject.view, isA<UpdateInstalled>());
+      expect(subject.view, isNotNull);
+      expect(subject.view!.message, contains('هتظهر لما تفتح اللعبة تاني'));
       expect(File('${temp.path}/content/v452/bank.json').existsSync(), isTrue);
     });
 
@@ -189,8 +191,8 @@ void main() {
 
       await subject.run();
 
-      expect(subject.view, isA<ContentFailed>());
-      expect(subject.view.message, contains('ما قدرناش نفحص'));
+      expect(subject.view, isA<UpdateFailed>());
+      expect(subject.view!.message, contains('ما قدرناش نفحص'));
     });
 
     test('a corrupt pack leaves nothing installed and says so in settings', () async {
@@ -205,7 +207,7 @@ void main() {
 
       // Nothing is installed and the pack is not activated, but the failure is
       // recorded: a corrupt pack that says nothing is a bank that never moves.
-      expect(subject.view, isA<ContentFailed>());
+      expect(subject.view, isA<UpdateFailed>());
       expect(Directory('${temp.path}/content/v452').existsSync(), isFalse);
     });
   });

@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:family_quiz/core/content/content_checker.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart';
 import 'package:family_quiz/features/update/content_updater.dart';
+import 'package:family_quiz/features/update/update_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The content pack is the second update system, and it must not be able to
@@ -82,7 +83,7 @@ void main() {
     await subject.run();
 
     expect(fetcher.fetches, 1, reason: 'only the manifest, never the pack');
-    expect(subject.view, isA<ContentQuiet>());
+    expect(subject.view, isNull);
     expect(Directory('${root.path}/content').existsSync(), isFalse);
   });
 
@@ -97,8 +98,9 @@ void main() {
 
     await subject.run();
 
-    expect(subject.view, isA<ContentInstalled>());
-    expect(subject.view.message, contains('v502'));
+    expect(subject.view, isA<UpdateInstalled>());
+      expect(subject.view, isNotNull);
+    expect(subject.view!.message, contains('v502'));
   });
 
   test('a failed check is recorded, so the settings row can say it', () async {
@@ -109,15 +111,15 @@ void main() {
     final ContentUpdater subject = updater(fetcher: broken);
     addTearDown(subject.dispose);
     await subject.run();
-    expect(subject.view, isA<ContentFailed>());
-    expect(subject.view.message, contains('ما قدرناش نفحص'));
+    expect(subject.view, isA<UpdateFailed>());
+    expect(subject.view!.message, contains('ما قدرناش نفحص'));
   });
 
   test('a check that gets an answer clears a recorded failure', () async {
     final ContentUpdater subject = updater(fetcher: _Body('{"version":"v502"'));
     addTearDown(subject.dispose);
     await subject.run();
-    expect(subject.view, isA<ContentFailed>());
+    expect(subject.view, isA<UpdateFailed>());
 
     // The same updater, a manifest that parses and matches the running bank: the
     // line has nothing left to say.
@@ -129,7 +131,7 @@ void main() {
     );
     addTearDown(healed.dispose);
     await healed.run();
-    expect(healed.view, isA<ContentQuiet>());
+    expect(healed.view, isNull);
   });
 
   test('an answer that arrives after the widget is gone changes nothing', () async {
@@ -141,7 +143,7 @@ void main() {
         '"sha256":"${'a' * 64}","bytes":1}}');
     await run;
 
-    expect(subject.view, isA<ContentQuiet>());
+    expect(subject.view, isNull);
   });
 }
 
