@@ -135,6 +135,11 @@ jobs:
           done
 
       - name: Refuse a versionCode that is not above the published one
+        # NOTE, and it has cost a run: the artifact upload sits AFTER this step,
+        # so a green "Build the release APKs" step does not mean there is a file
+        # to download. A dry run whose versionCode is not above the published one
+        # builds all four APKs, signs them, passes the signing check, then stops
+        # here and uploads nothing. Read this step before looking for the APK.
         # The one failure that reaches nobody: Android will not install an APK
         # whose versionCode is below the copy on the phone, and it says so with
         # "App not installed" and nothing else. v0.2.1 shipped at 25 over the
