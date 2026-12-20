@@ -1,0 +1,102 @@
+# TEMPORARY, 2026-12-20. Dispatch-only: there is NO push or pull_request trigger, because a commit to main must not be
+# able to run this. It applies one patch on one base commit, checks the tree the patch produces, pushes the result to
+# the branch named in the inputs, and then removes itself and the scratch branch it read the patch from.
+#
+# It stops before pushing if the patch does not apply cleanly or the tree is not the expected one. Nothing is merged
+# and nothing is built from it: the branch is where the work lives, and merging it is its own task.
+name: land-minigames
+
+on:
+  workflow_dispatch:
+    inputs:
+      scratch_branch:
+        description: 'Branch holding the patch file'
+        required: true
+        default: 'courier/minigames'
+      patch_path:
+        description: 'Path of the patch inside that branch'
+        required: true
+        default: 'minigames-wins-and-floor-be5fe9c7.patch'
+      base_sha:
+        description: 'The commit the patch applies to'
+        required: true
+        default: '5195819'
+      target_branch:
+        description: 'Branch name to create on the remote'
+        required: true
+        default: 'minigames-wins-and-floor'
+      expect_tree:
+        description: 'The tree the applied commit must produce'
+        required: true
+        default: 'ccf54169fc7aef234f39ef55efc07d0684a131e6'
+
+permissions:
+  contents: write
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_sha }}
+          fetch-depth: 0
+
+      - name: fetch the patch from the scratch branch
+        run: |
+          set -euo pipefail
+          git fetch origin "${{ inputs.scratch_branch }}"
+          git show "origin/${{ inputs.scratch_branch }}:${{ inputs.patch_path }}" > /tmp/mg.patch
+          echo "patch is $(wc -c < /tmp/mg.patch) bytes"
+          head -1 /tmp/mg.patch
+
+      - name: apply it, check the tree, push the branch
+        run: |
+          set -euo pipefail
+          git config user.name "land-minigames"
+          git config user.email "land-minigames@users.noreply.github.com"
+          if ! git am --3way /tmp/mg.patch; then
+            echo "::error::the patch did not apply cleanly on ${{ inputs.base_sha }}. Nothing pushed."
+            git am --abort || true
+            exit 1
+          fi
+          TREE=$(git rev-parse 'HEAD^{tree}')
+          echo "applied tip:  $(git rev-parse HEAD)"
+          echo "applied tree: $TREE"
+          [ "$TREE" = "${{ inputs.expect_tree }}" ] || { echo "::error::the tree is $TREE, not ${{ inputs.expect_tree }}. Nothing pushed."; exit 1; }
+          git log --oneline -2
+          git push origin "HEAD:refs/heads/${{ inputs.target_branch }}"
+
+      - name: check out main beside it, for the self-delete
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: mainrepo
+
+      - name: delete the scratch branch and this workflow, and say whether each worked
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "deleting the scratch branch ${{ inputs.scratch_branch }}"
+          if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${{ inputs.scratch_branch }}" >/dev/null 2>&1; then
+            echo "scratch branch deleted: YES"
+          else
+            echo "::warning::scratch branch deleted: NO - delete ${{ inputs.scratch_branch }} by hand"
+          fi
+          cd mainrepo
+          git config user.name "land-minigames"
+          git config user.email "land-minigames@users.noreply.github.com"
+          if git rm -q .github/workflows/land-minigames.yml; then
+            git commit -m "remove the temporary land-minigames workflow: it has done its job"
+            if git push origin main; then
+              echo "workflow removed from main: YES"
+            else
+              echo "::warning::workflow removed from main: NO - the commit did not push"
+            fi
+          else
+            echo "::warning::workflow removed from main: NO - the file was not there to remove"
+          fi
