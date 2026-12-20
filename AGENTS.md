@@ -65,6 +65,14 @@ Read `docs/UPDATE_SYSTEM.md` before touching anything under `lib/core/update` or
 - A partial download is kept on purpose. Only a file proven wrong is deleted.
 - The content pack is a separate system: one install at a time, never under an
   open round, and never a failure that reaches the screen nobody asked from.
+  The pack fetch is one GET with no range and starts over on the next attempt,
+  so the content failure line must not promise a resume; only the APK downloader
+  asks for ranges and keeps what it got.
+- The embedded bank's version is read from the tree, never from an APK:
+  `jq -r .version assets/bank/bank.json`. It is v529 at e45563c and at every tree
+  after it (it became v529 at 06f2871, "0.2.0 as delivered"). An APK reporting
+  v528 was built before that commit, so comparing an APK's bank version with a
+  branch's compares two artifacts rather than finding a fault.
 - `docs/UPDATE_TEST_MATRIX.md` maps the twenty-four scenarios to their tests and
   says which ones are simulated. The native seam in `MainActivity.kt` is not
   compiled on this machine; treat it as reviewed, not proven.
