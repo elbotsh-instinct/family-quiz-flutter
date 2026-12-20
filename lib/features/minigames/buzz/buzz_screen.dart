@@ -1,6 +1,6 @@
+
 import 'dart:async';
 import 'dart:math';
-
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -19,12 +19,18 @@ import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BuzzScreen extends StatefulWidget {
-  const BuzzScreen({super.key, required this.onExit, this.game, this.seatStore});
+  const BuzzScreen({super.key, required this.onExit,
+    this.onWinner, this.game, this.seatStore});
 
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A round handed in by a test, so a golden can be captured in a chosen state.
   final BuzzGame? game;
@@ -37,7 +43,10 @@ class BuzzScreen extends StatefulWidget {
   State<BuzzScreen> createState() => _BuzzScreenState();
 }
 
-class _BuzzScreenState extends State<BuzzScreen> {
+class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   List<CharacterId> _cast = kDefaultSeatCast;
 
   /// The two seats the family picked, so the tokens wear the characters they
@@ -312,6 +321,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == BuzzPhase.finished, seat: game.winner == null ? null : game.players.indexOf(game.winner!));
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final double plateMax = (constraints.maxHeight * 0.52).clamp(

@@ -1,5 +1,5 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -13,13 +13,19 @@ import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/who/who_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class WhoScreen extends StatefulWidget {
-  const WhoScreen({super.key, required this.onExit, this.game});
+  const WhoScreen({super.key, required this.onExit,
+    this.onWinner, this.game});
 
   /// Back to the mini-games menu.
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A game handed in by a test, so a golden can be captured in a chosen state.
   /// The screen disposes only the game it built itself: a game handed in belongs
@@ -31,7 +37,10 @@ class WhoScreen extends StatefulWidget {
   State<WhoScreen> createState() => _WhoScreenState();
 }
 
-class _WhoScreenState extends State<WhoScreen> {
+class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   /// This game's corner and its own colour, from the theme it is already inside.
   /// The olive accent measures 8.23 / 7.62 / 7.06 against the three surfaces this
   /// screen draws on, so it carries text as well as frames.
@@ -222,6 +231,7 @@ class _WhoScreenState extends State<WhoScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == WhoPhase.finished, seat: game.winner);
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter,

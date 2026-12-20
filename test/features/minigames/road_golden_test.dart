@@ -183,6 +183,15 @@ void main() {
         lessThanOrEqualTo(568),
         reason: 'the option «$choice» ends at ${rect.bottom} on a 568dp phone without a scroll',
       );
+      // A short phone gets the 48 floor, and 44 is the least a thumb can be
+      // asked to hit. Nothing asserted the height before: the row could have
+      // been squeezed to 30 and every assertion here would still have passed,
+      // because they only looked at where the row ended.
+      expect(
+        rect.height,
+        greaterThanOrEqualTo(44),
+        reason: 'the option «$choice» is ${rect.height} tall on a 568dp phone',
+      );
     }
   });
 
@@ -193,6 +202,16 @@ void main() {
     game.racers[1].at = 2;
     expect(game.chooseTier(Tier.medium), isTrue);
     await shoot(tester, game, 'road_question_android');
+    // The tall phone gets the 56 row; 44 is the floor that must never be
+    // crossed, so it is asserted here too and not only on the short one.
+    for (final String choice in game.choices) {
+      final Rect rect = tester.getRect(find.byKey(ValueKey<String>('road.choice.$choice')));
+      expect(
+        rect.height,
+        greaterThanOrEqualTo(44),
+        reason: 'the option «$choice» is ${rect.height} tall at 412x915',
+      );
+    }
   });
 
   testWidgets('road wrong verdict at 412x915', (WidgetTester tester) async {

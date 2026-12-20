@@ -1,5 +1,5 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -13,13 +13,19 @@ import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BusScreen extends StatefulWidget {
-  const BusScreen({super.key, required this.onExit, this.game});
+  const BusScreen({super.key, required this.onExit,
+    this.onWinner, this.game});
 
   /// Back to the mini-games menu.
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A game handed in by a test, so a golden can be captured in a chosen state.
   /// The screen disposes only the game it built itself.
@@ -33,7 +39,10 @@ class BusScreen extends StatefulWidget {
   State<BusScreen> createState() => _BusScreenState();
 }
 
-class _BusScreenState extends State<BusScreen> {
+class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   /// The sheet's own theme. Read from `kMiniThemes` by the id this screen hands
   /// to `MiniIntroReplay`, which is the theme that widget installs: a
   /// `MiniThemeScope.maybeOf(context)` here would look ABOVE the scope and return
@@ -302,6 +311,7 @@ class _BusScreenState extends State<BusScreen> {
       child: ListenableBuilder(
         listenable: game,
         builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == BusPhase.finished, seat: game.winner);
           return Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.gutter,
