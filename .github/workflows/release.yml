@@ -143,9 +143,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          # What it is, which ref, which commit: a later run is not a guessing
-          # game about which APK is which.
-          name: apks-${{ github.ref_name }}-${{ github.sha }}
+          # What it is, which run, which commit: a later run is not a guessing
+          # game about which APK is which. The ref is NOT in the name on purpose:
+          # this branch is phase2/final, and upload-artifact@v4 rejects any name
+          # holding a forward slash - which is exactly how run 50571151240 failed
+          # after building and signing all four APKs. The run number reaches the
+          # ref, so nothing is lost.
+          name: apks-${{ github.run_number }}-${{ github.sha }}
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -154,11 +158,12 @@ jobs:
           if-no-files-found: warn
 
       - name: Refuse a versionCode that is not above the published one
-        # NOTE, and it has cost a run: the artifact upload sits AFTER this step,
-        # so a green "Build the release APKs" step does not mean there is a file
-        # to download. A dry run whose versionCode is not above the published one
-        # builds all four APKs, signs them, passes the signing check, then stops
-        # here and uploads nothing. Read this step before looking for the APK.
+        # NOTE, and it has cost three runs: the artifact upload used to sit AFTER
+        # this step, so a red stop here meant no file to download even though all
+        # four APKs were built and signed. It now sits ABOVE this step, so a dry
+        # run whose versionCode is not above the published one still leaves an
+        # artifact behind. The upload can fail on its own, though - read its step
+        # before concluding the build produced nothing.
         # The one failure that reaches nobody: Android will not install an APK
         # whose versionCode is below the copy on the phone, and it says so with
         # "App not installed" and nothing else. v0.2.1 shipped at 25 over the
