@@ -6,6 +6,7 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart'
     show ContentFetcher, ContentPackException;
 import 'package:family_quiz/core/update/apk_installer.dart';
+import 'package:family_quiz/core/update/check_schedule.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
@@ -30,6 +31,28 @@ class _ManifestFetcher implements ContentFetcher {
     int? maxBytes,
   }) async {
     final Exception? fail = failure;
+    if (fail != null) {
+      throw fail;
+    }
+    return Uint8List.fromList(body.codeUnits);
+  }
+}
+
+/// A fetcher whose answer can change between calls, so a test can watch a
+/// failure be replaced by an answer on the same controller.
+class _SwitchableFetcher implements ContentFetcher {
+  _SwitchableFetcher(this.body);
+
+  final String body;
+  Exception? failing;
+
+  @override
+  Future<Uint8List> fetch(
+    Uri url, {
+    void Function(int received, int? total)? onProgress,
+    int? maxBytes,
+  }) async {
+    final Exception? fail = failing;
     if (fail != null) {
       throw fail;
     }
@@ -283,7 +306,7 @@ void main() {
       expect(subject.view.message, contains('0.1.3'));
     });
 
-    test('a network that is not there says nothing at launch', () async {
+    test('a network that is not there is said out loud, not swallowed', () async {
       final UpdateController subject = controller(
         current: AppVersion.parse('0.1.2'),
         manifestFailure: const ContentPackException('الشبكة قطعت'),
@@ -292,8 +315,102 @@ void main() {
 
       await subject.checkQuietly();
 
-      expect(subject.view, isA<UpdateIdle>());
-      expect(subject.view.message, isNot(contains('مش قادرين')));
+      // This case used to assert the opposite - that a failed check left the row
+      // at UpdateIdle and said nothing - which is exactly the defect he called
+      // out: a phone with no network looked identical to a phone that was
+      // current, and a family played last week's questions on a screen that
+      // looked fine. The expectation changed because the product did.
+      expect(subject.view, isA<UpdateFailed>());
+      expect(subject.view.message, contains('مش قادرين'));
+      expect(subject.rowVisible, isTrue, reason: 'the row has to be able to say it');
+      expect(subject.consecutiveFailures, 1);
+    });
+
+    test('the failure line goes away by itself on the first check that answers', () async {
+      final _SwitchableFetcher fetcher = _SwitchableFetcher(
+        '{"version":"0.1.3","apks":{"arm64-v8a":{"url":"https://example.test/app.apk",'
+        '"sha256":"${'a' * 64}","bytes":1}}}',
+      )..failing = const ContentPackException('الشبكة قطعت');
+      final UpdateController subject = UpdateController(
+        current: AppVersion.parse('0.1.3'),
+        checker: UpdateChecker(
+          fetcher: fetcher,
+          manifestUrl: Uri.parse('https://example.test/update.json'),
+          current: AppVersion.parse('0.1.3'),
+          abi: 'arm64-v8a',
+        ),
+        downloader: UpdateDownloader(
+          directory: () async => Directory.systemTemp.createTempSync('update-section'),
+          open: (Uri _) => const Stream<List<int>>.empty(),
+        ),
+        installer: _Installer(InstallOutcome.started),
+      );
+      addTearDown(subject.dispose);
+
+      await subject.checkQuietly();
+      expect(subject.rowVisible, isTrue, reason: 'the failure is on the row');
+
+      fetcher.failing = null;
+      await subject.checkQuietly(reason: CheckReason.asked);
+
+      expect(subject.view, isA<UpdateCurrent>());
+      expect(subject.consecutiveFailures, 0);
+      expect(
+        subject.rowVisible,
+        isFalse,
+        reason: 'variant A: a current app shows nothing, and the failure does not linger',
+      );
+    });
+
+    test('an update that is already offered wins over a failure line', () async {
+      final UpdateController subject = controller(current: AppVersion.parse('0.1.2'));
+      addTearDown(subject.dispose);
+      await subject.check();
+      expect(subject.view, isA<UpdateOffer>());
+
+      // A later automatic check fails, but the offer is not replaced by it and
+      // the row does not stack two messages.
+      final UpdateController failing = controller(
+        current: AppVersion.parse('0.1.2'),
+        manifestFailure: const ContentPackException('الشبكة قطعت'),
+      );
+      addTearDown(failing.dispose);
+      await failing.checkQuietly();
+
+      expect(failing.view, isA<UpdateFailed>());
+      expect(failing.rowVisible, isTrue);
+      expect(subject.view, isA<UpdateOffer>(), reason: 'the offer is untouched by the other run');
+    });
+
+    test('the row is furniture only when the style says so', () async {
+      final UpdateController hidden = controller(
+        current: AppVersion.parse('0.1.3'),
+        manifest:
+            '{"version":"0.1.3","apks":{"arm64-v8a":{"url":"https://example.test/a.apk",'
+            '"sha256":"${'a' * 64}","bytes":1}}}',
+      );
+      addTearDown(hidden.dispose);
+      await hidden.checkQuietly();
+      expect(hidden.view, isA<UpdateCurrent>());
+      expect(hidden.rowVisible, isFalse, reason: 'variant A hides a current app');
+
+      final UpdateController shown = controller(
+        current: AppVersion.parse('0.1.3'),
+        manifest:
+            '{"version":"0.1.3","apks":{"arm64-v8a":{"url":"https://example.test/a.apk",'
+            '"sha256":"${'a' * 64}","bytes":1}}}',
+      );
+      addTearDown(shown.dispose);
+      final UpdateController always = UpdateController(
+        current: shown.current,
+        checker: shown.checker,
+        downloader: shown.downloader,
+        installer: _Installer(InstallOutcome.started),
+        rowStyle: UpdateRowStyle.always,
+      );
+      addTearDown(always.dispose);
+      await always.checkQuietly();
+      expect(always.rowVisible, isTrue, reason: 'variant B keeps it, behind the same switch');
     });
 
     test('a quiet check never replaces an update that is already offered', () async {

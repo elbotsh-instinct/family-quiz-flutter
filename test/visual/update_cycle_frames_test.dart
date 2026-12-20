@@ -6,6 +6,7 @@ import 'package:family_quiz/app/app.dart';
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart' show ContentFetcher;
 import 'package:family_quiz/core/update/apk_installer.dart';
+import 'package:family_quiz/core/update/check_schedule.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
 import 'package:family_quiz/core/update/update_manifest.dart';
@@ -72,7 +73,7 @@ class _Shown extends UpdateController {
   DateTime? get lastCheckAt => DateTime(2026, 12, 17, 1, 40);
 
   @override
-  Future<void> checkQuietly() async {}
+  Future<void> checkQuietly({CheckReason reason = CheckReason.launch}) async {}
 }
 
 class _Dead implements ContentFetcher {

@@ -105,6 +105,15 @@ class _HomeScreenState extends State<HomeScreen>
 
   late final UpdateController _updates = widget.updates ?? _buildUpdateController();
 
+  /// The look-again clock while the app stays open.
+  ///
+  /// It ticks every minute and asks the controller whether a check is due,
+  /// rather than being a fifteen-minute timer: a periodic timer does not fire
+  /// while the process is suspended, so after a long background it would be late
+  /// by however long the phone slept. A short tick that asks a schedule is right
+  /// after a suspend and costs one comparison a minute.
+  Timer? _checkTick;
+
   UpdateController _buildUpdateController() {
     final AppVersion current = AppVersion.parse(AppInfo.version);
     return UpdateController(
@@ -227,6 +236,12 @@ class _HomeScreenState extends State<HomeScreen>
     // The install that was handed to Android last session is proven here, before
     // any check: a launch on the new build is the only proof there is.
     unawaited(_updates.confirmPendingInstall().then((_) => _updates.checkQuietly()));
+    // The app is open, and it stays open for hours: this is the line that makes
+    // it look again without waiting for the next process start.
+    _checkTick = Timer.periodic(
+      const Duration(minutes: 1),
+      (Timer _) => unawaited(_updates.tick()),
+    );
   }
 
   /// A newer pack is fetched quietly at launch. Nothing is said on the home
@@ -521,6 +536,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _checkTick?.cancel();
     _entrance.dispose();
     if (widget.updates == null) {
       _updates.dispose();

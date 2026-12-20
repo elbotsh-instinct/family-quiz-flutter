@@ -37,8 +37,8 @@ readyToInstall   -> awaitingPermission, installerOpened, failed, downloading, ca
 awaitingPermission -> readyToInstall, installerOpened, failed, cancelled, installed
 installerOpened  -> installed, readyToInstall, failed, cancelled
 installed        -> checking, upToDate, updateAvailable, idle
-failed           -> checking, downloading, updateAvailable, cancelled, idle
-cancelled        -> checking, downloading, updateAvailable, idle
+failed           -> checking, downloading, updateAvailable, upToDate, cancelled, idle
+cancelled        -> checking, downloading, updateAvailable, upToDate, idle
 ```
 
 Staying in the same phase is always allowed: a progress event that changes nothing

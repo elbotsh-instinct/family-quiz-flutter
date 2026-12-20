@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:family_quiz/core/update/apk_identity.dart';
 import 'package:family_quiz/core/update/apk_installer.dart';
+import 'package:family_quiz/core/update/check_schedule.dart';
 import 'package:family_quiz/core/update/download_control.dart';
 import 'package:family_quiz/core/update/update_checker.dart';
 import 'package:family_quiz/core/update/update_downloader.dart';
@@ -134,7 +135,8 @@ class UpdatePaused extends UpdateView {
   UpdatePhase get phase => UpdatePhase.paused;
 
   @override
-  String get message => 'التحميل واقف عند ${(received / (1024 * 1024)).toStringAsFixed(1)} '
+  String get message =>
+      'التحميل واقف عند ${(received / (1024 * 1024)).toStringAsFixed(1)} '
       'من ${(total / (1024 * 1024)).toStringAsFixed(1)} ميجا';
 }
 
@@ -144,6 +146,17 @@ class UpdatePaused extends UpdateView {
 /// file is still there and the button still has to work in all of them: a person
 /// who backs out of the installer, or who has to allow installs first, comes
 /// back to the same row and needs the same way forward.
+/// How the host shows the row. One switch, because the decision between the two
+/// is presentation and the engine underneath is identical.
+enum UpdateRowStyle {
+  /// The row appears when there is something to say: an update, a download in
+  /// flight, or a check that failed. Nothing when the app is current.
+  onlyWhenThereIsNews,
+
+  /// The row is always there, saying "up to date, last checked 9:12".
+  always,
+}
+
 enum InstallStep { waiting, started, needsPermission }
 
 class UpdateReady extends UpdateView {
@@ -288,6 +301,8 @@ class UpdateController extends ChangeNotifier {
     this.packageName = 'com.elbotsh.family_quiz',
     this.minCheckInterval = const Duration(minutes: 10),
     this.freeBytes,
+    this.schedule = const CheckSchedule(),
+    this.rowStyle = UpdateRowStyle.onlyWhenThereIsNews,
   }) {
     _view = UpdateIdle(current);
   }
@@ -314,6 +329,16 @@ class UpdateController extends ChangeNotifier {
   /// return from a game is a request nobody asked for.
   final Duration minCheckInterval;
 
+  /// When a check may run: the launch, the resume, the periodic look while the
+  /// app stays open, and the retry after a failure. The rule lives in one place
+  /// so the screen cannot disagree with it.
+  final CheckSchedule schedule;
+
+  /// Whether the row is furniture. [UpdateRowStyle.onlyWhenThereIsNews] hides it
+  /// when the app is current, and still shows it when a check failed: an app
+  /// that cannot tell you whether it is current has to say so.
+  final UpdateRowStyle rowStyle;
+
   /// Room left on the phone, from the platform. Null means the download runs
   /// without the check, which is what a build with no probe gets.
   final Future<int?> Function(Directory folder)? freeBytes;
@@ -334,6 +359,18 @@ class UpdateController extends ChangeNotifier {
   int _generation = 0;
 
   DateTime? _lastCheckAt;
+
+  /// The last check that actually answered. Shown beside a failure, because
+  /// "could not check" is only useful next to "last time it worked was 9:12".
+  DateTime? _lastGoodCheckAt;
+
+  /// Automatic checks that failed in a row. Drives the retry gap: a failure is
+  /// retried sooner than a success is repeated, and repeated failures back off.
+  int _failures = 0;
+
+  /// Whether the newest check failed and nothing has replaced it. This is what
+  /// keeps a failure on the row instead of swallowing it.
+  bool _lastCheckFailed = false;
 
   /// What to show once, after an install that was proven.
   WhatsNew? _whatsNew;
@@ -410,8 +447,9 @@ class UpdateController extends ChangeNotifier {
 
   /// The check's failure class, in the words the panel uses for recovery.
   static UpdateFailureKind _kindOf(UpdateCheckFailure kind) => switch (kind) {
-    UpdateCheckFailure.offline || UpdateCheckFailure.timeout || UpdateCheckFailure.server =>
-      UpdateFailureKind.network,
+    UpdateCheckFailure.offline ||
+    UpdateCheckFailure.timeout ||
+    UpdateCheckFailure.server => UpdateFailureKind.network,
     UpdateCheckFailure.notFound => UpdateFailureKind.network,
     UpdateCheckFailure.badManifest => UpdateFailureKind.manifest,
     UpdateCheckFailure.unsupportedDevice => UpdateFailureKind.incompatible,
@@ -469,12 +507,12 @@ class UpdateController extends ChangeNotifier {
   /// launch for a check nobody asked for is noise, and the button is still there
   /// for a check they did ask for. A check that answered within
   /// [minCheckInterval] is not repeated.
-  Future<void> checkQuietly() async {
+  Future<void> checkQuietly({CheckReason reason = CheckReason.launch}) async {
     if (busy || _view is UpdateReady || _view is UpdateInstallFailed || _view is UpdateOffer) {
       return;
     }
-    final DateTime? last = _lastCheckAt;
-    if (last != null && clock.now().difference(last) < minCheckInterval) {
+    final DateTime now = clock.now();
+    if (!schedule.due(reason, now: now, lastCheckAt: _lastCheckAt, failures: _failures)) {
       return;
     }
     final int generation = ++_generation;
@@ -490,14 +528,53 @@ class UpdateController extends ChangeNotifier {
     switch (result) {
       // A verdict that was actually checked, so it may be stated.
       case UpdateUpToDate():
+        _lastCheckFailed = false;
+        _failures = 0;
+        _lastGoodCheckAt = clock.now();
         _show(UpdateCurrent(result.current));
       case UpdateAvailable():
+        _lastCheckFailed = false;
+        _failures = 0;
+        _lastGoodCheckAt = clock.now();
         _show(UpdateOffer(result));
-      // A check nobody asked for that failed says nothing at all.
+      // A check that failed is said out loud, whether or not anybody asked for
+      // it. This used to be `break`: a phone with no network looked exactly like
+      // a phone that was current, which is how a family ends up playing last
+      // week's questions while the screen looks fine.
       case UpdateCheckFailed():
-        break;
+        _failures += 1;
+        _lastCheckFailed = true;
+        _show(UpdateFailed(result.message, kind: _kindOf(result.kind)));
     }
   }
+
+  /// The periodic look while the app stays open. The screen owns the timer; this
+  /// owns whether a check is due, so a timer that fires every minute costs
+  /// nothing and a timer that fires late still checks.
+  Future<void> tick() => checkQuietly(reason: CheckReason.whileOpen);
+
+  /// Whether the row should be on the screen at all.
+  ///
+  /// With [UpdateRowStyle.onlyWhenThereIsNews] a current app shows nothing, which
+  /// is the decision taken for this build. A failed automatic check is not
+  /// furniture: it stays until a check succeeds, and it never covers an update
+  /// that is already offered.
+  bool get rowVisible {
+    if (rowStyle == UpdateRowStyle.always) {
+      return true;
+    }
+    return switch (_view) {
+      UpdateIdle() || UpdateCurrent() => _lastCheckFailed,
+      _ => true,
+    };
+  }
+
+  /// The last check that answered, or null when none has. Paired with the
+  /// failure line so a person reads "could not check" next to "last worked".
+  DateTime? get lastGoodCheckAt => _lastGoodCheckAt;
+
+  /// How many automatic checks in a row have failed.
+  int get consecutiveFailures => _failures;
 
   /// Starts, or continues, the download of the offered release.
   Future<void> download() async {
@@ -828,8 +905,7 @@ class UpdateController extends ChangeNotifier {
       final bool running = pending.version == current;
       final bool superseded =
           pending.version.compareTo(current) < 0 || pending.build < currentBuild;
-      final bool stale =
-          clock.now().toUtc().difference(pending.requestedAt) > pendingInstallMaxAge;
+      final bool stale = clock.now().toUtc().difference(pending.requestedAt) > pendingInstallMaxAge;
       if (running) {
         final ReleaseNotes? notes = ReleaseNotes.fromJsonString(pending.notes);
         record = record.copyWith(
@@ -884,6 +960,10 @@ class UpdateController extends ChangeNotifier {
   /// "press install" instead of still asking for a permission that is now
   /// granted.
   Future<void> onResumed() async {
+    // Coming back to the app is the moment to look again: a phone that was in a
+    // pocket for an hour has no idea what was published meanwhile, and waiting
+    // for the next process start is the defect this replaces.
+    unawaited(checkQuietly(reason: CheckReason.resumed));
     final UpdateView view = _view;
     if (view is! UpdateReady || view.step != InstallStep.needsPermission) {
       return;

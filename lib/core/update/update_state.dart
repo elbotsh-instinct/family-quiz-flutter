@@ -156,6 +156,12 @@ const Map<UpdatePhase, Set<UpdatePhase>> kUpdateTransitions = <UpdatePhase, Set<
     UpdatePhase.checking,
     UpdatePhase.downloading,
     UpdatePhase.updateAvailable,
+    // A check that answers after a failure has to be able to say "you are
+    // current". Without this the row could never leave `failed` on a quiet
+    // check - the check runs, the answer is up to date, and the transition is
+    // refused - which is a trap the old code hid by never entering `failed` at
+    // all on the automatic path.
+    UpdatePhase.upToDate,
     UpdatePhase.cancelled,
     UpdatePhase.idle,
   },
@@ -163,6 +169,9 @@ const Map<UpdatePhase, Set<UpdatePhase>> kUpdateTransitions = <UpdatePhase, Set<
     UpdatePhase.checking,
     UpdatePhase.downloading,
     UpdatePhase.updateAvailable,
+    // Same reason as `failed`: a cancelled download followed by a quiet check
+    // that answers has to be able to say the phone is current.
+    UpdatePhase.upToDate,
     UpdatePhase.idle,
   },
 };
