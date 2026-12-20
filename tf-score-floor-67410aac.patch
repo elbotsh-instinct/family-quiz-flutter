@@ -1,0 +1,125 @@
+From df5203b09bab98dbd6caad29d0298b3b402162c8 Mon Sep 17 00:00:00 2001
+From: Elbotsh Instinct <elbotshsinstinct@gmail.com>
+Date: Sun, 20 Dec 2026 19:29:00 +0200
+Subject: [PATCH] feat(minigames): a wrong answer costs a point where there is
+ one, and never below zero
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+«صح أو غلط بالسرعة» kept a score that could go negative, so a family playing with
+kids could end a round on -2 and the end card would print it. A wrong tap still
+costs a point where the team has one, so the tension is unchanged, but the total
+floors at zero. With the floor, a round in which neither team scored is level,
+and level is a draw: nobody wins by being less bad. _finish already drew on equal
+scores, so that follows from the floor rather than being a second rule.
+
+Change note, file:line.
+
+lib/features/minigames/tf/tf_game.dart
+  30-33  TfPlayer.score doc and field: -1 per wrong tap, never below zero
+  112    players[player].score = max(0, players[player].score - 1)
+  147    _finish, unchanged: equal scores are a draw
+
+test/features/minigames/tf_game_test.dart
+  60, 64  the two wrong-tap assertions now expect 0 instead of -1
+  74, 75  both players wrong: both at 0 instead of -1
+  78      new: a team wrong on every statement ends at 0, not -3
+  92      new: a round nobody scored is a draw, not a win for the less bad team
+
+Proved both ways: with the floor removed (score-- put back) the two wrong-tap
+tests and the new floor test go red with 'Expected: <0> Actual: <-1>'; with it,
+the whole minigames chunk is 250 passed, 0 failed, 0 skipped, 43 goldens, and the
+tf goldens are unchanged because none of them drew a negative score.
+---
+ lib/features/minigames/tf/tf_game.dart    |  9 ++++--
+ test/features/minigames/tf_game_test.dart | 36 ++++++++++++++++++++---
+ 2 files changed, 39 insertions(+), 6 deletions(-)
+
+diff --git a/lib/features/minigames/tf/tf_game.dart b/lib/features/minigames/tf/tf_game.dart
+index ae73493..b40552f 100644
+--- a/lib/features/minigames/tf/tf_game.dart
++++ b/lib/features/minigames/tf/tf_game.dart
+@@ -27,7 +27,9 @@ class TfPlayer {
+   final String name;
+   final CharacterId character;
+ 
+-  /// Points: +1 for the first right answer on a statement, -1 for a wrong tap.
++  /// Points: +1 for the first right answer on a statement, -1 for a wrong tap,
++  /// and never below zero. A family game does not print a negative score at a
++  /// child, so a wrong tap costs a point only where there is one to lose.
+   int score = 0;
+ }
+ 
+@@ -104,7 +106,10 @@ class TfGame extends ChangeNotifier {
+       bothWrong = false;
+       phase = TfPhase.reveal;
+     } else {
+-      players[player].score--;
++      // The point comes off where there is one, and the total floors at zero.
++      // A round in which nobody scored is therefore level, and level is a draw:
++      // nobody wins by being less bad.
++      players[player].score = max(0, players[player].score - 1);
+       locked[player] = true;
+       if (locked.every((bool l) => l)) {
+         revealPlayer = null;
+diff --git a/test/features/minigames/tf_game_test.dart b/test/features/minigames/tf_game_test.dart
+index 48ef7e7..eae230a 100644
+--- a/test/features/minigames/tf_game_test.dart
++++ b/test/features/minigames/tf_game_test.dart
+@@ -57,11 +57,11 @@ void main() {
+     final TfGame game = newGame()..start();
+     final bool? right = game.answer(0, !game.statement.isTrue);
+     expect(right, isFalse);
+-    expect(game.players[0].score, -1);
++    expect(game.players[0].score, 0, reason: 'a wrong tap floors at zero');
+     expect(game.locked[0], isTrue);
+     expect(game.phase, TfPhase.play, reason: 'the other player still gets a go');
+     expect(game.answer(0, game.statement.isTrue), isNull, reason: 'a locked player is out');
+-    expect(game.players[0].score, -1);
++    expect(game.players[0].score, 0, reason: 'the lock holds and the score still floors at zero');
+   });
+ 
+   test('both players wrong reveals the answer and opens the verdict', () {
+@@ -71,8 +71,36 @@ void main() {
+     expect(game.phase, TfPhase.reveal);
+     expect(game.bothWrong, isTrue);
+     expect(game.revealPlayer, isNull);
+-    expect(game.players[0].score, -1);
+-    expect(game.players[1].score, -1);
++    expect(game.players[0].score, 0);
++    expect(game.players[1].score, 0);
++  });
++
++  test('a team wrong on every statement ends at zero, not at minus three', () {
++    final TfGame game = newGame()..start();
++    for (int i = 0; i < 3; i++) {
++      expect(game.answer(0, !game.statement.isTrue), isFalse);
++      // The other team answers to close the statement: a statement only opens
++      // its verdict when the answer is known.
++      expect(game.answer(1, game.statement.isTrue), isTrue);
++      game.settle();
++    }
++    expect(game.phase, TfPhase.finished);
++    expect(game.players[0].score, 0, reason: 'three wrong answers used to print -3 on the end card');
++    expect(game.players[1].score, 3, reason: 'the other team answered all three');
++  });
++
++  test('a round nobody scored is a draw, not a win for the less bad team', () {
++    final TfGame game = newGame()..start();
++    for (int i = 0; i < 3; i++) {
++      game.answer(0, !game.statement.isTrue);
++      game.answer(1, !game.statement.isTrue);
++      expect(game.bothWrong, isTrue, reason: 'both teams have to be wrong for this round to be level');
++      game.settle();
++    }
++    expect(game.phase, TfPhase.finished);
++    expect(game.players[0].score, 0);
++    expect(game.players[1].score, 0);
++    expect(game.winner, isNull, reason: 'nobody should win a round by being less bad');
+   });
+ 
+   test('settling moves to the next statement and clears the locks', () {
+-- 
+2.34.1
+
