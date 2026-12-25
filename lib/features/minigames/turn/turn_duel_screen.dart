@@ -506,8 +506,14 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // moves inside the plate, where the plate-fill check cannot see it,
             // and the screen has the same fault one level down.
             final double zonePad = tight ? AppSpacing.sm : AppSpacing.md;
-            final double zoneControls = tight ? 58 : 70;
-            final double zoneName = (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3;
+            // Both of these are text: the name is a line and the controls are two
+            // buttons, and at 2.0 both are twice the height they are at 1.0. An
+            // estimate that ignores the scale is what made the fixed bar overflow
+            // its half on the short phone.
+            final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0);
+            final double zoneControls = (tight ? 58.0 : 70.0) * scale;
+            final double zoneName =
+                (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3 * scale;
             final double zoneContent = zonePad * 2 + zoneName + AppSpacing.sm + zoneControls;
             // 1.3x content is 76.9% fill, which is the plate rule's floor plus a
             // little headroom. It has a consequence worth knowing before anyone
@@ -1047,7 +1053,14 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
           SizedBox(
             // A short phone gives the controls a shorter band rather than
             // pushing the far player's half past the bottom of the screen.
-            height: MediaQuery.sizeOf(context).height < 620 ? 58 : 70,
+            // The band follows the reader's text scale: the two buttons in it
+            // hold text, and a fixed 58 or 70 held that text to a band that did
+            // not grow with it - 11px of overflow at 320x568 once the scale
+            // reached 2.0. The multiplier is 1 up to 1.3, where the labels still
+            // fit the design height, and grows past it: the bar is the same 58/70
+            // at 1.0 and 1.3 it always was, and no golden at either scale moves.
+            height: (MediaQuery.sizeOf(context).height < 620 ? 58.0 : 70.0) *
+                (MediaQuery.textScalerOf(context).scale(1) / 1.3).clamp(1.0, 2.0),
             child: Center(
               child: onTurn
                   ? Row(
