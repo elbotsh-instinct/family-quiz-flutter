@@ -572,7 +572,13 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             final Widget prompt = _promptPlate(
               game,
               chain: chain,
-              room: room.maxHeight,
+              // The room the plate may use is a CEILING, never a source: the
+              // plate's height is its content's height. Handed the whole play
+              // area it measured its words against 875px and returned a 432px box
+              // inside a 403px plate - the box it was given was unbounded and the
+              // number it fell back to was not its own constraint.
+              room: (room.maxHeight - clockRow - (gap * 4 + 64 + zoneHeight * 2 + 82 + 40))
+                  .clamp(120.0, room.maxHeight),
               width: promptW,
               // The letter is width-bound: with the clock out of the row the
               // ceiling is the width rule, which would let a single glyph take
@@ -631,17 +637,20 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
                       ),
                     )
                   else
-                    Expanded(
-                      child: MiniEnterItem(
-                        index: 0,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            clock,
-                            SizedBox(height: gap),
-                            Expanded(child: prompt),
-                          ],
-                        ),
+                    // Not Expanded: a plate stretched to fill a share is a plate
+                    // with a band of nothing under its words, and no guard that
+                    // counts surfaces can see it. The plate is its words plus its
+                    // padding, and the slack goes to the top of the column.
+                    MiniEnterItem(
+                      index: 0,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          clock,
+                          SizedBox(height: gap),
+                          prompt,
+                        ],
                       ),
                     ),
                   if (chain) ...<Widget>[
@@ -723,7 +732,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
                 : AppTypography.textTheme.headlineMedium!;
             // The band the plate sits in: the plate hugs its words, so this is the
             // ceiling the words may grow to.
-            final double bandH = box.maxHeight.isFinite ? box.maxHeight : room;
+            final double bandH = box.maxHeight.isFinite && box.maxHeight < room
+                ? box.maxHeight
+                : room;
             final double turnSize = (bandH * 0.13).clamp(22.0, 64.0);
             // The room the words may take: all of it for a single letter, and what
             // the turn line leaves for a category.
