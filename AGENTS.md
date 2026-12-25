@@ -19,6 +19,14 @@ Use the Flutter version in .fvmrc. The UI imports material_ui. Follow the SDK an
 5. Review Arabic at 320 and 412 logical pixels, including long names, large text, mute, background and resume, rapid taps, exit and replay. Exercise a failed reveal and a safe rung. Review generated screenshots before accepting any new baselines. Linux and Windows can rasterize fonts differently.
 6. Keep pubspec.yaml and lib/core/app_info.dart in sync. Report device-only checks separately from simulated widget tests.
 
+## The gate
+
+`tool/verify.sh` is the only number that counts. It runs the suite in labelled chunks and refuses a green when a chunk ran nothing, when a chunk did not finish, when a test file belongs to no chunk, when no golden case ran, and when anything is skipped for a reason other than the `live` tag. A flat `flutter test` can go green on a suite that quietly lost a chunk.
+
+A gate that only runs on a pull request means a branch that is pushed and never opened as one is never checked. That is how a deterministic red - a pending-install test in `test/features/update` that was measuring the calendar - sat on the release branch with nothing saying so. `.github/workflows/test.yml` now runs on every pushed branch except `phase2/final`, and its Test step is `tool/verify.sh`, so green means the same thing there as it does on a laptop.
+
+Two rules that came out of that: every test file must be claimed by a chunk, or `verify.sh` stops before running anything (four files under `test/performance` were in no chunk, so it never reached the suite); and a test that seeds a fixed date and asserts the record survives needs `withClock(Clock.fixed(...))` with it, or it ages into the staleness rule and goes red with no commit in between.
+
 ## Focused checks
 
     flutter test test/core/game_timer_test.dart test/core/audio/sound_service_test.dart test/core/round_review_test.dart

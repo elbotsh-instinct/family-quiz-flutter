@@ -59,3 +59,35 @@ jobs:
           path: build/motion_frames
           if-no-files-found: ignore
           retention-days: 7
+
+  # The Phase 2 audit renders every surface at every size and writes the PNGs
+  # under build/audit/before/. It is tagged `audit` and skipped by the suite, so
+  # without this job it is a test that never runs anywhere - the same defect the
+  # `capture` job above exists to prevent. It is 29 cases and 43 seconds on a
+  # laptop, so it can run on every push rather than on request.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Render every surface at every size
+        run: flutter test --run-skipped -t audit test/visual/audit_capture_test.dart --reporter expanded
+
+      - name: Keep the renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-renders
+          path: build/audit/before
+          if-no-files-found: warn
+          retention-days: 7
