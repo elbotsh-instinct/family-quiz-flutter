@@ -1,0 +1,65 @@
+name: land-held
+# Temporary. Lands three prepared changes as branches, never on phase2/final.
+# Added through the web editor on Dec 25 and removed by hand after it is green.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: push the three branches
+        run: |
+          set -euo pipefail
+          git config user.name "instinct-lane"
+          git config user.email "instinct-lane@users.noreply.github.com"
+          base=719c67aa8182378bad4a87496a077274541352de
+
+          printf '%s' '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' | base64 -d | gunzip > /tmp/01.patch
+          printf '%s' 'H4sIAJE/LmsC/61a63LbRrL+j6foklyHVIkALyJ1oVdeK7HsuJI4LkvaU6cUrTgEBuSsQACLAUQxtvfZt7tnAAIUJTu7R+WiSWDQ09OXr294myUL6IdB3x8dhIdhr384Gg0OBgf+ycFxeNw/GU79waEcBOGRPOzBr0kMFzKF/hH0emP+B4Ner++8RTJjOI+mSa7n8D7WuYr9HP4izRWt7JXXs4VQkecni1fOG5HLMbzNVAcGI3gjfSQ1OIR+fzw8Gg+HsN9D0s5FMf2H9PMxXH88u/zxpxvwVTuXOt8bQz6XMEMikBWxBmRN3stsBWmh5zKAaSZif94BEQegclDagTxJoi6uUeHK03PHITreahHhTSYmYhGt/pAuPuLSPUPdEhBRJkWwAvmgdC6Dl7Cci5xuRMK/w/2WQjsC8kzNZjLjh4gk/pznEBeLqcw8eJ8DckWspkUU3WbynwVtQ4vxmoCFiAsRQaB0KnJk3tEJXjUnQXK4H+5SHpCeiunIkKQypgsaFxNhKAnTarPEn0vi0nGRbYXE8MTzZAl0ym4oRV5kUneLNKADa9wnkLnMFirGsypfRNEKaTKT6VxoOeiGCmXlLFU+hzjJ5yqe4WMr/i/xHIdYpD1EEOBjYZJZ3dijyAdfpnmDVscylslI4lVWixW5My1UFGgjU2RYe/AJr7tJjGzhCacSN0BT8pM4l3Gux0CPdZAx0NLPZK75+51c6RwXdpySY5aoL0gb00jpOTJ+iTq7JNGhjlM6QYxS8rpNywEyZ9wCkhAlHkZIJYyKHCXG/HmwtjFrWcyqsQK7a1Iwp2g/IXqExtNLsgB/XsR3bCSWyU7jjhOogO5ASKqZVzfZWkMVSRRGlMQz3DWhM/NDdhX+nCVRgN+QPPuFY56OV0YcyKu+U2lqNSZIjBpVjowYtmM+Sy6IPB1iLu4lLSviGK2bhJdJNJ88K3w0KDTkUD1IjRJeSGBTUXkHGfRFoeVaRiSLyJyKCaaZQj2iOTszJBdvGh1pXJF+kiQYoz2zCacyQ5bRfXzJRq/i2unRidabofsy8ZzP4id4R8yk8Q8HrC3xkUgkAhC6ZihWo9f3uUbRFBmLGg0SVyZZgFyhabNlQnvQw/NqySaH9AJ5r3zJ9ody22MbpsfIrFKR5WRChpFMrrVlHEGgzQ+Oel55yHulER26oghUfuuLlJz2lhkLiBKZmkDwCWDCSya8WanR6Yr2QY50gQIwsFj6AZkbIVy8QoPIJOMUUhucmKPw2uEBOVMSB5oEinQsA+yodJpMxoHMWDcNKOan76RMjSd8/PBO04mYDUTANMkIW6NkSVphdo23kAlOInUvJy+JJm3By/QWI0R2SjOEtnmoAxPLIX01AjHiR0RDiDRex3Yer6yJ0+Zoxmfvzj9cXniLAM+EegnMjlmBZsDy4Z+xfCDoj8myGXEFRYlxzdKM6zsUQzoWmF0LzAa6OLqw4WloQBI+ucB9ojKWdaw4SdcOe/miQH83rk6eLkrTYfMyaMCUtJQEnOyIATC6x/VLjh8l/l3pnKgX13XAm+HPYtpdJtldSBLv1nX9BQ4GsP/E37aHqyiLf19gePjkw/tu9efAWgnb/r4AHEO5JYNz3Z68dFVf2q/4JcIbUP4kYVw6sn7uI/TNSA0nPYJ+meUqiXV7f68D/UN08UiaC+6egwAdhuC6M/Kn7vOSnD5/31HoUA8gxHQ4kr7nTYfiMJiOoN/rHQ6HpKpv7eDgMb65y+vX4I5OOgewT58jwN//SKZ67NSkgtnIfAwchruLhA57G2aI6rq+SIVunLgsMRdBMg4wus1ixLX6IozGGKKRgBuIFca/I2ff2QfYBQq8HwnmYQDsrRWgGNvXRRYKRHc0antB/WFys2WGml+DiyFX0LOWYybXNcjeLcHtm1BZAiWCHVMkH0kK8it8GiVkksqGt5lUi7PREkvBNbQoBAYyxEyWQYEpVgDF5MQUY5HJLjl6pxlSi/NvgDHnjYZchNSSlMOdMmkNcrKBxZlYx3K8Y+HIIwIsiDF9Az4CYtQYiimmKYWLGQ5BD9/L1UKiHFxMDgu8OoaDnrlBGZO2BADPjUEe7wqffaPLOIfPvb4fGpXXF+limmiVJ12bRrnmqdf3g3IlsPzH659Qplwunk4rYvbAG/W8g/oSctxYRrhBLqaRbNwSyBHWEFkh6/zEqKgxppc6ie5JYykZYewrqdcPo3TGVcKHqSPMZL6NBpvgM9b7BEW2J9fFa25pkW5ufeJ78gB8lFGQNn9I0VwQ5h9x9zMGZBPWjJeteVEhKi1aone299ZXm8os0ijBBBx3U3gso9Mn9WQ2ZG7dR7s1saXuqfU1W6BlKbK4vuQxsHwDiauwNH3mpsXg45487g/6iMFTfzQdBN/C4OrxpwC4WkDoe9jBmHjY6Q8Je4202N3QQxmFy8duy7qQr9YryLFBgLOyvkK8oOQiMJmUChETFtImGKZA1VX17MEVys3kcIxtJGZDr1arllChny5W4Zli1dD7TypWchnM+6BZuBp6T1avW2rVCr8RmRPM2jAz4poHAfayBGRbe9akGMkQ09kir6qWLeUpbJannEntAx/deoKhiNZrImINJVt1JlsOOJBS4a0J0kwQbpa1bDEHRxSp94ejzvBoS8BuwIltaqAnhCIXkaviMNG0TxMQqOjFtNz+kWylUSjJkoLJVPJKVEjIKIXmQ75v2jAl0EAFPVzFmQy4RpWybrZC0jVZUQzX5zeA12xJQsQoGkbJrMxUA4w0po/CcZGE4K09H8NoM6ObdLiUtHX5pI6qkyr4bynJ6yRr1TlH8yodoMIyEph4RyQVyrmN3rfX8HWSW8t5+HPlfIPFrZU9pQhVeQ/Pl/d1atsrfVNJUarkIbawPCmlIGuY4ZZldS6MbOr02P3/WSiZo5CjhHpc9RLFPIqGT+daSIYZKquQzbpq6xQpPzyzpsy9GZMvYWBfGUWJWC+5/oyr3Ig7dOteTI1abbHNY8raicxdz01HgpI2Ls7nUqSkEoMBocpszrSFzz/nN1tMvaGWDatveviXemKtZQ77NV+DR/nEZlIAg1f/08eChzjeefHp6sOH80+3l+e/fqyyMI5SyN5OPdA+aoY9ScYuYQI1Ti8uzy6vLk5ffP74/uO5+XHdu/laX0JNGnhh7iFUuU2o+lDqpY4mejPD4VVsAbQMQxBszXA2RVoT4C+/vTv9E4J5vPwJAXyub4KH9ecJ7Ozu7jY01iBdX9SUfoMwHQ2uwdWoCORmB25ekpzi5n5A7peCew6t36/Pf79plau/oBEFfF13/37dc0/GN/vw+z59u9lvw7/Ml72/tsEtv46h223Rg9TFcQv8NqdGiDvsWWpEqutCt9U8TunRBgUJ/tEB8wZcmeSU20PUgObu0Nuz97/YdbaKapJEsQSKfEvGSTGbM2rWjQXzhCoPoBSk3Ac15G1Sq4T09/bpKfUF4Fq4f+C5XZSKFQomrxpPSTcvf7s8+4W+/O3805v3P17ufSFma7I1gjnsORsdB9LstmvQmkwmrU3V5XgKjP+W7CbP5u6ovPs01eb1SMvNfYy9UdeS0IMgijIzKrUxF3m0b7Xa2OXj9Y3Voar//gqvXiHD795f/nT1w+3F5fnH24urX389+/R/O49d/4oLD9MBtIxt+n1tyZqbbzn/N8sbaJY37mZ5U0cGlzZ0NyucF58/l53yXC5S+Pr1EZzUH/qOksfsbA7p1iTx7J5rTPqeAut3+IAuJJfkoVy8xjz04BKhUV+t23XT9XdbPQ2PT4ZYQXne4UAcH03DZvW0Xm2KpfVvynT7J1Qc4aepjq60cea3Filt7U9x3AvvF5nP2TxcvQe1IOjQWKXgOiWi20J58DahDjJTuHjzM2KNAyMaJt0ruYSzTEyVT6c8GPRMm6U/IOOhARik6gH9pIM7+RFWqQgc3HwlHeDVSGQzMsmHvAOLgtpGU+HfzTISJZPCAqVY4OVMpJjy5SLFhzjKmZtpJFYenD/IzFeaZiomZgH1gGjkwamJFiFPJmYVyzOsojIu9LRPKRUmLnk5D0NrpiEbTzHiFSkRedKSsdaDXzDreWC6/4tKoq46N4yEJmlhihUmlL2TiiXW7JjFYfJx6Jm2QVpMdSp9byUWhrVITbs0wOiKNL2l+sIOJDATW8U+ccswbmYhpvdt295apoIOQP1+mkRrtSgiPtBSBTOZ23kfAsH+rokYVLJSO2Mz64fnJ21m9vpduXwmw4IbbTZN/b7JHPy/TOb+TP7+/Ul7swh6Kn9/Omn3SOBnZl7Bi1jI5dR9o4KndF5vNALUs0Nryv3VRtlPfmwepDG1aM6jObd2aWPEIxSNS/NYahKwsFGtk22dgcm6KYE86iIroz+6N9IRGZLUfDibezSaAU+MumHydHNnYuZiT7+cUM7BJ/UewKR8ZUE3B9GPy1xd6tCIvOozV/kTgQAP5IJEWlWZJjEr9HKZ8FBLl3NwfJQTo5AvjGtDJ6gPncCPhFqYPnlV1dGwruaMGjfRj4appSW3azNU06ifbE5xJ7Ak9jfnuKpqskvq3wZrb957+T3DL16iaYJjh3o84KP27D16jbZ12ISU/SNNxtr86TGFtud5e3uT9SQbz0wAPpNUR6JXMy85GZPU2swLudgl4WcMaWxCiEiLhWI7ncp8iQokdQDi29vELzSDEYFj2aNp1HEsJ8baGerrlprxWa33u75NrdSkqykA3eJ5CXm3ruMQdZtxPFkvaAb3rQO26dbLNuSPjgPhHx163qh/PDg68Zshf+uDJvpvvcUtr37nCPb5E38GMuQR8G0StinV2bPdL+tQv12cZ1mS1Vpil2fvLq5p5Q2cAmc4Tr11XGSxvcopGOErkicVtVsGmlsdaBGytvZs8+65Nfi/7cvTV+5qt/Zq3OzC5GuHDzCG8lm0LPZQCgHGn15f4oL2Xy5yQqpX14b0jVlnZvkVOYzAmcgwhfgBEYpfMJiX7VwSI81WyJVpaC7Y8QzIcJ/RYEWdmumfgJ6LVK4hmEfzcxVg+mDa1iPSCH72R6VKqEvR0EfVnZhTAnAKifbotofgSv+3eUa2R2WrmZZRKQKtv7YeVbVmFoYZQbtlg2Brcw+e6nCwv67W3MD+KfQ3ixumaMTJIRtVyLrYLGtYUWU4je44dJOT29eFKO1SFlQwphIlao8p0iJ31rfSq4Z+dm6J2BZkhDqIux8/vAMzWMV9MlvC/rDK5RuRC35jZwtFu7XJO2g+jSqqYvqSszuj7XLW2RisbqO4fdbKBl/GGJN7WHuz7wHxUDTeRvD5OTiDdZmbLZqxspy/blIkRoiaeUUr53RlXL4ZUuaC1DnPsIAre3scxZq93roYs0xJk43MeTBhKyfMoohmid72NZP6WyRkup1tNKuRBVtNglFii01stUXmuAKRx3cMpjStd+ubEholsLolf9Aepueo+nabipaO8cm9vc1eQNPZqG6JELzg9BRausCSQuvWM45nGiKl3z2OIuu24XTjQjlqC/uhPBp63oE8OTjoC4ocR6NRPXLUOrrrmLG+SNg0OCRsws/+AWGTH8DOi3agMu4G7bzo7ex1PW/HgR9/uvrw88Vpm1+/wtT3D4TEKMKKUqhMuqLxa0qtYjVj7zQjWJQdpya3hGW6vQefeV5DWePOi/4OOYNrhEMg1+iVVAHYhGLUjPlCHmCv2QR0B16+NEaz+/hdN2WMrxpPqbzsqk+lASJmcNx42a2kxmkGlyXL5gDjiZqlnNFw9lbjoqRnErqteRtHIsp71gVWwG1txEs74Evikk5jbOdaMG28YbGZ/HHVv2q8j1cXmXktz7xpt+B38ba9lpcTCftOFTs7vxKcpi3EhGXFHOnMOvF/pdZHumQ9Mymyw210q3qGDbV5yZ8LQjoe7DZuzJNy441yaL3fLlykkUlI82VS2RIPiE1ZSl7NWUeSkhgHh5Wu45xu5usMYhf6/Z5rMwjEL1tg8luULktmmjxUcSO6t69RRval6oadoss7A+9g6PUd59+Oy0J2qS4AAA==' | base64 -d | gunzip > /tmp/02.patch
+          echo "sha256 check:"
+          echo "e30751306448583120e40cd6beb6902a2aff14a67db84a87fc6e07f9900bdcea  /tmp/01.patch" | sha256sum -c -
+          echo "1f2900d5496996aa16e6c24ad6d80ac4dcf3e4b83e2e9f4e1a24e5aac3b8759c  /tmp/02.patch" | sha256sum -c -
+
+          git fetch origin
+          git checkout -B fix/pending-install-record "$base"
+          git am /tmp/01.patch
+          echo "TREE_A=$(git rev-parse 'HEAD^{tree}')"
+          git push origin HEAD:refs/heads/fix/pending-install-record
+
+          git am /tmp/02.patch
+          echo "TREE_B=$(git rev-parse 'HEAD^{tree}')"
+          git push origin HEAD:refs/heads/ci/gate-on-push
+
+          git checkout -B verify/tf-score-floor-merge "$base"
+          git merge --no-ff origin/tf-score-floor -m "merge: the mini-games wins work and the tf score floor into phase2"
+          echo "TREE_C=$(git rev-parse 'HEAD^{tree}')"
+          git push origin HEAD:refs/heads/verify/tf-score-floor-merge
+
+          echo "EXPECTED_A=7aef44935d7f5b112fe3acc615013349ad981d72"
+          echo "EXPECTED_B=b1ab8ca4a69fffb65b8843b23886cb9e3108c284"
+          echo "EXPECTED_C=629cbcd2abcb59f4c7f15a51c066feff54969cd0"
+
+      - name: dispatch the gate on each branch
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          for ref in fix/pending-install-record ci/gate-on-push verify/tf-score-floor-merge; do
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/test.yml/dispatches" \
+              -d "{\"ref\":\"$ref\"}")
+            echo "$ref -> $code"
+            cat /tmp/out.json || true
+            echo
+          done
