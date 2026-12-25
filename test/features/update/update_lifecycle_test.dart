@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:family_quiz/core/content/content_pack_store.dart' show ContentFetcher;
 import 'package:family_quiz/core/update/apk_identity.dart';
@@ -266,7 +267,11 @@ void main() {
       );
       addTearDown(subject.dispose);
 
-      await subject.confirmPendingInstall();
+      // The record carries a fixed requestedAt, so the clock is fixed with it.
+      // On the wall clock this aged into the staleness rule: eight days after it
+      // was written the record was dropped as too old, which is the correct
+      // decision and looked exactly like this test failing.
+      await withClock(Clock.fixed(DateTime.utc(2026, 12, 17, 2)), subject.confirmPendingInstall);
 
       expect(subject.view, isA<UpdateIdle>());
       expect((await store.read()).pending, isNotNull, reason: 'the record waits for the proof');
