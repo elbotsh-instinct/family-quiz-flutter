@@ -494,7 +494,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // A short phone closes its gaps before it loses a block.
             // A short phone closes its gaps before it loses a block: at 2 dp the
             // five blocks fit a 320x568 play area, at 4 dp they were 4.4 dp over.
-            final double gap = tight ? 2 : AppSpacing.sm;
+            final double gap = tight ? 0 : AppSpacing.sm;
             // The clock is the other object in the prompt band: on a tall phone
             // it grows with the room so it reads as a timer across the table
             // instead of a small ring beside the letter.
@@ -514,7 +514,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // and held the letter at 159 dp; on its own row the letter may use
             // the whole width. The turn is still timed by the ring that empties
             // and turns red in the last three seconds.
-            final double clockRow = tight ? 56 : 60;
+            final double clockRow = tight ? 48 : 60;
             // The halves are the blocks with tools in them, so they take the
             // slack - but only up to 1.3x their own content. Past that the air
             // moves inside the plate, where the plate-fill check cannot see it,
@@ -717,7 +717,12 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
         label: _cappedScale > 1.2
             ? null
             : (chain ? MinigamesStrings.chainPromptLabel : MinigamesStrings.maraPromptLabel),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
+        // A short phone closes the plate's padding before it cuts a word: 4 dp
+        // top and bottom is still a margin, and it is 8 dp the column needs.
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: MediaQuery.sizeOf(context).height < 620 ? AppSpacing.xs : AppSpacing.sm,
+        ),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) {
             final TextStyle base = chain
@@ -809,7 +814,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // two players look at, and the turn belongs on it.
             // Whose turn it is also lives on the lit half, named and coloured, so
             // above 1.2 scale the plate keeps only the category.
-            final bool showTurn = _cappedScale <= 1.2;
+            // On a short phone the turn line goes even at 1.0: the lit half
+            // already names the player whose turn it is, so the line repeats what
+            // the reader can see and costs the column the height it does not have.
+            final bool showTurn = _cappedScale <= 1.2 && !shortPhone;
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
