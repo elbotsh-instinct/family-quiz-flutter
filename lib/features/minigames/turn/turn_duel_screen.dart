@@ -935,9 +935,19 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
         border: Border.all(color: colour.withValues(alpha: 0.55)),
         boxShadow: AppShadows.card,
       ),
-      child: Column(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints panel) => Column(
         children: <Widget>[
-          MiniToken(size: 84, colour: colour),
+          // The token is the panel's, not a constant: on a 320x568 ready board the
+          // card is handed 128px and a fixed 84px token plus its padding and the
+          // chip came to 133 - 31px of overflow, because the one element that
+          // could give was the only one with a fixed size.
+          MiniToken(
+            size: panel.maxHeight.isFinite
+                ? (panel.maxHeight * 0.42).clamp(28.0, 84.0)
+                : 84,
+            colour: colour,
+          ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: Center(
@@ -971,6 +981,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
           ),
           if (opens) const MiniChip(label: MinigamesStrings.turnOpens, accent: true),
         ],
+        ),
       ),
     );
   }
