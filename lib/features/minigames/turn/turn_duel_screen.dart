@@ -805,7 +805,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
               textAlign: TextAlign.center,
               maxLines: chain ? 1 : 3,
               overflow: TextOverflow.ellipsis,
-              style: base.copyWith(fontSize: size, height: chain ? 0.92 : 1.15, color: _accent),
+              // A short phone closes the plate's leading before it cuts a line:
+              // three lines at 1.15 carry 0.3 of a line they do not need, and
+              // 1.05 is 16 dp of the 13 the column was over. The words keep their
+              // size; only the space between their baselines moves.
+              style: base.copyWith(
+                fontSize: size,
+                height: chain ? 0.92 : (shortPhone ? 1.05 : 1.15),
+                color: _accent,
+              ),
             );
             if (chain) {
               return Center(child: prompt);

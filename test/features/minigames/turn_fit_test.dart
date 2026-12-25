@@ -41,11 +41,11 @@ import '../../support/test_harness.dart';
 /// cap the plate wraps the longest category to three lines, which is the height
 /// the last 13 px are.
 ///
-/// The lever that is left is the player name's 1.3x inflation, worth 21 px
-/// across the two halves. The 1.3x exists to absorb slack and a short phone has
-/// none - the same argument that already sets the halves' height to their
-/// content here - but the name is text a reader sees at 1.0 as well, so that one
-/// is a decision rather than a fix.
+/// The last 13 px were the player name's 1.3x inflation, worth 21 px across the
+/// two halves. That inflation is the same slack absorber as the halves' height,
+/// and a short phone has no slack, so it comes off with the rest of the short
+/// phone's slack: leaving the name inflated inside a half that is already sized
+/// to its content was the one place this branch contradicted itself.
 void main() {
   late AppState state;
   setUpAll(() async => state = await prepareTestApp());
@@ -126,19 +126,9 @@ void main() {
     for (final double scale in <double>[1.0, 1.3, 2.0]) {
       final String at = '${size.width.toStringAsFixed(0)}x${size.height.toStringAsFixed(0)}'
           ' at $scale';
-      // The short phone at the cap is still 13 px over with the longest category
-      // in the bank, and the 13 is pinned rather than left as "it overflows
-      // somehow": a gap that is not measured is a gap that grows quietly.
-      final String? knownGap = size.width == 320 && scale > 1.0 ? '13' : null;
       testWidgets('the turn board fits $at', (WidgetTester tester) async {
         final List<String> reports = await play(tester, size, scale);
-        if (knownGap == null) {
-          expect(reports, isEmpty, reason: 'the framework reports: $reports');
-        } else {
-          expect(reports.toSet(), hasLength(1), reason: 'the framework reports: $reports');
-          expect(reports.first, contains('overflowed by $knownGap pixels on the bottom'));
-          expect(reports.first, contains('turn_duel_screen.dart'));
-        }
+        expect(reports, isEmpty, reason: 'the framework reports: $reports');
       });
     }
   }
