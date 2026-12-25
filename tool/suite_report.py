@@ -31,7 +31,7 @@ def tags_of(path):
     except OSError:
         TAGS[path] = found
         return found
-    for tag in ('golden', 'live'):
+    for tag in ('golden', 'live', 'capture', 'audit'):
         # `}, tags: 'golden')` on a case, or `@Tags(<String>['live'])` on the
         # library. Both are how this repository tags a file, and missing the
         # second shape is how a skip hides.
@@ -65,7 +65,15 @@ def read(path):
             short = os.path.relpath(where) if where else '?'
             if event.get('skipped'):
                 counts['skipped'] += 1
-                if 'live' not in tags:
+                # `live` talks to the published site and cannot run in a gate.
+                # `capture` writes hundreds of PNG frames through toByteData and
+                # cannot finish inside a suite window, and `audit` renders every
+                # surface at every size for the same reason. Both have a job in
+                # .github/workflows/capture.yml that runs them on every push, so
+                # the work is not lost: the tag is the contract, and a file that
+                # carries one has a runner. A tag with no runner still fails here,
+                # which is the point.
+                if 'live' not in tags and 'capture' not in tags and 'audit' not in tags:
                     stray_skips.append((name, short))
             elif event.get('result') == 'success':
                 counts['passed'] += 1
