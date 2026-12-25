@@ -525,7 +525,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // estimate that ignores the scale is what made the fixed bar overflow
             // its half on the short phone.
             final double scale = _cappedScale.clamp(1.0, 3.0);
-            final double zoneControls = (tight ? 58.0 : 70.0) * scale;
+            // The half's height is its content: the name line and the controls
+            // bar, and the bar is now a measured number rather than a guess.
+            final double zoneControls = _controlsBarHeight(game, 0);
             final double zoneName =
                 (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3 * scale;
             final double zoneContent = zonePad * 2 + zoneName + AppSpacing.sm + zoneControls;
@@ -918,6 +920,42 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
     );
   }
 
+  /// The height the controls bar needs: the taller of its designed height and
+  /// what its two labels actually measure at the reader's capped scale.
+  ///
+  /// The need is a TextPainter on the same strings, style and width the buttons
+  /// use, not a threshold on the scale number: a bar that grows on a number can
+  /// grow on a phone that did not need it and stay short on one that did.
+  double _controlsBarHeight(TurnDuelGame game, int index) {
+    final double designed = MediaQuery.sizeOf(context).height < 620 ? 58.0 : 70.0;
+    final TextStyle base = AppTypography.textTheme.titleMedium ?? const TextStyle();
+    final double scale = _cappedScale;
+    final double fontSize = (base.fontSize ?? 16) * scale;
+    final double rowWidth = MediaQuery.sizeOf(context).width - AppSpacing.gutter * 2 - AppSpacing.md * 2;
+    final double buttonWidth = (rowWidth - AppSpacing.sm) / 2;
+    double need = designed;
+    for (final String label in <String>[
+      MinigamesStrings.chainSay,
+      MinigamesStrings.chainBad,
+      MinigamesStrings.turnWaiting,
+    ]) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: label, style: base.copyWith(fontSize: fontSize)),
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+      )..layout(maxWidth: (buttonWidth - AppSpacing.md * 2 * scale - 24 * scale).clamp(24.0, buttonWidth));
+      // The label's own height plus a little breathing room. MiniAction centres
+      // its content in a container whose minimum is 56 * scale, so the label is
+      // the only thing that can ask for more than the design height.
+      final double labelNeed = painter.height + AppSpacing.sm + AppSpacing.xs;
+      if (labelNeed > need) {
+        need = labelNeed;
+      }
+    }
+    return need;
+  }
+
   /// A player's name as an object the size of the space it has.
   /// A player as an object the size of the space it has: their token, their name
   /// at a size that reads across the room, and whether the round opens on them.
@@ -1076,16 +1114,13 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
-            // A short phone gives the controls a shorter band rather than
-            // pushing the far player's half past the bottom of the screen.
-            // The band follows the reader's text scale: the two buttons in it
-            // hold text, and a fixed 58 or 70 held that text to a band that did
-            // not grow with it - 11px of overflow at 320x568 once the scale
-            // reached 2.0. The multiplier is 1 up to 1.3, where the labels still
-            // fit the design height, and grows past it: the bar is the same 58/70
-            // at 1.0 and 1.3 it always was, and no golden at either scale moves.
-            height: (MediaQuery.sizeOf(context).height < 620 ? 58.0 : 70.0) *
-                (_cappedScale / 1.3).clamp(1.0, 2.0),
+            // The band's designed height is a FLOOR, and the content's measured
+            // need is the other number: the bar is the larger of the two. A fixed
+            // 58 or 70 held two wrapping labels to a band that did not grow with
+            // them (68 in a 58 band at the cap on a 320 phone, the last 11px), and
+            // a bare minimum height let the Row fall back to the buttons' natural
+            // 56, which shrank them at 412 where the design is 70.
+            height: _controlsBarHeight(game, index),
             child: Center(
               child: onTurn
                   ? Row(
