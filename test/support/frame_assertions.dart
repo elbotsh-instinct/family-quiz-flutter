@@ -114,14 +114,31 @@ Future<BareChrome> captureBareChrome(WidgetTester tester, Widget chromeWithoutCo
 /// When true, the scan prints every bare run it found, not just the longest.
 bool debugPrintRuns = false;
 
-/// The other half of the frame guard: fails when a run of rows identical to the
-/// empty chrome is taller than [share] of the screen.
+/// The other half of the frame guard: fails when too much of the screen shows
+/// nothing but the chrome.
 ///
 /// [expectFrameFilled] measures the content against the band, so a lane can
 /// satisfy it by stretching an empty card: the card is the band, the band is
 /// used, and the middle of the card is still nothing. This reads the pixels and
 /// asks the question a constraint cannot answer: how much of the screen shows
-/// nothing but the chrome, in one piece.
+/// nothing at all.
+///
+/// It counts EVERY bare row, not the longest run of them. The longest run was
+/// the first version and it failed open: the chain screen at 412x915 carries
+/// 33% void across five separate bands and its longest single band is 13%, so
+/// it passed a 15% limit while a third of the phone was empty. A guard that
+/// measures the worst single instance of a defect cannot see a screen made of
+/// them.
+///
+/// A row counts as bare when it matches the empty chrome within [tolerance] per
+/// channel, not when it matches exactly. Exact equality was the second way this
+/// failed open: a screen that paints its own background differs from the
+/// reference in the first pixel, so every row counted as content and the screen
+/// passed completely.
+///
+/// It prints its fill ratio on its own line, pass or fail, so a green says what
+/// it measured instead of only that it was happy: a guard whose number nobody
+/// ever reads is a guard nobody can check.
 ///
 /// It measures emptiness, not design. A screen that passes can still be dull,
 /// and a screen that fails can still be right if the emptiness is the point (a
@@ -137,6 +154,7 @@ Future<void> expectNoEmptyBand(
   BareChrome reference,
   Widget screen, {
   double share = 0.15,
+  int tolerance = 4,
 }) async {
   await pumpForScan(tester, screen);
   final (Uint8List px, int width, int height) = await _capture(tester);
@@ -149,21 +167,23 @@ Future<void> expectNoEmptyBand(
   bool rowIsBare(int y) {
     for (int x = 0; x < width; x++) {
       final int i = (y * width + x) * 4;
-      if (px[i] != reference._pixels[i] ||
-          px[i + 1] != reference._pixels[i + 1] ||
-          px[i + 2] != reference._pixels[i + 2]) {
+      if ((px[i] - reference._pixels[i]).abs() > tolerance ||
+          (px[i + 1] - reference._pixels[i + 1]).abs() > tolerance ||
+          (px[i + 2] - reference._pixels[i + 2]).abs() > tolerance) {
         return false;
       }
     }
     return true;
   }
 
+  int bareRows = 0;
   int bestStart = 0;
   int bestLength = 0;
   int runStart = 0;
   int runLength = 0;
   for (int y = 0; y < height; y++) {
     if (rowIsBare(y)) {
+      bareRows++;
       if (runLength == 0) {
         runStart = y;
       }
@@ -194,15 +214,25 @@ Future<void> expectNoEmptyBand(
     debugPrint('frame scan runs: ${runs.join(', ')}');
   }
 
-  final double limit = height * share;
+  final double bareShare = bareRows / height;
+  final double fillShare = 1 - bareShare;
+  // Printed on every run, pass or fail: the number is the guard. A green that
+  // does not say what it measured is a green nobody can check.
+  debugPrint(
+    'frame scan: fill ${(fillShare * 100).toStringAsFixed(1)}% '
+    '(bare ${(bareShare * 100).toStringAsFixed(1)}%, $bareRows/$height rows; '
+    'longest bare run ${bestLength}px at y=$bestStart)',
+  );
   expect(
-    bestLength.toDouble(),
-    lessThanOrEqualTo(limit),
+    bareShare,
+    lessThanOrEqualTo(share),
     reason:
-        'rows y=$bestStart..${bestStart + bestLength - 1} (${bestLength}px) show nothing but the chrome: '
-        '${(bestLength / height * 100).toStringAsFixed(0)}% of a ${height}px screen, over the '
-        '${(share * 100).toStringAsFixed(0)}% limit. That is the band a card should have grown into. '
-        'Fill it, or opt out in a comment next to this test if the emptiness is deliberate.',
+        '$bareRows of $height rows show nothing but the chrome: '
+        '${(bareShare * 100).toStringAsFixed(1)}% of the screen empty, over the '
+        '${(share * 100).toStringAsFixed(0)}% limit. The longest single band is '
+        '${bestLength}px at y=$bestStart, which is why counting the longest one let this '
+        'through. That is the room a card should have grown into. Fill it, or opt out in a '
+        'comment next to this test if the emptiness is deliberate.',
   );
 }
 
