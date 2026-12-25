@@ -140,6 +140,16 @@ bool debugPrintRuns = false;
 /// it measured instead of only that it was happy: a guard whose number nobody
 /// ever reads is a guard nobody can check.
 ///
+/// [share] is 0.30 because the metric changed. While this counted the LONGEST
+/// bare run, 0.15 was the limit and a screen with one 119px band under it passed
+/// with a third of the phone empty. Counting the SUM of bare rows measures a
+/// different number, and on that number every screen with ordinary spacing reads
+/// 17.8% to 27.3% - bands of 29 to 76px, which is spacing, not a void. So 0.30 is
+/// a recalibration to the metric, not a concession: it leaves the scan as the
+/// coarse second opinion beside the geometry guard, and a genuinely empty screen
+/// still fails it by a wide margin (the mode placeholder screen reads 81.2% bare,
+/// and test/visual/empty_gap_guard_test.dart proves the shape on a synthetic one).
+///
 /// It measures emptiness, not design. A screen that passes can still be dull,
 /// and a screen that fails can still be right if the emptiness is the point (a
 /// full-bleed backdrop, a centred countdown). A screen that wants the gap says
@@ -153,7 +163,7 @@ Future<void> expectNoEmptyBand(
   WidgetTester tester,
   BareChrome reference,
   Widget screen, {
-  double share = 0.15,
+  double share = 0.30,
   int tolerance = 4,
 }) async {
   await pumpForScan(tester, screen);
@@ -311,15 +321,18 @@ Finder miniContentBoxes() => find.byWidgetPredicate(
 ///
 /// It fails on either. A screen can clear a ratio and still carry one hole: the
 /// voids this guard exists for are single bands in the middle of a screen, not a
-/// generally airy one. [emptyShare] is set from the design at 0.30 (the turn
-/// screens measure 28.6% and 28.7% empty, 23.8% at 1.3 text scale) and [maxGap]
-/// from the design's own spacing at [kMaxEmptyGap], so neither number is chosen
-/// to fit a broken screen.
+/// generally airy one. [emptyShare] is 0.15 empty, set from the design: with an
+/// honest box list the worst real screen is 5.2% empty, so 0.15 leaves nearly
+/// three times margin on the design and still sits under the shape of a real hole
+/// (one 200px band is 21.9% empty). A 30% ceiling over screens that measure 5%
+/// would be a guard that cannot fail, which is the defect this one exists to
+/// remove. [maxGap] comes from the design's own spacing at [kMaxEmptyGap], so
+/// neither number is chosen to fit a broken screen.
 Future<void> expectNoEmptyGaps(
   WidgetTester tester,
   Finder boxes, {
   Finder? band,
-  double emptyShare = 0.30,
+  double emptyShare = 0.15,
   double maxGap = kMaxEmptyGap,
 }) async {
   final int count = boxes.evaluate().length;

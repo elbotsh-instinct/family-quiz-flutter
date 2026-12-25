@@ -63,6 +63,32 @@ void main() {
     );
   });
 
+  testWidgets('the bare-row scan still fails a genuinely empty screen at 30%', (WidgetTester tester) async {
+    await useViewport(tester, const Size(412, 915));
+    // The scan was recalibrated to 30% when its metric changed from the longest
+    // bare run to the sum of bare rows. This is the case that says the new number
+    // still has a job: a screen with one small thing on it is 90% bare and fails.
+    final BareChrome chrome = await captureBareChrome(tester, screen(const <Widget>[]));
+    // Caught rather than matched with expectLater: the check pumps the screen
+    // itself, and a pump inside a guarded expectLater is a framework error, not a
+    // red test.
+    TestFailure? failure;
+    try {
+      await expectNoEmptyBand(
+        tester,
+        chrome,
+        screen(<Widget>[surface(60, label: 'one thing')]),
+      );
+    } on TestFailure catch (e) {
+      failure = e;
+    }
+    expect(
+      failure,
+      isA<TestFailure>(),
+      reason: 'a screen with one small thing on it is 90% bare and must fail the 30% limit',
+    );
+  });
+
   testWidgets('many small bands fail on the ratio, with no wide gap', (WidgetTester tester) async {
     await useViewport(tester, const Size(412, 915));
     await pumpForScan(

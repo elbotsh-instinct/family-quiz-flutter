@@ -142,7 +142,7 @@ void main() {
             sentenceIndex: QuizExplainCaption.indexAt(moment),
           ),
         ),
-        share: 0.14,
+        share: 0.30,
       );
     }
 
