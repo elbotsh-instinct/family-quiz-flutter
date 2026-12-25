@@ -314,6 +314,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
     _runClock();
   }
 
+  /// The reader's text scale AFTER the board's cap, read inside the clamp.
+  ///
+  /// `MediaQuery.textScalerOf(context)` in a helper method reads the State's own
+  /// context, which sits ABOVE the miniTextScaled wrapper - so those helpers were
+  /// laid out at the reader's full scale while everything built inside a nested
+  /// builder was laid out at the cap. One screen, two scales: measured at 1.25 and
+  /// drawn at 2.0, which is how the halves overflowed only above the cap.
+  double _cappedScale = 1;
+
   @override
   Widget build(BuildContext context) {
     final MiniIdentity identity = kMiniIdentities[_themeId]!;
@@ -327,11 +336,16 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
       // the measurement and what would let the cap go).
       child: miniTextScaled(
         boardId: 'turn',
-        child: MiniEntrance(
-          gameId: _themeId,
-          enabled: _intro,
-          onDone: _introDone,
-          child: _buildInner(context),
+        child: Builder(
+          builder: (BuildContext inner) {
+            _cappedScale = MediaQuery.textScalerOf(inner).scale(1);
+            return MiniEntrance(
+              gameId: _themeId,
+              enabled: _intro,
+              onDone: _introDone,
+              child: _buildInner(context),
+            );
+          },
         ),
       ),
     );
@@ -510,7 +524,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // buttons, and at 2.0 both are twice the height they are at 1.0. An
             // estimate that ignores the scale is what made the fixed bar overflow
             // its half on the short phone.
-            final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0);
+            final double scale = _cappedScale.clamp(1.0, 3.0);
             final double zoneControls = (tight ? 58.0 : 70.0) * scale;
             final double zoneName =
                 (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3 * scale;
@@ -698,7 +712,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
         // goes to the words it was describing: removing redundant text to make
         // room for larger text is the one kind of "less" that helps the reader it
         // is meant to help.
-        label: MediaQuery.textScalerOf(context).scale(1) > 1.2
+        label: _cappedScale > 1.2
             ? null
             : (chain ? MinigamesStrings.chainPromptLabel : MinigamesStrings.maraPromptLabel),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
@@ -728,7 +742,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // may take the room the chrome left behind. Sized for a plate that
             // still carried them, the category left a slack band under itself -
             // the same defect as the top of the screen, one level down.
-            final bool chromeHidden = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+            final bool chromeHidden = _cappedScale > 1.2;
             final double share = chain ? 0.45 : (shortPhone ? 0.34 : (chromeHidden ? 0.80 : 0.62));
             final double textRoom = chain
                 ? (bandH * 0.80).clamp(20.0, room * share)
@@ -752,7 +766,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
               textRoom,
               // With the chrome gone the category may use a fourth line: it is the
               // only thing on the plate, and the room it was given is real.
-              maxLines: chain ? 1 : (MediaQuery.textScalerOf(context).scale(1) > 1.2 ? 4 : 3),
+              maxLines: chain ? 1 : (_cappedScale > 1.2 ? 4 : 3),
               min: 18,
               max: 300,
             );
@@ -767,7 +781,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // computed in rendered pixels and divided back out: a plate that fits
             // its band at 1.0 and overflows at 1.5 is a fixed height holding
             // scaled text, which is a defect waiting for a user.
-            final double textScale = MediaQuery.textScalerOf(context).scale(1);
+            final double textScale = _cappedScale;
             final double size =
                 <double>[
                   painterFit,
@@ -793,7 +807,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // two players look at, and the turn belongs on it.
             // Whose turn it is also lives on the lit half, named and coloured, so
             // above 1.2 scale the plate keeps only the category.
-            final bool showTurn = MediaQuery.textScalerOf(context).scale(1) <= 1.2;
+            final bool showTurn = _cappedScale <= 1.2;
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
@@ -1060,7 +1074,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             // fit the design height, and grows past it: the bar is the same 58/70
             // at 1.0 and 1.3 it always was, and no golden at either scale moves.
             height: (MediaQuery.sizeOf(context).height < 620 ? 58.0 : 70.0) *
-                (MediaQuery.textScalerOf(context).scale(1) / 1.3).clamp(1.0, 2.0),
+                (_cappedScale / 1.3).clamp(1.0, 2.0),
             child: Center(
               child: onTurn
                   ? Row(
