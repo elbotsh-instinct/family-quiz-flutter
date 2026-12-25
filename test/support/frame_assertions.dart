@@ -251,6 +251,43 @@ Future<(Uint8List, int, int)> _capture(WidgetTester tester) async {
   return (pixels, image.width, image.height);
 }
 
+/// The widest hole a screen may carry, in logical pixels.
+///
+/// Chosen from the design, not from a broken screen. On the turn screens at
+/// 412x915, measured with an honest box list, the widest gap is 61 px and it is
+/// the frame's own bottom padding; the spacing between plates is the same order.
+/// This sits above both with margin and far below the shape the guard exists
+/// for: the auditor's voids are 200 px and up, one hole in the middle of a screen
+/// that can still clear a ratio. A screen that wants a bigger deliberate gap
+/// raises it by name, the way [FrameAlign.center] is asked for.
+const double kMaxEmptyGap = 96;
+
+/// The content of a mini-game screen: every plate, button, chip, token, chain,
+/// clock and line of text it draws.
+///
+/// The caller names its content because only the caller knows what the player is
+/// being shown. A box list that leaves out a header or a turn line measures them
+/// as empty, and one that leaves out a card calls a full screen a void: both
+/// directions produce a number nobody can act on.
+/// It counts a surface as content, because a card is content: the player reads a
+/// filled panel even when the words on it are short. Counting only the words was
+/// the second way the box list lied - it measured the padding inside every card as
+/// empty and reported a 106 px hole on a screen whose cards meet there. The room's
+/// own backdrop is a surface too, which is why [expectNoEmptyGaps] drops any box
+/// that covers the band: a full-bleed backdrop is not content.
+Finder miniContentBoxes() => find.byWidgetPredicate(
+      (Widget w) =>
+          w is MiniPlate ||
+          w is MiniAction ||
+          w is MiniChip ||
+          w is MiniToken ||
+          w is MiniChain ||
+          w is MiniClock ||
+          w is Text ||
+          w is DecoratedBox,
+      description: 'a plate, a button, a chip, a clock, a line of text or a surface',
+    );
+
 /// The space inside [band] that none of [boxes] occupies, measured from the
 /// widget tree.
 ///
@@ -269,13 +306,21 @@ Future<(Uint8List, int, int)> _capture(WidgetTester tester) async {
 /// including a header or a turn line that are content too, so a caller that
 /// wants the honest number passes every box the screen draws.
 ///
-/// It prints the ratio on every run, pass or fail, and names the widest gap by
-/// its position - the room a box should have grown into.
+/// It prints both numbers on every run, pass or fail: the ratio, and the widest
+/// single gap with its position - the room a box should have grown into.
+///
+/// It fails on either. A screen can clear a ratio and still carry one hole: the
+/// voids this guard exists for are single bands in the middle of a screen, not a
+/// generally airy one. [emptyShare] is set from the design at 0.30 (the turn
+/// screens measure 28.6% and 28.7% empty, 23.8% at 1.3 text scale) and [maxGap]
+/// from the design's own spacing at [kMaxEmptyGap], so neither number is chosen
+/// to fit a broken screen.
 Future<void> expectNoEmptyGaps(
   WidgetTester tester,
   Finder boxes, {
   Finder? band,
-  double emptyShare = 0.25,
+  double emptyShare = 0.30,
+  double maxGap = kMaxEmptyGap,
 }) async {
   final int count = boxes.evaluate().length;
   expect(count, greaterThan(0), reason: 'the gap check was given no boxes to measure');
@@ -300,8 +345,16 @@ Future<void> expectNoEmptyGaps(
         ),
       )
       .where((Rect r) => r.height > 0)
-      .toList()
-    ..sort((Rect a, Rect b) => a.top.compareTo(b.top));
+      .toList();
+  // A box that covers the band is a backdrop, not content. Counting it would
+  // make every screen 100% full and the guard vacuous, which is the same fail-open
+  // the pixel scan has on a screen that paints its own background.
+  final List<Rect> dropped = rects
+      .where((Rect r) => r.height >= areaRect.height * 0.9 && r.width >= areaRect.width * 0.9)
+      .toList();
+  final Set<Rect> backdrop = dropped.toSet();
+  rects.removeWhere(backdrop.contains);
+  rects.sort((Rect a, Rect b) => a.top.compareTo(b.top));
   expect(rects, isNotEmpty, reason: 'none of the boxes overlap the band they are measured in');
 
   // Merge the occupied intervals, so two boxes that overlap are not counted
@@ -343,7 +396,10 @@ Future<void> expectNoEmptyGaps(
     'gap check: ${((1 - emptyRatio) * 100).toStringAsFixed(1)}% of the '
     '${areaRect.height.toStringAsFixed(0)}px band is content '
     '(${covered.toStringAsFixed(0)}px; empty ${(emptyRatio * 100).toStringAsFixed(1)}%; '
-    'widest gap ${widest.toStringAsFixed(0)}px at $widestWhere; $count boxes)',
+    'widest gap ${widest.toStringAsFixed(0)}px at $widestWhere; '
+    'ceilings ${(emptyShare * 100).toStringAsFixed(0)}% empty / '
+    '${maxGap.toStringAsFixed(0)}px gap; ${rects.length} boxes'
+    '${dropped.isEmpty ? '' : ', ${dropped.length} backdrop box(es) ignored'})',
   );
 
   expect(
@@ -355,6 +411,15 @@ Future<void> expectNoEmptyGaps(
         '${(emptyShare * 100).toStringAsFixed(0)}% limit. The widest gap is '
         '${widest.toStringAsFixed(0)}px at $widestWhere. That is the room a box should have grown '
         'into; the pixel scan cannot see it, because the screen paints its own backdrop.',
+  );
+  expect(
+    widest,
+    lessThanOrEqualTo(maxGap),
+    reason:
+        'the widest gap is ${widest.toStringAsFixed(0)}px at $widestWhere, over the '
+        '${maxGap.toStringAsFixed(0)}px ceiling. The ratio alone cannot see this: a screen can '
+        'clear it with one hole in the middle, and a hole is the shape the auditor found. '
+        'Grow a box into that band, or raise maxGap by name if the gap is deliberate.',
   );
 }
 

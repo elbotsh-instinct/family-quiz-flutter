@@ -85,6 +85,7 @@ void main() {
         state: state,
       ),
     );
+    await expectNoEmptyGaps(tester, miniContentBoxes());
   }
 
   testWidgets('the longest question in the bank on a 320dp phone', (WidgetTester tester) async {

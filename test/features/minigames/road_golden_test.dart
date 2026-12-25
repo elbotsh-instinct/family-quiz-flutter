@@ -84,6 +84,7 @@ void main() {
         state: state,
       ),
     );
+    await expectNoEmptyGaps(tester, miniContentBoxes());
   }
 
   testWidgets('road dial at 412x915', (WidgetTester tester) async {

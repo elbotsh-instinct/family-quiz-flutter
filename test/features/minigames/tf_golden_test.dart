@@ -67,6 +67,7 @@ void main() {
       quizFrame(const SizedBox.shrink(), state: state),
     );
     await expectNoEmptyBand(tester, chrome, quizFrame(screen, state: state));
+    await expectNoEmptyGaps(tester, miniContentBoxes());
   }
 
   testWidgets('road name entry at 412x915', (WidgetTester tester) async {
