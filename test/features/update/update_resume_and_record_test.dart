@@ -286,7 +286,13 @@ void main() {
       await store.write(UpdateRecord(pending: pendingFor('0.1.3', 24)));
       final UpdateController subject = controllerFor(store: store);
       addTearDown(subject.dispose);
-      await subject.confirmPendingInstall();
+      // The record carries a fixed requestedAt, so the clock has to be fixed with
+      // it. Left on the wall clock this test aged: it was green on the day it was
+      // written and went red eight days later, when the record crossed
+      // pendingInstallMaxAge and the staleness rule dropped it - a correct
+      // decision, read as a failure. What this test is about is a launch on the
+      // OLD build while the record is still young.
+      await withClock(Clock.fixed(DateTime.utc(2026, 12, 17, 2)), subject.confirmPendingInstall);
 
       // Same old build still running: nothing is claimed, and the record stays so
       // a later launch can still prove the install.
@@ -300,7 +306,10 @@ void main() {
       // He ended up on 0.1.5, which came from somewhere else entirely.
       final UpdateController subject = controllerFor(store: store, current: '0.1.5', currentBuild: 26);
       addTearDown(subject.dispose);
-      await subject.confirmPendingInstall();
+      // A young record and a fixed clock, or this passes because the record went
+      // stale rather than because it was superseded - it would stay green with
+      // the superseded rule removed entirely.
+      await withClock(Clock.fixed(DateTime.utc(2026, 12, 17, 2)), subject.confirmPendingInstall);
 
       expect(subject.view, isA<UpdateIdle>());
       expect((await store.read()).pending, isNull, reason: 'a record that can never come true');
