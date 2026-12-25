@@ -27,7 +27,9 @@ class TfPlayer {
   final String name;
   final CharacterId character;
 
-  /// Points: +1 for the first right answer on a statement, -1 for a wrong tap.
+  /// Points: +1 for the first right answer on a statement, -1 for a wrong tap,
+  /// and never below zero. A family game does not print a negative score at a
+  /// child, so a wrong tap costs a point only where there is one to lose.
   int score = 0;
 }
 
@@ -104,7 +106,10 @@ class TfGame extends ChangeNotifier {
       bothWrong = false;
       phase = TfPhase.reveal;
     } else {
-      players[player].score--;
+      // The point comes off where there is one, and the total floors at zero.
+      // A round in which nobody scored is therefore level, and level is a draw:
+      // nobody wins by being less bad.
+      players[player].score = max(0, players[player].score - 1);
       locked[player] = true;
       if (locked.every((bool l) => l)) {
         revealPlayer = null;

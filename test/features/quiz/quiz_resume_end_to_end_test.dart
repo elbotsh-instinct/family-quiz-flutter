@@ -85,6 +85,55 @@ void main() {
     expect(second.questionsPlayed, 1);
     expect(second.turn, first.turn, reason: 'the wrong team is to move');
   });
+
+  test('a round put down with the clock running keeps the seconds it had', () async {
+    final QuizResumeStore store = QuizResumeStore(directory: () async => temp);
+    final QuestionBank bank = _bank();
+
+    final QuizGame first = QuizGame(bank: bank, seed: 3)..startGame();
+    final int category = first.categories.indexWhere(first.isCategoryPlayable);
+    expect(first.openQuestion(category, 1), isTrue);
+    final int full = first.current!.secondsLeft;
+    for (int i = 0; i < 5; i++) {
+      first.tickDown();
+    }
+    final int spent = first.current!.secondsLeft;
+    expect(spent, full - 5, reason: 'the clock did not move, so there is nothing to carry');
+    expect(first.current!.timerRunning, isTrue);
+
+    await store.write(first.snapshot());
+    final QuizGame second = QuizGame(bank: bank, seed: 3);
+    final QuizSnapshot? saved = await store.read();
+    expect(saved, isNotNull);
+    expect(second.restore(saved!), isTrue);
+
+    expect(second.current!.secondsLeft, spent, reason: 'the clock came back at the wrong second');
+    expect(second.current!.timerRunning, isTrue, reason: 'a running clock came back stopped');
+    expect(second.current!.timeUp, isFalse);
+  });
+
+  test('a round put down with the clock paused comes back paused', () async {
+    final QuizResumeStore store = QuizResumeStore(directory: () async => temp);
+    final QuestionBank bank = _bank();
+
+    final QuizGame first = QuizGame(bank: bank, seed: 3)..startGame();
+    final int category = first.categories.indexWhere(first.isCategoryPlayable);
+    expect(first.openQuestion(category, 1), isTrue);
+    first.tickDown();
+    first.tickDown();
+    first.toggleTimer();
+    final int spent = first.current!.secondsLeft;
+    expect(first.current!.timerRunning, isFalse);
+
+    await store.write(first.snapshot());
+    final QuizGame second = QuizGame(bank: bank, seed: 3);
+    final QuizSnapshot? saved = await store.read();
+    expect(saved, isNotNull);
+    expect(second.restore(saved!), isTrue);
+
+    expect(second.current!.secondsLeft, spent);
+    expect(second.current!.timerRunning, isFalse, reason: 'a paused clock came back running');
+  });
 }
 
 QuestionBank _bank({String version = 'v-e2e'}) {

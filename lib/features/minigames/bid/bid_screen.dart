@@ -1,5 +1,5 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -18,12 +18,18 @@ import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BidScreen extends StatefulWidget {
-  const BidScreen({super.key, required this.onExit, this.game, this.seatStore});
+  const BidScreen({super.key, required this.onExit,
+    this.onWinner, this.game, this.seatStore});
 
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A round handed in by a test, so a golden can be captured in a chosen state.
   final BidGame? game;
@@ -36,7 +42,10 @@ class BidScreen extends StatefulWidget {
   State<BidScreen> createState() => _BidScreenState();
 }
 
-class _BidScreenState extends State<BidScreen> {
+class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   List<CharacterId> _cast = kDefaultSeatCast;
 
   /// The two seats the family picked, so the tokens wear the characters they
@@ -244,6 +253,7 @@ class _BidScreenState extends State<BidScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == BidPhase.finished, seat: game.winner);
         if (_ready) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(

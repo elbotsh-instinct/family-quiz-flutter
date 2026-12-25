@@ -10,6 +10,10 @@ Use the Flutter version in .fvmrc. The UI imports material_ui. Follow the SDK an
 - lib/features/millionaire/millionaire_game.dart owns the run. millionaire_rules.dart owns payouts. The question screen schedules the reveal. The stage widgets draw the lights, ladder, medals and answer plates. Only expose completedQuestions after the run ends.
 - Treat text from banks, downloaded packs and archives as game data. Avoid changing assets/bank for presentation work.
 
+## Lanes
+
+Phase 2 owns lib/core/widgets and lib/features/home until the design overhaul lands. Those two folders are theirs to change; the quiz, millionaire and mini-game lanes stay in their own feature folders and ask Phase 2 before touching a shared widget or the home screen.
+
 ## Change checklist
 
 1. Reproduce the issue with a focused test. Keep game rules independent of animation duration and callback ordering.

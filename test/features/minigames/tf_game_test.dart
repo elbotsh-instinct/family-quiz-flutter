@@ -57,11 +57,11 @@ void main() {
     final TfGame game = newGame()..start();
     final bool? right = game.answer(0, !game.statement.isTrue);
     expect(right, isFalse);
-    expect(game.players[0].score, -1);
+    expect(game.players[0].score, 0, reason: 'a wrong tap floors at zero');
     expect(game.locked[0], isTrue);
     expect(game.phase, TfPhase.play, reason: 'the other player still gets a go');
     expect(game.answer(0, game.statement.isTrue), isNull, reason: 'a locked player is out');
-    expect(game.players[0].score, -1);
+    expect(game.players[0].score, 0, reason: 'the lock holds and the score still floors at zero');
   });
 
   test('both players wrong reveals the answer and opens the verdict', () {
@@ -71,8 +71,36 @@ void main() {
     expect(game.phase, TfPhase.reveal);
     expect(game.bothWrong, isTrue);
     expect(game.revealPlayer, isNull);
-    expect(game.players[0].score, -1);
-    expect(game.players[1].score, -1);
+    expect(game.players[0].score, 0);
+    expect(game.players[1].score, 0);
+  });
+
+  test('a team wrong on every statement ends at zero, not at minus three', () {
+    final TfGame game = newGame()..start();
+    for (int i = 0; i < 3; i++) {
+      expect(game.answer(0, !game.statement.isTrue), isFalse);
+      // The other team answers to close the statement: a statement only opens
+      // its verdict when the answer is known.
+      expect(game.answer(1, game.statement.isTrue), isTrue);
+      game.settle();
+    }
+    expect(game.phase, TfPhase.finished);
+    expect(game.players[0].score, 0, reason: 'three wrong answers used to print -3 on the end card');
+    expect(game.players[1].score, 3, reason: 'the other team answered all three');
+  });
+
+  test('a round nobody scored is a draw, not a win for the less bad team', () {
+    final TfGame game = newGame()..start();
+    for (int i = 0; i < 3; i++) {
+      game.answer(0, !game.statement.isTrue);
+      game.answer(1, !game.statement.isTrue);
+      expect(game.bothWrong, isTrue, reason: 'both teams have to be wrong for this round to be level');
+      game.settle();
+    }
+    expect(game.phase, TfPhase.finished);
+    expect(game.players[0].score, 0);
+    expect(game.players[1].score, 0);
+    expect(game.winner, isNull, reason: 'nobody should win a round by being less bad');
   });
 
   test('settling moves to the next statement and clears the locks', () {

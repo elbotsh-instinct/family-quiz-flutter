@@ -50,6 +50,7 @@ abstract final class MinigamesStrings {
   static String eveningWinner(String name, int wins) =>
       '${arNum(name)} كسب السهرة بـ${arNum(wins)}';
   static const String eveningDraw = 'السهرة خلصت تعادل';
+  static const String roundDraw = 'تعادل';
   static const String eveningDone = 'خلصت السهرة';
   static const String noBank = 'مفيش بنك أسئلة محمّل، فمفيش لعبة.';
 
