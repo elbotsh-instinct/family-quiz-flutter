@@ -77,7 +77,12 @@ class MiniPlate extends StatelessWidget {
             ),
           )
         else
-          KeyedSubtree(key: MiniPlate.contentKey, child: child),
+          // Flexible, not a bare child: a Column hands its children an unbounded
+          // height, so a plate whose content sizes itself from its own box (the
+          // turn board's prompt does) was reading Infinity and falling back to a
+          // number that was not its constraint. A Flexible child is given the room
+          // the column really has left.
+          Flexible(child: KeyedSubtree(key: MiniPlate.contentKey, child: child)),
       ],
     );
     // The plate is the shape language's loudest statement: soft leather, a
