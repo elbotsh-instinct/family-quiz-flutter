@@ -156,6 +156,13 @@ bool debugPrintRuns = false;
 /// so in a comment next to its own test, the same way [FrameAlign.center] is
 /// asked for by name.
 ///
+/// A screen whose emptiness is the design says so at its own call site, by name
+/// and with a reason in [deliberate], the way `FrameAlign.center` is asked for:
+/// the check still runs and still prints its number, so the day the screen grows
+/// a body the number is on the record and the exception can be deleted. There is
+/// no default and no global switch, because an exception another screen can
+/// inherit by accident is the same defect wearing a hat.
+///
 /// Pump the screen inside the chrome it really runs in, the warm background and
 /// the app's scaffold included. A guard whose own test paints something the app
 /// never paints is a guard that reports green and means nothing.
@@ -165,6 +172,7 @@ Future<void> expectNoEmptyBand(
   Widget screen, {
   double share = 0.30,
   int tolerance = 4,
+  String? deliberate,
 }) async {
   await pumpForScan(tester, screen);
   final (Uint8List px, int width, int height) = await _capture(tester);
@@ -233,6 +241,12 @@ Future<void> expectNoEmptyBand(
     '(bare ${(bareShare * 100).toStringAsFixed(1)}%, $bareRows/$height rows; '
     'longest bare run ${bestLength}px at y=$bestStart)',
   );
+  if (deliberate != null) {
+    debugPrint(
+      'frame scan: the emptiness here is deliberate and named at this call site: $deliberate',
+    );
+    return;
+  }
   expect(
     bareShare,
     lessThanOrEqualTo(share),
@@ -334,6 +348,7 @@ Future<void> expectNoEmptyGaps(
   Finder? band,
   double emptyShare = 0.15,
   double maxGap = kMaxEmptyGap,
+  String? deliberate,
 }) async {
   final int count = boxes.evaluate().length;
   expect(count, greaterThan(0), reason: 'the gap check was given no boxes to measure');
@@ -415,6 +430,12 @@ Future<void> expectNoEmptyGaps(
     '${dropped.isEmpty ? '' : ', ${dropped.length} backdrop box(es) ignored'})',
   );
 
+  if (deliberate != null) {
+    debugPrint(
+      'gap check: the emptiness here is deliberate and named at this call site: $deliberate',
+    );
+    return;
+  }
   expect(
     emptyRatio,
     lessThanOrEqualTo(emptyShare),
