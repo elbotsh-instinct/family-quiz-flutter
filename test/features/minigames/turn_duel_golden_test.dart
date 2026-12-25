@@ -9,6 +9,7 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_screen.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,6 +70,10 @@ void main() {
         state: state,
       ),
     );
+    // The pixel scan above reads 100% full on this screen: it paints its own
+    // backdrop, so nothing matches the empty-chrome reference. The geometry is
+    // the guard that can see the void, and it is the one that gates.
+    await expectNoEmptyGaps(tester, find.byType(MiniPlate));
   }
 
   testWidgets('chain in play', (WidgetTester tester) async {

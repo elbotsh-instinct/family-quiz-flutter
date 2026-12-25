@@ -251,6 +251,113 @@ Future<(Uint8List, int, int)> _capture(WidgetTester tester) async {
   return (pixels, image.width, image.height);
 }
 
+/// The space inside [band] that none of [boxes] occupies, measured from the
+/// widget tree.
+///
+/// The pixel guards ask whether what is painted matches a reference. This asks a
+/// question with no reference to get wrong: of the height the screen was given,
+/// how much does none of its own content occupy?
+///
+/// It exists because the pixel guard read 100% full on the chain screen at
+/// 412x915 - the screen the whole guard was written for - because that screen
+/// paints its own backdrop, so nothing matched the empty-chrome reference. A
+/// guard that can be satisfied by a screen painting anything at all is not a
+/// guard; this one counts geometry, which cannot be painted over.
+///
+/// [boxes] is the screen's content: what the caller says the player is being
+/// shown. Passing only the plates measures the space around the plates as empty,
+/// including a header or a turn line that are content too, so a caller that
+/// wants the honest number passes every box the screen draws.
+///
+/// It prints the ratio on every run, pass or fail, and names the widest gap by
+/// its position - the room a box should have grown into.
+Future<void> expectNoEmptyGaps(
+  WidgetTester tester,
+  Finder boxes, {
+  Finder? band,
+  double emptyShare = 0.25,
+}) async {
+  final int count = boxes.evaluate().length;
+  expect(count, greaterThan(0), reason: 'the gap check was given no boxes to measure');
+
+  final Finder area = band ?? find.byKey(frameScanKey);
+  expect(
+    area.evaluate().isNotEmpty,
+    isTrue,
+    reason: 'the gap check needs the band it measures; pump the screen with pumpForScan first',
+  );
+  final Rect areaRect = tester.getRect(area);
+
+  final List<Rect> rects = <Rect>[
+    for (int i = 0; i < count; i++) tester.getRect(boxes.at(i)),
+  ]
+      .map(
+        (Rect r) => Rect.fromLTRB(
+          r.left,
+          r.top < areaRect.top ? areaRect.top : r.top,
+          r.right,
+          r.bottom > areaRect.bottom ? areaRect.bottom : r.bottom,
+        ),
+      )
+      .where((Rect r) => r.height > 0)
+      .toList()
+    ..sort((Rect a, Rect b) => a.top.compareTo(b.top));
+  expect(rects, isNotEmpty, reason: 'none of the boxes overlap the band they are measured in');
+
+  // Merge the occupied intervals, so two boxes that overlap are not counted
+  // twice and a plate sitting inside a card does not hide the card's own gap.
+  final List<List<double>> merged = <List<double>>[];
+  for (final Rect r in rects) {
+    if (merged.isNotEmpty && r.top <= merged.last[1]) {
+      if (r.bottom > merged.last[1]) {
+        merged.last[1] = r.bottom;
+      }
+    } else {
+      merged.add(<double>[r.top, r.bottom]);
+    }
+  }
+  double covered = 0;
+  for (final List<double> iv in merged) {
+    covered += iv[1] - iv[0];
+  }
+  final double empty = areaRect.height - covered;
+  final double emptyRatio = empty / areaRect.height;
+
+  double widest = merged.isEmpty ? 0 : merged.first[0] - areaRect.top;
+  String widestWhere = 'y=${areaRect.top.toStringAsFixed(0)}..${merged.isEmpty ? areaRect.bottom.toStringAsFixed(0) : merged.first[0].toStringAsFixed(0)}';
+  for (int i = 0; i + 1 < merged.length; i++) {
+    final double gap = merged[i + 1][0] - merged[i][1];
+    if (gap > widest) {
+      widest = gap;
+      widestWhere =
+          'y=${merged[i][1].toStringAsFixed(0)}..${merged[i + 1][0].toStringAsFixed(0)}';
+    }
+  }
+  final double below = merged.isEmpty ? 0 : areaRect.bottom - merged.last[1];
+  if (below > widest) {
+    widest = below;
+    widestWhere = 'y=${merged.last[1].toStringAsFixed(0)}..${areaRect.bottom.toStringAsFixed(0)}';
+  }
+
+  debugPrint(
+    'gap check: ${((1 - emptyRatio) * 100).toStringAsFixed(1)}% of the '
+    '${areaRect.height.toStringAsFixed(0)}px band is content '
+    '(${covered.toStringAsFixed(0)}px; empty ${(emptyRatio * 100).toStringAsFixed(1)}%; '
+    'widest gap ${widest.toStringAsFixed(0)}px at $widestWhere; $count boxes)',
+  );
+
+  expect(
+    emptyRatio,
+    lessThanOrEqualTo(emptyShare),
+    reason:
+        '${(emptyRatio * 100).toStringAsFixed(1)}% of the ${areaRect.height.toStringAsFixed(0)}px '
+        'band is empty (${empty.toStringAsFixed(0)}px), over the '
+        '${(emptyShare * 100).toStringAsFixed(0)}% limit. The widest gap is '
+        '${widest.toStringAsFixed(0)}px at $widestWhere. That is the room a box should have grown '
+        'into; the pixel scan cannot see it, because the screen paints its own backdrop.',
+  );
+}
+
 /// The third question a screen has to answer: is what is drawn there real?
 ///
 /// [expectFrameFilled] asks whether the band was used. [expectNoEmptyBand] asks
