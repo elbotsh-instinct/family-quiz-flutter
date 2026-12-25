@@ -1,5 +1,5 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -19,6 +19,7 @@ import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TurnDuelScreen extends StatefulWidget {
@@ -26,12 +27,17 @@ class TurnDuelScreen extends StatefulWidget {
     super.key,
     required this.kind,
     required this.onExit,
+    this.onWinner,
     this.game,
     this.seatStore,
   });
 
   final TurnDuelKind kind;
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A round handed in by a test, so a golden can be captured in a chosen state.
   final TurnDuelGame? game;
@@ -44,7 +50,10 @@ class TurnDuelScreen extends StatefulWidget {
   State<TurnDuelScreen> createState() => _TurnDuelScreenState();
 }
 
-class _TurnDuelScreenState extends State<TurnDuelScreen> {
+class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<TurnDuelScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   /// This game's corner, from the theme it is already inside. The file serves
   /// two games whose shape languages are far apart (a cloth table at 28 and a
   /// metal rail at 4), so a literal here is wrong for one of them whatever value
@@ -348,6 +357,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == TurnDuelPhase.finished, seat: game.winner);
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter,

@@ -1,5 +1,5 @@
-import 'dart:math';
 
+import 'dart:math';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/game_motion.dart';
@@ -7,6 +7,7 @@ import 'package:family_quiz/core/widgets/victory_burst.dart';
 import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
 import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
+import 'package:family_quiz/features/minigames/evening_ledger.dart';
 import 'package:family_quiz/features/minigames/intro/mini_explain_page.dart';
 import 'package:family_quiz/features/minigames/intro/mini_identity.dart';
 import 'package:family_quiz/features/minigames/mini_game.dart';
@@ -21,20 +22,6 @@ import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _Evening {
-  _Evening({required this.names, required this.queue});
-
-  final List<String> names;
-  final List<String> queue;
-  List<int> get wins => <int>[
-    for (int i = 0; i < names.length; i++) winners.where((int w) => w == i).length,
-  ];
-  final List<int> winners = <int>[];
-  int get index => winners.length;
-
-  bool get finished => index >= queue.length;
-}
-
 /// The mini-games mode: the menu, and whichever game is open.
 ///
 /// The open game is state rather than a pushed route, so the mode's own top bar
@@ -42,7 +29,18 @@ class _Evening {
 /// «القائمة» way back to the menu. A family that wanders between games should
 /// never be three taps deep in a navigation stack to get home.
 class MiniGamesRoot extends StatefulWidget {
-  const MiniGamesRoot({super.key});
+  const MiniGamesRoot({super.key, this.random, this.screenBuilder});
+
+  /// The shuffle that picks an evening's games, and the random game button.
+  /// Null is a real shuffle; a test passes a seeded one so the evening it gets
+  /// is the evening it asked for.
+  final Random? random;
+
+  /// Builds a game's screen. Null is the app's own switch, which is the only
+  /// thing that runs in the app. A test passes a stub so a round can reach its
+  /// end card without twelve taps, and the hub's own rule - commit once, ask
+  /// only when the game said nothing - is what is being measured.
+  final Widget Function(String id, VoidCallback onExit, ValueChanged<int?>? onWinner)? screenBuilder;
 
   @override
   State<MiniGamesRoot> createState() => _MiniGamesRootState();
@@ -50,9 +48,18 @@ class MiniGamesRoot extends StatefulWidget {
 
 class _MiniGamesRootState extends State<MiniGamesRoot> {
   MiniGame? _open;
-  _Evening? _evening;
+  EveningLedger? _evening;
   bool _settingUpEvening = false;
   bool _askingWinner = false;
+
+  /// What the open game said about its own result, if it has said anything.
+  ///
+  /// A game that computes a winner declares it here; the round is committed when
+  /// the family leaves the game, so a rebuild or a hot reload mid-game cannot
+  /// report twice. No declaration means the game could not name a winner - a
+  /// draw, or a game left before its end card - and the family is asked.
+  bool _hasDeclaration = false;
+  int? _declaredWinner;
 
   MiniGame _byId(String id) => kMiniGames.firstWhere((MiniGame g) => g.id == id);
 
@@ -60,14 +67,26 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
     if (!game.ready) {
       return;
     }
-    setState(() => _open = game);
+    setState(() {
+      _clearDeclaration();
+      _open = game;
+    });
   }
 
-  /// Back from a game. Inside an evening the round is not over until the table
-  /// says who won it, so the menu asks before the next game opens.
+  /// Back from a game. Inside an evening the round is committed before the next
+  /// game opens: from the game's own declaration when it made one, and from the
+  /// table's answer when it could not.
   void _backToMenu() {
-    final _Evening? evening = _evening;
+    final EveningLedger? evening = _evening;
     if (evening != null && !evening.finished) {
+      if (_hasDeclaration) {
+        setState(() {
+          evening.commit(_declaredWinner);
+          _clearDeclaration();
+          _open = evening.finished ? null : _byId(evening.queue[evening.index]);
+        });
+        return;
+      }
       setState(() {
         _open = null;
         _askingWinner = true;
@@ -77,12 +96,27 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
     setState(() => _open = null);
   }
 
+  /// A game said who won. Recorded, not committed: the round is committed on the
+  /// way out, so the end card stays on screen until the family leaves it.
+  void _onGameWinner(int? seat) {
+    if (_hasDeclaration) {
+      return;
+    }
+    _hasDeclaration = true;
+    _declaredWinner = seat;
+  }
+
+  void _clearDeclaration() {
+    _hasDeclaration = false;
+    _declaredWinner = null;
+  }
+
   void _randomGame() {
     final List<MiniGame> ready = kMiniGames.where((MiniGame g) => g.ready).toList();
     if (ready.isEmpty) {
       return;
     }
-    _openGame(ready[Random().nextInt(ready.length)]);
+    _openGame(ready[(widget.random ?? Random()).nextInt(ready.length)]);
   }
 
   void _startEvening(String one, String two) {
@@ -91,9 +125,10 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
             .where((MiniGame g) => g.ready && g.group == MiniGameGroup.duel)
             .map((MiniGame g) => g.id)
             .toList()
-          ..shuffle(Random());
-    final _Evening evening = _Evening(names: <String>[one, two], queue: pool.take(3).toList());
+          ..shuffle(widget.random ?? Random());
+    final EveningLedger evening = EveningLedger(names: <String>[one, two], queue: pool.take(3).toList());
     setState(() {
+      _clearDeclaration();
       _evening = evening;
       _settingUpEvening = false;
       _open = _byId(evening.queue.first);
@@ -101,11 +136,12 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
   }
 
   void _pickWinner(int player) {
-    final _Evening? evening = _evening;
+    final EveningLedger? evening = _evening;
     if (!_askingWinner || evening == null || evening.finished) return;
     setState(() {
-      evening.winners.add(player);
+      evening.commit(player);
       _askingWinner = false;
+      _clearDeclaration();
       if (!evening.finished) {
         _open = _byId(evening.queue[evening.index]);
       }
@@ -114,6 +150,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
 
   void _endEvening() {
     setState(() {
+      _clearDeclaration();
       _evening = null;
       _open = null;
       _askingWinner = false;
@@ -122,7 +159,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
 
   @override
   Widget build(BuildContext context) {
-    final _Evening? evening = _evening;
+    final EveningLedger? evening = _evening;
     if (_settingUpEvening) {
       return DuelNames(
         onStart: _startEvening,
@@ -197,23 +234,26 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
   }
 
   Widget _game(MiniGame game) {
+    if (widget.screenBuilder case final Widget Function(String, VoidCallback, ValueChanged<int?>?) build) {
+      return build(game.id, _backToMenu, _onGameWinner);
+    }
     switch (game.id) {
       case 'road':
-        return RoadScreen(onExit: _backToMenu);
+        return RoadScreen(onExit: _backToMenu, onWinner: _onGameWinner);
       case 'tf':
-        return TfScreen(onExit: _backToMenu);
+        return TfScreen(onExit: _backToMenu, onWinner: _onGameWinner);
       case 'buzz':
-        return BuzzScreen(onExit: _backToMenu);
+        return BuzzScreen(onExit: _backToMenu, onWinner: _onGameWinner);
       case 'bid':
-        return BidScreen(onExit: _backToMenu);
+        return BidScreen(onExit: _backToMenu, onWinner: _onGameWinner);
       case 'mara':
-        return TurnDuelScreen(kind: TurnDuelKind.mara, onExit: _backToMenu);
+        return TurnDuelScreen(kind: TurnDuelKind.mara, onExit: _backToMenu, onWinner: _onGameWinner);
       case 'chain':
-        return TurnDuelScreen(kind: TurnDuelKind.chain, onExit: _backToMenu);
+        return TurnDuelScreen(kind: TurnDuelKind.chain, onExit: _backToMenu, onWinner: _onGameWinner);
       case 'who':
-        return WhoScreen(onExit: _backToMenu);
+        return WhoScreen(onExit: _backToMenu, onWinner: _onGameWinner);
       case 'bus':
-        return BusScreen(onExit: _backToMenu);
+        return BusScreen(onExit: _backToMenu, onWinner: _onGameWinner);
       default:
         return const SizedBox.shrink();
     }
@@ -222,7 +262,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
   /// The evening score as two separate widgets, one per player: a single string
   /// with a «·» between two names and two numbers flips in bidi, so «لاعب ١ · ٠»
   /// reads as «لاعب ١ ٠ 0» on the phone.
-  Widget _scoreRow(_Evening evening, int one, int two) {
+  Widget _scoreRow(EveningLedger evening, int one, int two) {
     Widget side(String name, int wins) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -431,7 +471,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
     };
   }
 
-  Widget _winnerCard(_Evening evening) {
+  Widget _winnerCard(EveningLedger evening) {
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.gutter),
       child: Center(
@@ -467,7 +507,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
     );
   }
 
-  Widget _eveningResult(_Evening evening) {
+  Widget _eveningResult(EveningLedger evening) {
     final int one = evening.wins[0];
     final int two = evening.wins[1];
     final String line = one == two
@@ -496,7 +536,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
                 const SizedBox(height: AppSpacing.sm),
                 _scoreRow(evening, one, two),
                 const SizedBox(height: AppSpacing.sm),
-                for (final (int index, int winner) in evening.winners.indexed)
+                for (final (int index, int? winner) in evening.results.indexed)
                   GameMotion(
                     event: index,
                     delay: Duration(milliseconds: 80 * index),
@@ -512,7 +552,7 @@ class _MiniGamesRootState extends State<MiniGamesRoot> {
                           maxWidth: MediaQuery.sizeOf(context).width * .28,
                         ),
                         child: Text(
-                          evening.names[winner],
+                          winner == null ? MinigamesStrings.roundDraw : evening.names[winner],
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

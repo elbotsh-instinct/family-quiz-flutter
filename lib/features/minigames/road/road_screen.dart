@@ -1,5 +1,5 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
@@ -19,13 +19,19 @@ import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RoadScreen extends StatefulWidget {
-  const RoadScreen({super.key, required this.onExit, this.game, this.seatStore});
+  const RoadScreen({super.key, required this.onExit,
+    this.onWinner, this.game, this.seatStore});
 
   /// Back to the mini-games menu.
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A race handed in by a test, so a golden can be captured in a chosen state.
   /// The screen disposes whatever race it ends up with, handed in or built.
@@ -39,7 +45,10 @@ class RoadScreen extends StatefulWidget {
   State<RoadScreen> createState() => _RoadScreenState();
 }
 
-class _RoadScreenState extends State<RoadScreen> {
+class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   /// The two tokens wear the characters the family picked for the two seats, so
   /// a lane is recognisable at a glance and the race uses the art the rest of
   /// the app already draws.
@@ -296,6 +305,7 @@ class _RoadScreenState extends State<RoadScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == RoadPhase.finished, seat: game.winner == null ? null : game.racers.indexOf(game.winner!));
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             // Two lanes at their floor: a name line and a track the token fits
