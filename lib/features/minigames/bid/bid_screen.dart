@@ -1156,14 +1156,18 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     );
     final List<String> items = kBidChecklists[game.topic] ?? const <String>[];
     // One chip row: a name on one line, its padding and its border.
+    // The pill's own height: the text's line box and its padding. Not the
+    // border: the line box already measures two pixels more than the pill paints,
+    // and two pixels per row is what put a sixth row two pixels inside the
+    // viewport at 320 - a chip that had started to appear and was cut at the
+    // plate's edge.
     final double chipRow = paintedTextHeight(
           items.isEmpty ? 'م' : items.first,
           AppTypography.textTheme.bodyMedium!,
           width,
           textScaler: scaler,
         ) +
-        2 * AppSpacing.xs +
-        2;
+        2 * AppSpacing.xs;
     final double chipStep = chipRow + AppSpacing.xs;
     final double plateChrome = 2 * AppSpacing.lg + 2;
     final double before = plateChrome + play + AppSpacing.sm + header + AppSpacing.xs;
