@@ -21,6 +21,14 @@ import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The raise plate's own chrome in pixels, measured at the reader's scale.
+class _RaisePlateChrome {
+  const _RaisePlateChrome({required this.base, required this.hiddenLine});
+
+  final double base;
+  final double hiddenLine;
+}
+
 class BidScreen extends StatefulWidget {
   const BidScreen({super.key, required this.onExit,
     this.onWinner, this.game, this.seatStore});
@@ -486,15 +494,71 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     return taller + AppSpacing.xs * 2;
   }
 
+  /// What the raise plate spends before and after its rows, measured at the
+  /// reader's scale.
+  ///
+  /// [base] is the label, the gap under it and the plate's own padding;
+  /// [hiddenLine] is the «+N قبل كده» line with the hairline and gap above it.
+  /// Both were a flat 59 in one place and a flat 39 in another, and both were
+  /// short at every scale but 1.0.
+  _RaisePlateChrome _raisePlateChrome(BuildContext context, double innerWidth) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    return _RaisePlateChrome(
+      base: paintedTextHeight(
+            MinigamesStrings.bidRaiseChain,
+            AppTypography.textTheme.labelMedium!,
+            innerWidth,
+            textScaler: scaler,
+          ) +
+          AppSpacing.xs +
+          2 * AppSpacing.sm,
+      hiddenLine: 1 +
+          AppSpacing.xs +
+          paintedTextHeight(
+            MinigamesStrings.bidOlderRaises(1),
+            AppTypography.textTheme.bodySmall!,
+            innerWidth,
+            textScaler: scaler,
+          ),
+    );
+  }
+
   Widget _raisePlate(BidGame game) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         // The row's height comes from its own text at this reader's scale, and
-        // the slot count follows from it: dividing by a constant is what left
-        // each row 22 pixels short at 2.0. The label, the padding and the
-        // «+N قبل كده» line are the 59.
+        // so does everything the plate spends before the first row: the label,
+        // the gap under it and the plate's own padding were a flat 59, which was
+        // 23 short on a 320 phone at 1.0 the moment the list had rows in it and
+        // more short at every scale above.
         final double rowHeight = _raiseRowHeight();
-        final int slots = ((constraints.maxHeight - 59) / rowHeight).floor().clamp(1, 6);
+        final _RaisePlateChrome chrome =
+            _raisePlateChrome(context, constraints.maxWidth - 2 * AppSpacing.md);
+        final double base = chrome.base;
+        final double hiddenLine = chrome.hiddenLine;
+        int slotsFor(double reserved) {
+          int fitting = 0;
+          for (int candidate = 1; candidate <= 6; candidate++) {
+            final double need =
+                base + candidate * rowHeight + (candidate - 1) + reserved;
+            if (need > constraints.maxHeight) {
+              break;
+            }
+            fitting = candidate;
+          }
+          return fitting;
+        }
+
+        // A row count that hides rows pays for the count line; one that hides
+        // nothing does not, so it is asked twice rather than charged for a line
+        // it never draws.
+        final int withoutHidden = slotsFor(0);
+        final int slots = (game.raises.isEmpty
+                ? 1
+                : (game.raises.length <= withoutHidden
+                    ? withoutHidden
+                    : slotsFor(hiddenLine)))
+            .clamp(1, 6);
         // A list of six is the most the plate ever draws; the rest are counted.
         final List<BidRaise> shown = game.raises.reversed.take(slots).toList();
         final int hidden = game.raises.length - shown.length;
@@ -591,7 +655,12 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
                 builder: (BuildContext context, BoxConstraints room) {
                   final int rows = game.raises.isEmpty ? 1 : game.raises.length.clamp(1, 6);
                   // The same row height the list itself uses, measured from the
-                  // row's own text rather than assumed.
+                  // row's own text rather than assumed. The 59 is the label, the
+                  // gap and the plate's padding, and it is still a constant here
+                  // because this ceiling is a share of the band rather than the
+                  // plate's own arithmetic: measuring it made the ceiling 4 taller
+                  // and squeezed the topic plate past its own floor on the 412
+                  // phone, which is the conversion's question, not the list's.
                   final double wanted = 59 + rows * _raiseRowHeight();
                   // A ceiling, not a height: the plate hugs its rows and the
                   // ceiling only stops a six-row list from eating the band.

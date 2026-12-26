@@ -126,7 +126,9 @@ final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
     },
     412: <double, Set<String>>{
       1.3: <String>{'overflowed by 15 pixels'},
-      2.0: <String>{'overflowed by 6.0 pixels', 'overflowed by 221 pixels'},
+      // One report, not two: the list's own arithmetic is measured now and it
+      // draws five rows and the count line where it used to draw six and a band.
+      2.0: <String>{'overflowed by 209 pixels'},
     },
   },
   'bid/naming': <double, Map<double, Set<String>>>{

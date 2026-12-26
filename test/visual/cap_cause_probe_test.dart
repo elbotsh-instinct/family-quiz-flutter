@@ -92,19 +92,20 @@ void main() {
         }
         return quizFrame(BuzzScreen(game: b, onExit: () {}), state: state);
       case 'bid':
-        return quizFrame(
-          BidScreen(
-            game: BidGame(
-              random: Random(2),
-              players: <BidPlayer>[
-                BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
-                BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
-              ],
-            ),
-            onExit: () {},
-          ),
-          state: state,
+      case 'bid-raised':
+        final BidGame bidGame = BidGame(
+          random: Random(2),
+          players: <BidPlayer>[
+            BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+            BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+          ],
         );
+        if (id == 'bid-raised') {
+          for (int i = 0; i < 6; i++) {
+            bidGame.raise(i.isEven ? 0 : 1, 1);
+          }
+        }
+        return quizFrame(BidScreen(game: bidGame, onExit: () {}), state: state);
       default:
         return quizFrame(
           BusScreen(
@@ -119,8 +120,8 @@ void main() {
     }
   }
 
-  for (final String id in <String>['buzz-armed-locked']) {
-    for (final double scale in <double>[1.3, 2.0]) {
+  for (final String id in <String>['bid-raised']) {
+    for (final double scale in <double>[1.0, 1.3, 2.0]) {
       testWidgets('$id 320 @$scale cause', (WidgetTester tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -139,7 +140,7 @@ void main() {
                 : (lines.indexWhere((String l) => l.contains('RenderFlex')) is int
                     ? '?'
                     : '?');
-            final List<String> where = lines.where((String l) => l.contains('.dart:')).take(3).toList();
+            final List<String> where = lines.where((String l) => l.contains('.dart:')).take(8).toList();
             causes.add('$amount <- $widget @ ${where.join(' ; ')}');
           }
           previous?.call(details);
