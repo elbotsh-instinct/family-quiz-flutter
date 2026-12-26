@@ -151,6 +151,39 @@ void main() {
     expect(tester.getSize(find.text('rows')).height, 60);
   });
 
+
+  testWidgets('furniture sits at its floor and takes what the absorber leaves',
+      (WidgetTester tester) async {
+    // 12 + 40 absorb floor (capped at 40) + 30 + 30 furniture floors = 112 in
+    // 160: the absorber stops at its cap and the 48 above it goes to the two
+    // furniture blocks rather than being left as a bare band.
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 160,
+          child: MiniGiveWay(
+            level: level,
+            blocks: <MiniBlock>[
+              const MiniBlock.gap(12),
+              const MiniBlock.absorb(
+                minHeight: 40,
+                maxHeight: 40,
+                child: SizedBox.expand(child: Text('board')),
+              ),
+              const MiniBlock.furniture(floor: 30, child: SizedBox(height: 90, child: Text('row one'))),
+              const MiniBlock.furniture(floor: 30, child: SizedBox(height: 90, child: Text('row two'))),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.text('board')).height, 40);
+    expect(tester.getSize(find.text('row one')).height, 54);
+    expect(tester.getSize(find.text('row two')).height, 54);
+  });
+
   testWidgets('the board takes the leftover, never less than its floor',
       (WidgetTester tester) async {
     await tester.pumpWidget(harness(height: 600, captionHeight: 50));

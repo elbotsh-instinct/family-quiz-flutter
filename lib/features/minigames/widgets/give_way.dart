@@ -39,34 +39,39 @@ class MiniBlock {
         child = null,
         height = height,
         floor = 0,
-        minHeight = 0;
+        minHeight = 0,
+        maxHeight = double.infinity;
 
   /// Space held for something that is not there yet.
   const MiniBlock.reserved({required this.child})
       : tier = MiniGiveTier.reserved,
         height = 0,
         floor = 0,
-        minHeight = 0;
+        minHeight = 0,
+        maxHeight = double.infinity;
 
   /// A caption or label that is not needed to play the round.
   const MiniBlock.caption({required this.child})
       : tier = MiniGiveTier.caption,
         height = 0,
         floor = 0,
-        minHeight = 0;
+        minHeight = 0,
+        maxHeight = double.infinity;
 
   /// Furniture that is always present. Shrinks no lower than [floor].
   const MiniBlock.furniture({required this.child, required this.floor})
       : tier = MiniGiveTier.furniture,
         height = 0,
-        minHeight = 0;
+        minHeight = 0,
+        maxHeight = double.infinity;
 
   /// What the player must read. Never given way.
   const MiniBlock.content({required this.child})
       : tier = MiniGiveTier.content,
         height = 0,
         floor = 0,
-        minHeight = 0;
+        minHeight = 0,
+        maxHeight = double.infinity;
 
   /// Content that keeps its measured height and grows into any slack, rather
   /// than being handed a fixed share of the screen.
@@ -74,12 +79,18 @@ class MiniBlock {
       : tier = MiniGiveTier.grow,
         height = 0,
         floor = 0,
-        minHeight = 0;
+        minHeight = 0,
+        maxHeight = double.infinity;
 
-  /// Takes whatever height is left over, never less than [minHeight]: the
-  /// board, the track, the thing the round is played on.
-  const MiniBlock.absorb({required this.child, this.minHeight = 0})
-      : tier = MiniGiveTier.absorb,
+  /// Takes whatever height is left over, never less than [minHeight] and never
+  /// more than [maxHeight]: the board, the track, the thing the round is played
+  /// on. Anything left over above that cap goes to the furniture that is
+  /// already on the screen rather than to bare space.
+  const MiniBlock.absorb({
+    required this.child,
+    this.minHeight = 0,
+    this.maxHeight = double.infinity,
+  })  : tier = MiniGiveTier.absorb,
         height = 0,
         floor = 0;
 
@@ -88,6 +99,7 @@ class MiniBlock {
   final double height;
   final double floor;
   final double minHeight;
+  final double maxHeight;
 }
 
 /// A column that gives way in the order [MiniGiveTier] names.
@@ -272,6 +284,14 @@ class _GiveWayRender extends RenderBox
     }
   }
 
+  double _absorbMax() {
+    double cap = 0;
+    for (final MiniBlock spec in _specs) {
+      if (spec.tier == MiniGiveTier.absorb && spec.maxHeight > cap) cap = spec.maxHeight;
+    }
+    return cap == 0 ? double.infinity : cap;
+  }
+
   /// The height [spec] takes at [level], given the height it wants.
   static double _effectiveHeight(MiniBlock spec, double natural, int level) {
     switch (spec.tier) {
@@ -282,7 +302,9 @@ class _GiveWayRender extends RenderBox
       case MiniGiveTier.caption:
         return level >= 3 ? 0 : natural;
       case MiniGiveTier.furniture:
-        return level >= 4 ? (spec.floor < natural ? spec.floor : natural) : natural;
+        // Furniture sits at its floor and grows back toward its own size only
+        // when the absorber has taken all it is allowed. Never above either.
+        return spec.floor < natural ? spec.floor : natural;
       case MiniGiveTier.content:
       case MiniGiveTier.grow:
         return natural;
@@ -350,17 +372,34 @@ class _GiveWayRender extends RenderBox
 
     final bool scrolls = level >= 5;
     // Whatever is left over after every block has what it asked for goes to the
-    // absorber, which is what fills the screen on a phone with room to spare.
-    final double absorbHeight = scrolls
-        ? absorbMin
-        : (viewport - others(level) > absorbMin ? viewport - others(level) : absorbMin);
+    // absorber, up to the cap it declares; anything above that cap goes back to
+    // the furniture, so a screen with room to spare fills it rather than leaving
+    // a band of background at the bottom.
+    double absorbHeight = absorbMin;
+    if (!scrolls) {
+      final double leftover = viewport - others(level);
+      if (leftover > absorbMin) {
+        final double absorbMax = _absorbMax();
+        absorbHeight = leftover < absorbMax ? leftover : absorbMax;
+      }
+    }
+    double spare = scrolls ? 0 : viewport - others(level) - absorbHeight;
+    if (spare < 0) spare = 0;
+    int furnitureCount = 0;
+    for (int i = 0; i < count; i++) {
+      if (_specs[i].tier == MiniGiveTier.furniture) furnitureCount++;
+    }
+    final double perFurniture = furnitureCount > 0 ? spare / furnitureCount : 0;
 
     double y = 0;
     for (int i = 0; i < count; i++) {
       final MiniBlock spec = _specs[i];
       final _GiveWayParentData data = children[i].parentData! as _GiveWayParentData;
-      final double height =
+      double height =
           spec.tier == MiniGiveTier.absorb ? absorbHeight : _effectiveHeight(spec, natural[i], level);
+      if (spec.tier == MiniGiveTier.furniture && perFurniture > 0) {
+        height = height + perFurniture;
+      }
       data.hidden = height <= 0 && spec.tier != MiniGiveTier.absorb;
       if (spec.tier == MiniGiveTier.absorb) {
         children[i].layout(BoxConstraints.tightFor(width: width, height: height), parentUsesSize: true);
