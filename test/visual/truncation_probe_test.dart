@@ -13,10 +13,12 @@ import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/road/road_screen.dart';
 import 'package:family_quiz/features/minigames/tf/tf_game.dart';
 import 'package:family_quiz/features/minigames/tf/tf_screen.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -165,6 +167,12 @@ void main() {
             final Text t = e.widget as Text;
             final String label = t.data ?? '';
             if (label.trim().isEmpty) {
+              continue;
+            }
+            // A dropped give-way block paints nothing: its rect is not a
+            // collision and its text is not truncated.
+            final RenderObject render = tester.renderObject(find.byWidget(t));
+            if (!isPaintedInGiveWay(render)) {
               continue;
             }
             final Rect rect = tester.getRect(find.byWidget(t));

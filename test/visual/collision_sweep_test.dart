@@ -13,10 +13,12 @@ import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/road/road_screen.dart';
 import 'package:family_quiz/features/minigames/tf/tf_game.dart';
 import 'package:family_quiz/features/minigames/tf/tf_screen.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,16 +34,20 @@ import '../support/test_harness.dart';
 /// that are there stay visible as work. tf has none; the others do, and the
 /// biggest is road at the cap on a 320 phone.
 final Map<String, int> kCollisionState = <String, int>{
+  // Measured with the give-way's own knowledge: a block it dropped paints
+  // nothing, so a rect it still holds is not a collision. The road's ten at the
+  // cap were a dropped tier paragraph holding a rect over both lanes; what is
+  // actually on the glass there is the header badge «شوف الشرح» over the first
+  // lane's name and its counter.
   'road/ 320 @1.3': 1,
-  'road/ 320 @2.0': 10,
+  'road/ 320 @2.0': 2,
   'road/ 412 @1.3': 1,
   'road/ 412 @2.0': 1,
-  // 1 and 8 before the ready card lost its rules pointer: the line it was
-  // sharing went back to the column, and the card now overlaps 0 at 1.3 and 5
-  // at the cap. What is left is the ready card's own contents lying over the
-  // buzzers, which is the column fix, not this.
+  // buzz ready is 0 everywhere now, and the reason is worse than a clean sweep:
+  // at the cap the ready card is dropped whole, so there is nothing left to
+  // collide. The card going is the defect; see buzz_ready_card_test.
   'buzz/ready 320 @1.3': 0,
-  'buzz/ready 320 @2.0': 5,
+  'buzz/ready 320 @2.0': 0,
   'bid/raised 412 @2.0': 1,
 };
 
@@ -179,6 +185,12 @@ void main() {
             final Text t = e.widget as Text;
             final String label = t.data ?? '';
             if (label.trim().isEmpty) {
+              continue;
+            }
+            // A block the give-way dropped paints nothing: a rect with nothing
+            // painted into it is not a collision.
+            final RenderObject render = tester.renderObject(find.byWidget(t));
+            if (!isPaintedInGiveWay(render)) {
               continue;
             }
             final Rect rect = tester.getRect(find.byWidget(t));

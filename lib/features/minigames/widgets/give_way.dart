@@ -229,6 +229,30 @@ class _GiveWayParentData extends ContainerBoxParentData<RenderBox> {
   double paintedHeight = 0;
 }
 
+/// Whether [box] is inside a block that this give-way has dropped.
+///
+/// A block whose effective height is zero is not painted at all, but it still
+/// holds a rect - and a rect with nothing painted into it is not a collision.
+/// The sweeps that measure overlaps and truncation read widget rects, so they
+/// need this to tell a block that is on the glass from one that gave way: on the
+/// road at the cap the dropped tier paragraph still held a rect over both lanes
+/// and was counted as ten overlaps nobody could see. A guard that reds on
+/// something invisible is worse than one that misses, because it spends the fix
+/// on nothing.
+///
+/// True when nothing above [box] is a dropped give-way block.
+bool isPaintedInGiveWay(RenderObject box) {
+  RenderObject? node = box;
+  while (node != null) {
+    final Object? data = node.parentData;
+    if (data is _GiveWayParentData && data.hidden) {
+      return false;
+    }
+    node = node.parent;
+  }
+  return true;
+}
+
 class _GiveWayBox extends MultiChildRenderObjectWidget {
   _GiveWayBox({
     required this.viewport,
