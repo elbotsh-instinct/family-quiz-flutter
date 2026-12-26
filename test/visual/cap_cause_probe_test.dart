@@ -139,9 +139,7 @@ void main() {
             final int at = lines.indexWhere((String l) => l.contains('relevant error-causing widget'));
             final String widget = at >= 0 && at + 1 < lines.length
                 ? lines[at + 1].trim()
-                : (lines.indexWhere((String l) => l.contains('RenderFlex')) is int
-                    ? '?'
-                    : '?');
+                : '?';
             final List<String> where = lines.where((String l) => l.contains('.dart:')).take(8).toList();
             causes.add('$amount <- $widget @ ${where.join(' ; ')}');
           }

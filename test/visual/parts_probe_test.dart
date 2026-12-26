@@ -1,9 +1,6 @@
 import 'dart:math';
 
 import 'package:family_quiz/app/app_scope.dart';
-import 'package:family_quiz/core/bank/bank_loader.dart';
-import 'package:family_quiz/core/bank/bank_models.dart';
-import 'package:family_quiz/core/bank/bank_source.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
@@ -18,7 +15,6 @@ import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/minigames/road_pinned_bank.dart';
 import '../features/quiz/quiz_frame.dart';
 import '../support/test_harness.dart';
 
@@ -26,14 +22,12 @@ import '../support/test_harness.dart';
 /// them is converted: the numbers a mapping has to start from.
 void main() {
   late AppState state;
-  late QuestionBank bank;
   setUpAll(() async {
     state = await prepareTestApp();
     await CharacterAtlasCache.instance.preload(<CharacterId>[
       CharacterId.girl,
       CharacterId.youngMan,
     ]);
-    bank = await BankLoader.load(StringBankSource(roadPinnedBankJson(), label: 'road-pinned'));
   });
 
   Widget screen(String id) {

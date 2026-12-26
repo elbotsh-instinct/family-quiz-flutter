@@ -554,7 +554,10 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                     // used to share its row with a sentence pointing at it, and
                     // the sentence named the plate the button already names - on
                     // the shortest card of the four, which needs the line back.
-                    TextButton.icon(
+                    // Bare, like the other three ready cards. It carried the
+                    // header's play triangle for a run, and that icon is the
+                    // word for watching the explanation: this one opens text.
+                    TextButton(
                       onPressed: _showRules,
                       // Shrink-wrapped: the padded tap box was 48 tall for a
                       // 21 px label, and that slack read as empty surface
@@ -564,8 +567,7 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                         minimumSize: const Size(44, 40),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      icon: const Icon(Icons.play_circle_outline_rounded, size: 16),
-                      label: const Text(MinigamesStrings.turnRulesButton),
+                      child: const Text(MinigamesStrings.turnRulesButton),
                     ),
                   ],
                 ),
