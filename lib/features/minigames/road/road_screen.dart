@@ -625,13 +625,16 @@ class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen>
         if (question.prompt != null && question.prompt!.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Text(
-              question.prompt!,
-              textAlign: TextAlign.center,
-              style: AppTypography.textTheme.headlineMedium?.copyWith(
-                fontSize: AppTypeSize.questionLarge,
-                fontWeight: kMiniThemes['road']!.type.heroWeight,
-                height: 1.4,
+            child: RoadQuestionArrival(
+              question: question.prompt!,
+              child: Text(
+                question.prompt!,
+                textAlign: TextAlign.center,
+                style: AppTypography.textTheme.headlineMedium?.copyWith(
+                  fontSize: AppTypeSize.questionLarge,
+                  fontWeight: kMiniThemes['road']!.type.heroWeight,
+                  height: 1.4,
+                ),
               ),
             ),
           ),
@@ -873,6 +876,69 @@ class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The question arrives: it rises into its card when the next one is dealt.
+///
+/// The screen dealt its questions with no motion at all, so the sentence a player
+/// has to answer appeared on the frame it changed while the card around it stayed
+/// put. The card does not move here either - only the words do, inside it.
+class RoadQuestionArrival extends StatefulWidget {
+  const RoadQuestionArrival({super.key, required this.question, required this.child});
+
+  final String question;
+  final Widget child;
+
+  static const Key questionKey = Key('road.question');
+
+  @override
+  State<RoadQuestionArrival> createState() => _RoadQuestionArrivalState();
+}
+
+class _RoadQuestionArrivalState extends State<RoadQuestionArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant RoadQuestionArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.question != widget.question) {
+      _settle.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _settle,
+      builder: (BuildContext context, Widget? child) {
+        final double t = AppMotion.standard.transform(_settle.value.clamp(0.0, 1.0));
+        final double lift = (1 - t) * 12;
+        final double opacity = 0.10 + 0.90 * t;
+        if (lift == 0 && opacity == 1) {
+          return child!;
+        }
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: Offset(0, lift), child: child),
+        );
+      },
+      child: KeyedSubtree(key: RoadQuestionArrival.questionKey, child: widget.child),
     );
   }
 }
