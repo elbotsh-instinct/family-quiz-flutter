@@ -52,16 +52,9 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
   // reader's scale, and the card takes what is left. Clean at 1.3 and 2.0 on
   // the 320 phone, and its 1.0 goldens did not move.
   'tf': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      // 1.3 is closed: the counter and the verdict were being measured without
-      // the reader's scaler, so the plate reserved 4.7 less than it painted.
-      1.3: <String>{},
-      2.0: <String>{
-        'overflowed by 23 pixels',
-        'overflowed by 2.0 pixels',
-        'overflowed by 10 pixels',
-      },
-    },
+    // Closed on both phones at every scale: the statement's fit is checked
+    // against the height it really paints at the reader's scale, and the answer
+    // buttons' labels are Flexible so a long one cannot band its own row.
   },
   'buzz': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{

@@ -122,7 +122,7 @@ void main() {
     }
   }
 
-  for (final String id in <String>['bus']) {
+  for (final String id in <String>['tf']) {
     for (final double scale in <double>[1.0, 1.3, 2.0]) {
       testWidgets('$id 320 @$scale cause', (WidgetTester tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;

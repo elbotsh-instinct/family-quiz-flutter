@@ -424,14 +424,37 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
       // overflowed the plate by 3.
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final double size = fitSizeForBlock(
+          // The fit is checked against the height the statement really paints,
+          // at the reader's scale, and shrunk until it fits: a TextPainter's line
+          // box and Text's rounded lines disagree by a fraction of a line each,
+          // and six lines of the longest statement turned that into 23 pixels at
+          // the cap on a 320 phone.
+          double size = fitSizeForBlock(
             miniDisplay(game.statement.text),
             style,
             constraints.maxWidth,
             room,
             min: AppTypeSize.statement,
             max: AppTypeSize.countdown,
+            textScaler: MediaQuery.textScalerOf(context),
           );
+          for (int pass = 0; pass < 3; pass++) {
+            final TextPainter painted = TextPainter(
+              text: TextSpan(
+                text: miniDisplay(game.statement.text),
+                style: style.copyWith(fontSize: size),
+              ),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.center,
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout(maxWidth: constraints.maxWidth);
+            final double height = painted.height;
+            painted.dispose();
+            if (height <= room) {
+              break;
+            }
+            size = size * (room / height) * 0.99;
+          }
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -668,9 +691,15 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
               children: <Widget>[
                 Icon(icon, size: 20, color: colour),
                 const SizedBox(width: AppSpacing.xs),
-                Text(
-                  label,
-                  style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
+                // Flexible: at 2.0 the label did not fit the button it shares
+                // with its icon and painted a band across the row.
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
+                  ),
                 ),
               ],
             ),
