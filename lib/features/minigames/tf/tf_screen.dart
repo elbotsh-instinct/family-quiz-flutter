@@ -332,6 +332,12 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
   /// check reads that strip as a plate nobody filled.
   static TextStyle get _verdictStyle => AppTypography.textTheme.titleMedium!;
 
+  /// True where the card has no room to keep a line for a verdict that has not
+  /// been said yet: a 320x568 phone at the capped text scale.
+  bool get _tightAtCap =>
+      MediaQuery.sizeOf(context).height < 620 &&
+      MediaQuery.textScalerOf(context).scale(1) > 1.2;
+
   Widget _statementCard(TfGame game, {required double boardMax}) {
     final TextStyle counterStyle = AppTypography.textTheme.labelSmall!.copyWith(
       // The round counter is a label a player reads while deciding, and
@@ -365,8 +371,15 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
     // above the maximum throws ArgumentError - the screen rendered NOTHING at
     // the cap on the smallest phone, with the exception swallowed by the frame
     // callback. A room can never be more than the space it is in.
+    // The verdict's reserved line gives way where there is no room for it: on a
+    // 320x568 phone at 1.3 the reservation cost the statement 4.4 dp and at 2.0
+    // most of what it had. A layout that shifts when the verdict lands is a far
+    // smaller cost than a statement the player cannot read, so the reservation
+    // is kept at 1.0 and on a big phone, where there is room for it, and dropped
+    // where there is not.
+    final bool reserveVerdict = !_tightAtCap;
     final double room =
-        (inner - counterHeight - verdictHeight - 8).clamp(0.0, inner < 60 ? inner : inner);
+        (inner - counterHeight - (reserveVerdict ? verdictHeight : 0) - 8).clamp(0.0, inner);
     // The style is the one that gets painted, line height included: measuring at
     // the theme's line height and painting at 1.25 is how the longest statement
     // came out taller than the plate it was measured for.
@@ -430,7 +443,7 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
               Container(height: 1, color: AppColors.hairline),
               const SizedBox(height: AppSpacing.xs),
               SizedBox(
-                height: verdictHeight,
+                height: reserveVerdict ? verdictHeight : 0,
                 // The verdict is stamped onto the desk at this theme's beat: the
                 // referee's card lands rather than fading in on the app's
                 // default motion. The empty line keeps its height either way.
