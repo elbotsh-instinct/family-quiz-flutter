@@ -370,10 +370,32 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
         // it: six categories and two scoring rules in front of a family waiting to
         // press start is a wall nobody reads. What stays on the card is the
         // one-line description, where the scoring lives, and the timer.
-        return Center(
-          child: MiniPlate(
-            label: MinigamesStrings.busReadyLabel,
-            child: Column(
+        // The rules card scrolls rather than losing anything: it is a setup
+        // screen, nobody is timed, and the players who need the rules button most
+        // are the ones at the largest text size on the smallest phone. A card
+        // that drops its way into the rules is a card that removes access for
+        // exactly them.
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints room) => Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: room.maxHeight),
+              child: MiniPlate(
+                label: MinigamesStrings.busReadyLabel,
+                child: ShaderMask(
+                  // The port says it has more under it: the last band of the card
+                  // fades into the card's own surface, so a family reading the
+                  // rules at the cap can see the card continues rather than
+                  // finding it cut mid-line. The fade sits over the card's bottom
+                  // padding, never over a line of text.
+                  shaderCallback: (Rect bounds) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[Colors.white, Colors.white, Colors.transparent],
+                    stops: <double>[0, 0.9, 1],
+                  ).createShader(bounds),
+                  blendMode: BlendMode.dstIn,
+                  child: SingleChildScrollView(
+                    child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -405,6 +427,10 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
                   ),
                 ),
               ],
+            ),
+                  ),
+                ),
+              ),
             ),
           ),
         );

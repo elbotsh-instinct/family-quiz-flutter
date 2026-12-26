@@ -81,9 +81,9 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
     // thing on the screen.
   },
   'bus': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      2.0: <String>{'overflowed by 152 pixels'},
-    },
+    // Closed: the rules card scrolls at the cap instead of dropping the rules
+    // button, which is the way in for exactly the players at the largest text
+    // size on the smallest phone.
   },
 };
 
