@@ -314,6 +314,12 @@ class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen>
             // that, which is what makes this a floor and not a preference. 64 was
             // a floor for 1.0 only; at 1.3 the lane was handed 48 and overflowed
             // by 23.
+            // Measured, not derived: 16 of lane margin and padding, 4 of bottom
+            // padding, and the name line, which is 30 at 1.0, 39 at 1.3 and 60
+            // at 2.0 - so `scale(30)`. At 1.3 the lane's own column asked for
+            // 56.1 and this hands it 59.4, about 3px of headroom; at 1.0 it is
+            // 50, which is under the 68 the old layout already gave each lane,
+            // which is why the 1.0 goldens do not move.
             final double laneFloor = AppSpacing.sm * 2 + AppSpacing.xs +
                 MediaQuery.textScalerOf(context).scale(30);
             const double cardFloor = 120;
