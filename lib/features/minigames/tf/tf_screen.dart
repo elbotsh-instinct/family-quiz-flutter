@@ -338,6 +338,14 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
       MediaQuery.sizeOf(context).height < 620 &&
       MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
+  /// The statement plate.
+  ///
+  /// Its height must not be predicted from a TextPainter. A TextPainter reports
+  /// a line box and Text paints rounded lines, and the two differ by an amount
+  /// that changes with the reader's scale: predicting this plate's height came
+  /// out 4 too high at 1.0 and 6 to 10 too low at 1.3 and 2.0. The number and
+  /// the thing disagree, and the thing is what the player sees - so the plate
+  /// reports the height it used, and that is what a floor is built from.
   Widget _statementCard(TfGame game, {required double boardMax}) {
     final TextStyle counterStyle = AppTypography.textTheme.labelSmall!.copyWith(
       // The round counter is a label a player reads while deciding, and
@@ -353,15 +361,22 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
     // pixels are the rounding the painter does not do: it reports a line box,
     // and each line the text really paints can round up by a fraction of a
     // pixel, which six lines of the longest statement turn into 3.
+    // Both painters are given the reader's scaler: the counter and the verdict
+    // paint at 12.5 and 22 in style pixels and at 12.5 and 22 times the scale on
+    // the glass, so a painter without it measures a height the screen never
+    // draws - it under-measured by 4.7 at 1.3 and by 12.5 at 2.0.
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
     final TextPainter counterPainter = TextPainter(
       text: TextSpan(text: counter, style: counterStyle),
       textDirection: TextDirection.rtl,
+      textScaler: scaler,
     )..layout();
     final double counterHeight = counterPainter.height;
     counterPainter.dispose();
     final TextPainter verdictPainter = TextPainter(
       text: TextSpan(text: 'ص', style: _verdictStyle),
       textDirection: TextDirection.rtl,
+      textScaler: scaler,
     )..layout();
     final double verdictHeight = verdictPainter.height;
     verdictPainter.dispose();

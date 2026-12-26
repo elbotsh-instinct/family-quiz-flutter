@@ -53,7 +53,9 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
   // the 320 phone, and its 1.0 goldens did not move.
   'tf': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
-      1.3: <String>{'overflowed by 5.4 pixels'},
+      // 1.3 is closed: the counter and the verdict were being measured without
+      // the reader's scaler, so the plate reserved 4.7 less than it painted.
+      1.3: <String>{},
       2.0: <String>{
         'overflowed by 23 pixels',
         'overflowed by 2.0 pixels',
