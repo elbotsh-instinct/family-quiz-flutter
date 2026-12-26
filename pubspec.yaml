@@ -1,7 +1,7 @@
 name: family_quiz
 description: "ليلة الألعاب — لعبة المسابقة العائلية"
 publish_to: 'none'
-version: 0.2.5+2028
+version: 0.2.6+2029
 
 environment:
   sdk: ^3.14.0
