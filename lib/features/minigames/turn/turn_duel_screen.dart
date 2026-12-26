@@ -963,11 +963,17 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
   /// The need is a TextPainter on the same strings, style and width the buttons
   /// use, not a threshold on the scale number: a bar that grows on a number can
   /// grow on a phone that did not need it and stay short on one that did.
+  /// The scale the two controls-bar buttons are drawn at. It is named once and
+  /// passed to them, so the height this bar reserves and the height they paint
+  /// cannot drift apart: changing the button's scale means changing this number,
+  /// and the measurement below reads the same one.
+  static const double _controlsBarButtonScale = 1;
+
   double _controlsBarHeight(TurnDuelGame game, int index) {
     final double designed = MediaQuery.sizeOf(context).height < 620 ? 58.0 : 70.0;
     final TextStyle base = AppTypography.textTheme.titleMedium ?? const TextStyle();
     final double scale = _cappedScale;
-    final double fontSize = (base.fontSize ?? 16) * scale;
+    final double fontSize = (base.fontSize ?? 16) * scale * _controlsBarButtonScale;
     final double rowWidth = MediaQuery.sizeOf(context).width - AppSpacing.gutter * 2 - AppSpacing.md * 2;
     final double buttonWidth = (rowWidth - AppSpacing.sm) / 2;
     double need = designed;
@@ -1178,6 +1184,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
                             icon: Icons.check_rounded,
                             onTap: _say,
                             primary: true,
+                            scale: _controlsBarButtonScale,
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -1187,6 +1194,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
                             icon: Icons.close_rounded,
                             onTap: _bad,
                             danger: true,
+                            scale: _controlsBarButtonScale,
                           ),
                         ),
                       ],
