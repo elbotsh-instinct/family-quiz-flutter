@@ -686,22 +686,44 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
           child: Container(
             constraints: const BoxConstraints(minWidth: 84, minHeight: 56),
             alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(icon, size: 20, color: colour),
-                const SizedBox(width: AppSpacing.xs),
-                // Flexible: at 2.0 the label did not fit the button it shares
-                // with its icon and painted a band across the row.
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
-                  ),
-                ),
-              ],
+            // The fit is measured here, around the row rather than inside it: the
+            // label shrinks to fit and never ellipsizes, because a control's label
+            // is two or three glyphs and there is no room problem to solve - only
+            // a fit that was not allowed to shrink. An ellipsis on «صح» is a
+            // control that cannot be read.
+            //
+            // Measured outside the row so the button keeps the shape it had: a
+            // FittedBox or a LayoutBuilder around the Text itself collapsed the
+            // button's height and the statement card grew into the room.
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints room) {
+                final TextStyle style = AppTypography.textTheme.titleMedium!
+                    .copyWith(color: AppColors.cream);
+                final double base = style.fontSize ?? 16;
+                final double size = fitSizeForBlock(
+                  context,
+                  label,
+                  style,
+                  room.maxWidth - 20 - AppSpacing.xs,
+                  MediaQuery.textScalerOf(context).scale(base) * 2,
+                  min: base * 0.5,
+                  max: base,
+                );
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(icon, size: 20, color: colour),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: style.copyWith(fontSize: size),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

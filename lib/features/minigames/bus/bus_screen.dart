@@ -342,19 +342,7 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
   /// title ran under it at every scale - a collision, which is worse than a band
   /// because a band looks like a bug and an overlap looks like bad design. No
   /// overflow guard in the tree can see it: both children fit their own boxes.
-  double _badgeInset(BuildContext context) {
-    final TextPainter painter = TextPainter(
-      text: TextSpan(
-        text: MinigamesStrings.introReplay,
-        style: AppTypography.textTheme.labelMedium,
-      ),
-      textDirection: TextDirection.rtl,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final double width = painter.width;
-    painter.dispose();
-    return width + 18 + AppSpacing.xs * 2 + AppSpacing.sm;
-  }
+  double _badgeInset(BuildContext context) => miniIntroBadgeWidth(context) + AppSpacing.sm;
 
   Widget _header(BusGame game) {
     final String label = switch (game.phase) {
@@ -396,10 +384,12 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
                 );
                 return Text(
                   label,
-                  // One line: the header is a status line, and a second line at
-                  // the cap costs the play screen 79 pixels of the room the letter
-                  // and the categories are fighting over.
-                  maxLines: 1,
+                  // One line on the setup screen, where the name is short and the
+                  // room under it is the card. Two on the play screen, where the
+                  // line is an instruction - «الحرف ف · الفريقين بيكتبوا» - and an
+                  // instruction that stops at an ellipsis is not an instruction.
+                  // It wraps; it never shortens.
+                  maxLines: game.phase == BusPhase.play ? 3 : 1,
                   overflow: TextOverflow.ellipsis,
                   // Blue on the wood behind this row is 4.42:1, under the 4.5 a
                   // word this size needs, so the header keeps the app's ink rather

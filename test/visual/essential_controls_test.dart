@@ -244,12 +244,25 @@ void main() {
           // while missing its label by 31 pixels. A text-against-text check calls
           // that clean, so the seat is measured as the box it draws in - the
           // label - and every seat is checked, not the row's union.
-          final Finder badge = find.text(MinigamesStrings.introReplay);
+          // The badge by its tooltip, not its words: at the cap it collapses to
+          // its icon, and an icon-only control still has to be the control - named
+          // for a screen reader and 44 pixels for a thumb.
+          final Finder badge = find.byTooltip(MinigamesStrings.introReplay);
           final List<String> seats = id == 'buzz'
               ? <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo]
               : <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
+          // bid hides the badge while a round is live, so it is asserted on the
+          // three screens that show it.
+          if (id != 'bid') {
+            expect(badge, findsOneWidget,
+                reason: '$where: the replay badge is not on the screen at all');
+          }
           if (badge.evaluate().isNotEmpty) {
-            final Rect badgeRect = tester.getRect(badge);
+            final Rect badgeRect = tester.getRect(badge.first);
+            expect(badgeRect.width >= 44 && badgeRect.height >= 44, isTrue,
+                reason: '$where: the replay badge is ${badgeRect.width} by '
+                    '${badgeRect.height}, under the 44 a thumb has to find. '
+                    'Collapsing to the icon changes the paint, not the target.');
             for (final String name in seats) {
               for (final Element e in find.text(name).evaluate()) {
                 final Rect seatRect = tester.getRect(find.byWidget(e.widget));

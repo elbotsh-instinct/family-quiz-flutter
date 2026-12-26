@@ -692,6 +692,20 @@ double fitSizeForBlock(
     return min;
   }
   final TextScaler textScaler = MediaQuery.textScalerOf(context);
+  // The biggest size that fits, exactly: if the text already fits at [max], the
+  // search would still stop a fraction under it, and a label that fits does not
+  // move by a fraction.
+  final TextPainter top = TextPainter(
+    text: TextSpan(text: text, style: style.copyWith(fontSize: max)),
+    textDirection: TextDirection.rtl,
+    textAlign: TextAlign.center,
+    textScaler: textScaler,
+  )..layout(maxWidth: width);
+  final bool maxFits = top.height <= height && top.width <= width + 0.5;
+  top.dispose();
+  if (maxFits) {
+    return max;
+  }
   double low = min;
   double high = max;
   for (int pass = 0; pass < 12; pass++) {
@@ -748,6 +762,30 @@ double paintedTextHeight(
   final double height = painter.height;
   painter.dispose();
   return height;
+}
+
+/// How wide [text] paints on one line, in the reader's own size.
+///
+/// The companion to [paintedTextHeight]: a header decides what it can afford by
+/// the width a word takes, and a width measured at 1.0 for a reader at 2.0 is the
+/// same defect as a height measured that way.
+double paintedTextWidth(
+  String text,
+  TextStyle style,
+  double maxWidth, {
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  if (text.trim().isEmpty || maxWidth <= 0) {
+    return 0;
+  }
+  final TextPainter painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.rtl,
+    textScaler: textScaler,
+  )..layout();
+  final double width = painter.width;
+  painter.dispose();
+  return width;
 }
 
 /// The biggest font size at which [text] fits a [maxWidth] box and a [maxHeight]

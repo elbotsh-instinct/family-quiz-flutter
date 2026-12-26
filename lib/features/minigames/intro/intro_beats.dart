@@ -646,6 +646,43 @@ Widget _pop(double t, double at, Widget child) {
   );
 }
 
+/// Whether the replay badge collapses to its icon at this reader's scale.
+///
+/// Chrome gives way before identity: the words are a replay affordance a player
+/// uses once they know where they are, and the mode's own name is what tells
+/// them. The rule is measured rather than picked - the badge may not take more
+/// than a third of the header - and it lives here because every screen's header
+/// reserves the badge's width. A reservation computed from the expanded badge
+/// while the badge is collapsed is room thrown away, and the mode name pays for
+/// it: bus's title read «أتوبيس ك...» at 320 and 2.0 for exactly that reason.
+bool miniIntroBadgeCollapsed(BuildContext context) {
+  final TextStyle labelStyle = AppTypography.textTheme.labelMedium!;
+  final double width = MediaQuery.sizeOf(context).width;
+  final double painted = paintedTextWidth(
+    MinigamesStrings.introReplay,
+    labelStyle,
+    width,
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  return painted + 18 + 4 * AppSpacing.xs > width / 3;
+}
+
+/// The width the badge takes at this reader's scale, collapsed or not.
+double miniIntroBadgeWidth(BuildContext context) {
+  if (miniIntroBadgeCollapsed(context)) {
+    return 44;
+  }
+  return paintedTextWidth(
+        MinigamesStrings.introReplay,
+        AppTypography.textTheme.labelMedium!,
+        MediaQuery.sizeOf(context).width,
+        textScaler: MediaQuery.textScalerOf(context),
+      ) +
+      18 +
+      AppSpacing.xs * 2 +
+      AppSpacing.sm;
+}
+
 /// «شوف الشرح»: a quiet way back to the explanation, on the game's own screen.
 ///
 /// It sits in the corner while the game is being set up or has just finished,
@@ -737,24 +774,55 @@ class MiniIntroReplay extends StatelessWidget {
                     // explanation and it was an 18 px target on every mini-game
                     // screen. The ink stays the same size; the box around it is
                     // what a thumb has to find.
-                    return TextButton.icon(
-                      onPressed: onReplay,
-                      style: TextButton.styleFrom(
-                        // Not compact: compact density takes 8 off the minimum,
-                        // which is how a 44 px target becomes 36.
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                        minimumSize: const Size(0, 44),
-                      ),
-                      icon: Icon(
-                        Icons.play_circle_outline_rounded,
-                        size: 18,
-                        color: identity.accent,
-                      ),
-                      label: Text(
-                        MinigamesStrings.introReplay,
-                        style: AppTypography.textTheme.labelMedium?.copyWith(
+                    //
+                    // At the cap it collapses to its icon. Chrome gives way
+                    // before identity: the words are a replay affordance the
+                    // player uses once they know where they are, and the mode's
+                    // own name is the thing that tells them. The rule is
+                    // measured - the badge may not take more than a third of the
+                    // header - and the collapsed badge keeps its name for a
+                    // screen reader and its 44 px target, because an icon-only
+                    // control is a different control.
+                    final TextStyle labelStyle = AppTypography.textTheme.labelMedium!
+                        .copyWith(color: identity.accent);
+                    final bool collapsed = miniIntroBadgeCollapsed(context);
+                    // One tooltip either way, and it is the accessible name: the
+                    // collapsed icon carries its own, the words carry this one.
+                    if (collapsed) {
+                      return SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: IconButton(
+                          onPressed: onReplay,
+                          tooltip: MinigamesStrings.introReplay,
+                          icon: Icon(
+                            Icons.play_circle_outline_rounded,
+                            size: 18,
+                            color: identity.accent,
+                          ),
+                          padding: EdgeInsets.zero,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      );
+                    }
+                    return Tooltip(
+                      message: MinigamesStrings.introReplay,
+                      child: TextButton.icon(
+                        onPressed: onReplay,
+                        style: TextButton.styleFrom(
+                          // Not compact: compact density takes 8 off the
+                          // minimum, which is how a 44 px target becomes 36.
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                          minimumSize: const Size(0, 44),
+                        ),
+                        icon: Icon(
+                          Icons.play_circle_outline_rounded,
+                          size: 18,
                           color: identity.accent,
                         ),
+                        label: Text(MinigamesStrings.introReplay, style: labelStyle),
                       ),
                     );
                   },
