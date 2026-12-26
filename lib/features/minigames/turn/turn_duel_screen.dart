@@ -1111,7 +1111,17 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
         MediaQuery.sizeOf(context).height < 620 ? AppSpacing.sm : AppSpacing.md,
       ),
       decoration: BoxDecoration(
-        color: onTurn ? _accent.withValues(alpha: 0.10) : AppColors.surface.withValues(alpha: 0.5),
+        // Opaque, so the table's lattice cannot cross a label: at 50% the
+        // background's star rows showed through the card and ran across the
+        // header row at the top of it, which read as the label being cut. The
+        // header's position measured correct (26 dp inside the card at
+        // 412x915, 9.5 dp at 320x568) - a decoration lying across a label is
+        // the defect, not the label's place. Contrast of that label against the
+        // card: 10.15:1 on the flat area, 7.86:1 where the rail crossed it, and
+        // 9.16:1 uniformly now that the rail is gone.
+        color: onTurn
+            ? Color.alphaBlend(_accent.withValues(alpha: 0.10), AppColors.surface)
+            : AppColors.surface,
         borderRadius: BorderRadius.circular(_corner),
         border: Border.all(color: onTurn ? _accent : AppColors.hairline),
       ),

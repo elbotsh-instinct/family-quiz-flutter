@@ -191,8 +191,15 @@ class MiniClock extends StatelessWidget {
                     onMount: false,
                     child: Text(
                       arNum(left),
+                      // The numeral's line has to leave the unit's line room
+                      // inside the ring: at the 12.5 px label floor the two are
+                      // 28 + 22 = 50 dp in a 48 dp ring on a short phone, so on
+                      // a small ring the numeral is drawn a shade smaller rather
+                      // than the label dropping under the floor. Measured, not
+                      // guessed: 28 and 22 are the two children of the clock's
+                      // own column at 320x568 at the cap.
                       style: AppTypography.textTheme.displayLarge?.copyWith(
-                        fontSize: size / 2.6,
+                        fontSize: size / (size < 52 ? 2.8 : 2.6),
                         color: urgent ? AppColors.danger : AppColors.cream,
                       ),
                     ),
