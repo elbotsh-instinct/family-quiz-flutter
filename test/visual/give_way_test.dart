@@ -95,6 +95,62 @@ void main() {
     expect(level.value, 3);
   });
 
+
+  testWidgets('a grow block keeps its measured height and the absorber takes the rest',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 300,
+          child: MiniGiveWay(
+            level: level,
+            blocks: <MiniBlock>[
+              const MiniBlock.gap(12),
+              const MiniBlock.grow(child: SizedBox(height: 60, child: Text('rows'))),
+              const MiniBlock.absorb(
+                minHeight: 40,
+                child: SizedBox.expand(child: Text('board')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(level.value, 0);
+    expect(tester.getSize(find.text('rows')).height, 60);
+    expect(tester.getSize(find.text('board')).height, 300 - 12 - 60);
+  });
+
+  testWidgets('a grow block never shrinks to make room', (WidgetTester tester) async {
+    // 12 + 60 + 40 = 112 wanted and 80 given: the gap goes, then the caption
+    // tier has nothing, and the absorber keeps its floor rather than the grow
+    // block losing any of its measured height.
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 80,
+          child: MiniGiveWay(
+            level: level,
+            blocks: <MiniBlock>[
+              const MiniBlock.gap(12),
+              const MiniBlock.grow(child: SizedBox(height: 60, child: Text('rows'))),
+              const MiniBlock.absorb(
+                minHeight: 40,
+                child: SizedBox.expand(child: Text('board')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(level.value, 5);
+    expect(tester.getSize(find.text('rows')).height, 60);
+  });
+
   testWidgets('the board takes the leftover, never less than its floor',
       (WidgetTester tester) async {
     await tester.pumpWidget(harness(height: 600, captionHeight: 50));

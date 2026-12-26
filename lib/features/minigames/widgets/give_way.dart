@@ -25,6 +25,9 @@ enum MiniGiveTier {
   caption,
   furniture,
   content,
+  /// Content that keeps its own measured height and takes a share of whatever
+  /// is left over. Its floor is its own content, never a number.
+  grow,
   absorb,
 }
 
@@ -61,6 +64,14 @@ class MiniBlock {
   /// What the player must read. Never given way.
   const MiniBlock.content({required this.child})
       : tier = MiniGiveTier.content,
+        height = 0,
+        floor = 0,
+        minHeight = 0;
+
+  /// Content that keeps its measured height and grows into any slack, rather
+  /// than being handed a fixed share of the screen.
+  const MiniBlock.grow({required this.child})
+      : tier = MiniGiveTier.grow,
         height = 0,
         floor = 0,
         minHeight = 0;
@@ -273,6 +284,7 @@ class _GiveWayRender extends RenderBox
       case MiniGiveTier.furniture:
         return level >= 4 ? (spec.floor < natural ? spec.floor : natural) : natural;
       case MiniGiveTier.content:
+      case MiniGiveTier.grow:
         return natural;
       case MiniGiveTier.absorb:
         return spec.minHeight;
@@ -337,6 +349,8 @@ class _GiveWayRender extends RenderBox
     final int level = _level;
 
     final bool scrolls = level >= 5;
+    // Whatever is left over after every block has what it asked for goes to the
+    // absorber, which is what fills the screen on a phone with room to spare.
     final double absorbHeight = scrolls
         ? absorbMin
         : (viewport - others(level) > absorbMin ? viewport - others(level) : absorbMin);
