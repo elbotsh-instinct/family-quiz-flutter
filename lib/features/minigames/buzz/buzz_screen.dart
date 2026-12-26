@@ -703,13 +703,13 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                 textScaler: scaler,
               );
               double size = fitSizeForBlock(
+            context,
                 question,
                 style,
                 constraints.maxWidth,
                 (room - chrome - hint).clamp(40.0, room),
                 min: AppTypeSize.tiny,
                 max: AppTypeSize.clock,
-                textScaler: scaler,
               );
               // The hint is a caption: when the question would have to go under
               // the smallest size worth reading to keep it, the hint is what
@@ -717,13 +717,13 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
               final bool keepHint = size > AppTypeSize.tiny + 0.5;
               if (!keepHint) {
                 size = fitSizeForBlock(
+            context,
                   question,
                   style,
                   constraints.maxWidth,
                   (room - chrome).clamp(40.0, room),
                   min: AppTypeSize.tiny,
                   max: AppTypeSize.clock,
-                  textScaler: scaler,
                 );
               }
               return Column(
@@ -792,6 +792,7 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
               builder: (BuildContext context, BoxConstraints constraints) {
                 final TextStyle style = AppTypography.textTheme.headlineMedium!;
                 final double size = fitSizeForBlock(
+            context,
                   miniDisplay(game.question.question),
                   style,
                   constraints.maxWidth,
@@ -1041,13 +1042,13 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                                 child: LayoutBuilder(
                                   builder: (BuildContext context, BoxConstraints slot) {
                                     final double size = fitSizeForBlock(
+            context,
                                       MinigamesStrings.buzzLockedWhy,
                                       tapStyle,
                                       slot.maxWidth,
                                       slot.maxHeight,
                                       min: AppTypeSize.tiny,
                                       max: tap,
-                                      textScaler: scaler,
                                     );
                                     return Center(
                                       child: Text(

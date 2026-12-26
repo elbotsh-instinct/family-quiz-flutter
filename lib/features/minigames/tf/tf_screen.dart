@@ -430,13 +430,13 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
           // and six lines of the longest statement turned that into 23 pixels at
           // the cap on a 320 phone.
           double size = fitSizeForBlock(
+            context,
             miniDisplay(game.statement.text),
             style,
             constraints.maxWidth,
             room,
             min: AppTypeSize.statement,
             max: AppTypeSize.countdown,
-            textScaler: MediaQuery.textScalerOf(context),
           );
           for (int pass = 0; pass < 3; pass++) {
             final TextPainter painted = TextPainter(

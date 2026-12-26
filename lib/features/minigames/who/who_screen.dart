@@ -440,15 +440,19 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
                     final double ceiling =
                         (constraints.maxHeight * kWhoWordCeilingShare)
                             .clamp(kWhoWordFloor, kWhoWordCeilingMax);
+                    // The ceiling is a share of the card in painted pixels, and
+                    // the helper answers in style sizes now: divided once here,
+                    // which is the same arithmetic the call site used to do by
+                    // hand after the fit instead of before it.
                     final double size = fitSizeForBlock(
-                          game.current,
-                          style,
-                          constraints.maxWidth,
-                          constraints.maxHeight,
-                          min: kWhoWordFloor,
-                          max: ceiling,
-                        ) /
-                        (textScale <= 0 ? 1 : textScale);
+                      context,
+                      game.current,
+                      style,
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                      min: kWhoWordFloor / (textScale <= 0 ? 1 : textScale),
+                      max: ceiling / (textScale <= 0 ? 1 : textScale),
+                    );
                     return Center(
                       child: WhoWordArrival(
                         word: game.current,
@@ -495,6 +499,7 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
                     // The card's width, less a margin on each side: the numeral
                     // sits inside the card, never on its edge.
                     final double size = fitSizeForBlock(
+            context,
                       arNum(game.got[game.turn]),
                       style,
                       constraints.maxWidth - AppSpacing.xxl,

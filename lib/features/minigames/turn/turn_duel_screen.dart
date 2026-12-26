@@ -773,6 +773,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
             //    letter came out at the height ceiling and ran off the card; the
             //    width rule is the floor under that.
             final double painterFit = fitWrappedSize(
+            context,
               game.prompt,
               base,
               innerW * 0.86,
@@ -782,7 +783,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
               maxLines: chain ? 1 : (_cappedScale > 1.2 ? 4 : 3),
               min: 18,
               max: 300,
-            );
+              // The other two ceilings below are in painted pixels, and the fit
+              // answers in style sizes now: multiplied once here so the three are
+              // the same kind of number, and divided back out once below.
+            ) *
+                _cappedScale;
             final double heightFit = chain
                 ? bandH * 0.95
                 : bandH * (shortPhone ? 0.24 : (chromeHidden ? 0.78 : 0.52));

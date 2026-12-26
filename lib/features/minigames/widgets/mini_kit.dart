@@ -670,18 +670,28 @@ double fitSizeForGlyph(
   return (probe * scale).clamp(min, max);
 }
 
+/// The biggest size at which [text] fits a [width] by [height] block.
+///
+/// It returns **the size you put in the style**, never the painted size. A
+/// painted size is a consequence of the reader's scale, not a fact about the
+/// block, and a helper that returns one forces every caller to divide by the
+/// scaler to get back to something it can write into a [TextStyle] - which is
+/// what one call site was doing by hand. The reader's scale lives inside the
+/// helper, so the search paints at the scale the reader will see and the number
+/// it returns is already the style size. Anything painted is derived from it.
 double fitSizeForBlock(
+  BuildContext context,
   String text,
   TextStyle style,
   double width,
   double height, {
   required double min,
   required double max,
-  TextScaler textScaler = TextScaler.noScaling,
 }) {
   if (width <= 0 || height <= 0 || text.trim().isEmpty) {
     return min;
   }
+  final TextScaler textScaler = MediaQuery.textScalerOf(context);
   double low = min;
   double high = max;
   for (int pass = 0; pass < 12; pass++) {
@@ -745,6 +755,7 @@ double paintedTextHeight(
 /// category is three words and a letter is one glyph: guessing a factor for the
 /// two of them is how a phrase ends up cut with «…».
 double fitWrappedSize(
+  BuildContext context,
   String text,
   TextStyle style,
   double maxWidth,
@@ -755,6 +766,24 @@ double fitWrappedSize(
 }) {
   if (maxWidth <= 0 || maxHeight <= 0) {
     return min;
+  }
+  final TextScaler textScaler = MediaQuery.textScalerOf(context);
+  // The biggest size that fits, exactly: if the text already fits at [max], the
+  // search would still stop a fraction under it, and a header that fits does not
+  // move by a fraction.
+  final TextPainter top = TextPainter(
+    text: TextSpan(text: text, style: style.copyWith(fontSize: max)),
+    textDirection: TextDirection.rtl,
+    textAlign: TextAlign.center,
+    maxLines: maxLines,
+    textScaler: textScaler,
+  )..layout(maxWidth: maxWidth);
+  final bool maxFits = top.height <= maxHeight &&
+      top.width <= maxWidth + 0.5 &&
+      !top.didExceedMaxLines;
+  top.dispose();
+  if (maxFits) {
+    return max;
   }
   double low = min;
   double high = max;
@@ -768,6 +797,7 @@ double fitWrappedSize(
       textDirection: TextDirection.rtl,
       textAlign: TextAlign.center,
       maxLines: maxLines,
+      textScaler: textScaler,
     )..layout(maxWidth: maxWidth);
     // A single glyph wider than the box never reports "too many lines", so the
     // width is checked as well: that is how a letter ran out of the side of its

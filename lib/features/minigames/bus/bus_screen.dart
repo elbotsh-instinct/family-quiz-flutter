@@ -370,17 +370,43 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Text(
-              label,
-              // One line: the header is a status line, and a second line at the
-              // cap costs the play screen 79 pixels of the room the letter and
-              // the categories are fighting over.
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              // Blue on the wood behind this row is 4.42:1, under the 4.5 a word
-              // this size needs, so the header keeps the app's ink rather than
-              // taking the game's colour at a cost to reading it.
-              style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints room) {
+                // One line, and it shrinks before it ellipsizes. At 320 and 2.0
+                // the title read «أتوب...» - the mode's own name, more than half
+                // of it gone, on the phone whose reader most needs to know which
+                // mode they are in. The floor is 0.7 of the reader's size: at the
+                // cap that is still 1.4 of the base text it stands in for, and
+                // whole. Below the floor it ellipsizes, and the guard says so.
+                final TextStyle style = AppTypography.textTheme.titleMedium!
+                    .copyWith(color: AppColors.cream);
+                final double base = style.fontSize ?? 16;
+                final TextScaler scaler = MediaQuery.textScalerOf(context);
+                final double size = fitWrappedSize(
+                  context,
+                  label,
+                  style,
+                  room.maxWidth,
+                  // Two line-boxes of room for one line: this font's line box is
+                  // taller than 1.5 em, and the width is what the fit is for.
+                  scaler.scale(base) * 2,
+                  maxLines: 1,
+                  min: base * 0.7,
+                  max: base,
+                );
+                return Text(
+                  label,
+                  // One line: the header is a status line, and a second line at
+                  // the cap costs the play screen 79 pixels of the room the letter
+                  // and the categories are fighting over.
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  // Blue on the wood behind this row is 4.42:1, under the 4.5 a
+                  // word this size needs, so the header keeps the app's ink rather
+                  // than taking the game's colour at a cost to reading it.
+                  style: style.copyWith(fontSize: size),
+                );
+              },
             ),
           ),
           if (game.phase == BusPhase.play && game.timed)
@@ -536,6 +562,7 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
                 final double size = fitSizeForBlock(
+            context,
                   game.letter,
                   AppTypography.textTheme.displayLarge!,
                   constraints.maxWidth * 0.84,

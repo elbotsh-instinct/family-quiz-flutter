@@ -253,6 +253,37 @@ void main() {
               cut.add('${texts[i].$2} ${(lost * 100).toStringAsFixed(0)}%');
             }
           }
+          // 2b. Ellipsis: a text the layout deliberately shortens. It is not a
+          // clip, and it is still losing characters - a column called "texts
+          // losing characters" that cannot see «أتوب...» is a column to misread.
+          final List<String> ell = <String>[];
+          for (final Element e in find.byType(Text).evaluate()) {
+            final Text t = e.widget as Text;
+            final String label = t.data ?? '';
+            if (label.trim().isEmpty || t.overflow != TextOverflow.ellipsis) {
+              continue;
+            }
+            final RenderObject render = tester.renderObject(find.byWidget(t));
+            if (!isPaintedInGiveWay(render)) {
+              continue;
+            }
+            final Rect rect = tester.getRect(find.byWidget(t));
+            if (rect.width <= 0) {
+              continue;
+            }
+            final TextPainter painter = TextPainter(
+              text: TextSpan(text: label, style: t.style),
+              textDirection: TextDirection.rtl,
+              textAlign: t.textAlign ?? TextAlign.start,
+              maxLines: t.maxLines,
+              textScaler: MediaQuery.textScalerOf(e),
+            )..layout(maxWidth: rect.width);
+            final bool shortened = painter.didExceedMaxLines;
+            painter.dispose();
+            if (shortened) {
+              ell.add(label);
+            }
+          }
           // 3. Cut by the screen edge: laid out beyond the viewport.
           final Rect viewport = Offset.zero & size;
           final List<String> off = <String>[];
@@ -264,7 +295,7 @@ void main() {
           // ignore: avoid_print
           print('TRUNC $id/$phase ${size.width.toStringAsFixed(0)} @$scale '
               'collide=${hits.length} cut=${cut.length} offscreen=${off.length} '
-              '| cut: $cut | off: $off');
+              'ellipsis=${ell.length} | cut: $cut | off: $off | ell: $ell');
         });
       }
     }
