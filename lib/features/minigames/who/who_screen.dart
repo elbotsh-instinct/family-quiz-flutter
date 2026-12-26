@@ -64,6 +64,11 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
+  /// How the last word left the screen: kept by the team, or passed over. The
+  /// arrival uses it to choose its direction, so it is set before the game moves
+  /// to the next word and read by the widget that draws it.
+  bool _kept = true;
+
   List<String> _names = <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
 
   @override
@@ -163,6 +168,7 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
     if (game == null) {
       return;
     }
+    _kept = true;
     game.gotIt();
     MiniSound.fire(MiniCue.whoCorrect);
   }
@@ -172,6 +178,7 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
     if (game == null) {
       return;
     }
+    _kept = false;
     game.skip();
     unawaited(SoundService.instance.play(SoundCue.tap));
   }
@@ -410,20 +417,49 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
                     // The word is the game, so it is sized to the plate it is
                     // given: a fixed 120 in a plate the height of the phone left a
                     // third of the plate as its own background.
+                    //
+                    // The card stays the band - it is not made to hug the word.
+                    // The site's card hugged because its band was mostly empty;
+                    // here the band is what a family reads across a table, so a
+                    // short word should be big, not small in a card that shrank
+                    // to fit it. What the band needs instead is a floor and a
+                    // ceiling on the word: «جدو» was drawn at the 216 the old
+                    // ceiling allowed, and «مصباح علاء الدين» at whatever the fit
+                    // could squeeze out of a short phone.
                     final TextStyle style = AppTypography.textTheme.displayLarge!;
+                    // The fit is computed in the pixels the reader sees and the
+                    // reader's scale is divided back out, the way the turn
+                    // board's plate does it. Without this the fit approves a
+                    // word at 1.0 and the framework paints it at 2.0: on a
+                    // 320x568 phone at the cap the plate has 124 dp of content
+                    // and the word was painted 207.5 dp tall, cut by the card
+                    // with no overflow report to say so.
+                    final double textScale = MediaQuery.textScalerOf(context).scale(100) / 100;
+                    // The ceiling is a share of the card the word actually got,
+                    // not a fixed number: on a 412x915 phone the card's content
+                    // is 563 dp and the share is 216, which is where «علاء الدين»
+                    // already sat, and on a short phone it lands near 83, under
+                    // the size the fit reaches anyway. A fixed 120 was tried and
+                    // it shrank that word into a card that was then mostly air -
+                    // the void the empty-band guard exists to catch.
+                    final double ceiling =
+                        (constraints.maxHeight * kWhoWordCeilingShare)
+                            .clamp(kWhoWordFloor, kWhoWordCeilingMax);
                     final double size = fitSizeForBlock(
-                      game.current,
-                      style,
-                      constraints.maxWidth,
-                      constraints.maxHeight,
-                      min: AppTypeSize.statement,
-                      max: AppTypeSize.countdown * 1.8,
-                    );
+                          game.current,
+                          style,
+                          constraints.maxWidth,
+                          constraints.maxHeight,
+                          min: kWhoWordFloor,
+                          max: ceiling,
+                        ) /
+                        (textScale <= 0 ? 1 : textScale);
                     return Center(
-                      child: Text(
-                        game.current,
-                        textAlign: TextAlign.center,
+                      child: WhoWordArrival(
+                        word: game.current,
+                        kept: _kept,
                         style: style.copyWith(fontSize: size, color: _accent),
+                        room: Size(constraints.maxWidth, constraints.maxHeight),
                       ),
                     );
                   },
@@ -662,6 +698,140 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The floor and the ceiling on the word's size in «مين أنا؟».
+///
+/// The band is fixed, so the word is what has to be bounded: without a ceiling
+/// a three-letter word is drawn at the 216 the fit allowed on a tall phone,
+/// which reads as a mistake rather than as emphasis, and without a floor a long
+/// name on a short phone is squeezed to something unreadable across a table.
+/// 120 is the countdown numeral's size, the largest number this theme already
+/// uses for a single line; 44 is the smallest that still reads at arm's length.
+const double kWhoWordFloor = 44;
+
+/// The ceiling as a share of the card's settled content height.
+///
+/// A share, because the card is the band and the word is what fills it: the
+/// number that keeps «علاء الدين» where the family already reads it on a
+/// 412x915 phone (216 in 563) and a word on the small phone where it is today
+/// (120 in 216) is just over half the card. One third - the first number tried -
+/// shrank the small phone's word by a third and left the card mostly air, which
+/// is the void the empty-band guard exists to catch. The share is bounded above
+/// by [kWhoWordCeilingMax] so a tablet card cannot hand a word a size no screen
+/// has ever shown.
+const double kWhoWordCeilingShare = 0.56;
+
+/// The share of the card's content height the word has to fill once it has
+/// settled. The card is the band, so a word that leaves most of it as air is the
+/// same defect the empty-band guard was written for: with the ceiling at a fixed
+/// 120 this word filled 51% of its card, and at the share it fills 65%. The
+/// floor sits between the two so the guard can tell them apart.
+const double kWhoWordFillFloor = 0.58;
+
+/// The absolute ceiling, whatever the card is: the old countdown * 1.8.
+const double kWhoWordCeilingMax = AppTypeSize.countdown * 1.8;
+
+/// The word arrives, and how it arrives says what happened to it.
+///
+/// The screen had no arrival at all before this: the word was a plain Text, so
+/// it appeared on the frame it changed. A press that only swaps a word does not
+/// tell a player their press landed, and the two buttons mean opposite things -
+/// one was counted, one was passed over - so the motion has to differ too. Kept
+/// rises into place; passed over slides in from the reading side.
+///
+/// Short on purpose: it is the same 160ms and the same curve as everything else
+/// that settles in the app, and the card does not move at all - only the word
+/// does, inside it.
+class WhoWordArrival extends StatefulWidget {
+  const WhoWordArrival({
+    super.key,
+    required this.word,
+    required this.kept,
+    required this.style,
+    required this.room,
+  });
+
+  final String word;
+
+  /// True when the team counted this word, false when it was passed over.
+  final bool kept;
+
+  final TextStyle style;
+
+  /// The plate's content box: the arrival is a share of it, so the word never
+  /// travels further than the card it sits in.
+  final Size room;
+
+  /// The word's own key, so a test can measure what was painted.
+  static const Key wordKey = Key('who.word');
+
+  @override
+  State<WhoWordArrival> createState() => _WhoWordArrivalState();
+}
+
+class _WhoWordArrivalState extends State<WhoWordArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant WhoWordArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.word != widget.word || oldWidget.kept != widget.kept) {
+      _settle.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Arabic reads right to left, so the reading side the word slides in from is
+    // the right edge; the offset follows the direction the screen is laid out in
+    // rather than assuming one.
+    final double side = Directionality.of(context) == TextDirection.rtl ? 1 : -1;
+    return AnimatedBuilder(
+      animation: _settle,
+      builder: (BuildContext context, Widget? child) {
+        final double t = AppMotion.standard.transform(_settle.value.clamp(0.0, 1.0));
+        final Offset from = widget.kept
+            ? Offset(0, widget.room.height * 0.05)
+            // 5% of the card, not more: the word's box is nearly the card's
+            // width, so a longer slide would carry the box out of the card's
+            // own padding even though the ink might still be inside.
+            : Offset(widget.room.width * 0.05 * side, 0);
+        final Offset offset = from * (1 - t);
+        final double opacity = 0.10 + 0.90 * t;
+        // At rest the word is drawn with no layer at all: a settled transform of
+        // zero still rasterises the text at a subpixel offset, which shifted
+        // every glyph edge by a pixel and moved a golden that had not changed.
+        if (offset == Offset.zero && opacity == 1) {
+          return child!;
+        }
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: offset, child: child),
+        );
+      },
+      child: Text(
+        widget.word,
+        key: WhoWordArrival.wordKey,
+        textAlign: TextAlign.center,
+        style: widget.style,
+      ),
     );
   }
 }
