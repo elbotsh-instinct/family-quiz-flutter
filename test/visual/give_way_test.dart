@@ -205,6 +205,64 @@ void main() {
     expect(tester.getSize(find.byType(MiniMeasure)).height, 40);
   });
 
+
+  testWidgets('two absorbers share the leftover in order, each up to its cap',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 200,
+          child: MiniGiveWay(
+            level: level,
+            blocks: <MiniBlock>[
+              const MiniBlock.content(child: SizedBox(height: 40, child: Text('top'))),
+              const MiniBlock.absorb(
+                minHeight: 0,
+                maxHeight: 20,
+                child: SizedBox.expand(child: Text('first spare')),
+              ),
+              const MiniBlock.absorb(child: SizedBox.expand(child: Text('second spare'))),
+              const MiniBlock.content(child: SizedBox(height: 40, child: Text('bottom'))),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // 200 - 40 - 40 = 120 of leftover: the capped absorber takes its 20 and the
+    // open one takes the other 100.
+    expect(tester.getSize(find.text('first spare')).height, 20);
+    expect(tester.getSize(find.text('second spare')).height, 100);
+    expect(tester.getSize(find.text('bottom')).height, 40);
+  });
+
+  testWidgets('a spare held in place keeps the blocks above and below where they were',
+      (WidgetTester tester) async {
+    double topY(WidgetTester t) => t.getTopLeft(find.text('bottom')).dy;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 300,
+          child: MiniGiveWay(
+            level: level,
+            blocks: <MiniBlock>[
+              const MiniBlock.content(child: SizedBox(height: 100, child: Text('top'))),
+              const MiniBlock.absorb(child: SizedBox.shrink()),
+              const MiniBlock.content(child: SizedBox(height: 60, child: Text('bottom'))),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // The bottom block sits at the bottom of the column, not directly under the
+    // top one: the spare is held between them.
+    expect(topY(tester), 240);
+    expect(tester.getSize(find.text('bottom')).height, 60);
+  });
+
   testWidgets('the board takes the leftover, never less than its floor',
       (WidgetTester tester) async {
     await tester.pumpWidget(harness(height: 600, captionHeight: 50));

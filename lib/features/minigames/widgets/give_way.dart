@@ -303,14 +303,6 @@ class _GiveWayRender extends RenderBox
     }
   }
 
-  double _absorbMax() {
-    double cap = 0;
-    for (final MiniBlock spec in _specs) {
-      if (spec.tier == MiniGiveTier.absorb && spec.maxHeight > cap) cap = spec.maxHeight;
-    }
-    return cap == 0 ? double.infinity : cap;
-  }
-
   /// The height [spec] takes at [level], given the height it wants.
   static double _effectiveHeight(MiniBlock spec, double natural, int level) {
     switch (spec.tier) {
@@ -394,17 +386,38 @@ class _GiveWayRender extends RenderBox
     // absorber, up to the cap it declares; anything above that cap goes back to
     // the furniture, so a screen with room to spare fills it rather than leaving
     // a band of background at the bottom.
-    double absorbHeight = absorbMin;
-    if (!scrolls && !spreadSpare) {
-      final double leftover = viewport - others(level);
-      final double absorbMax = _absorbMax();
-      // The absorber fills what is left, up to its cap - but never below the
-      // floor it reported, which is what its own content needs.
-      final double filled = leftover < absorbMax ? leftover : absorbMax;
-      absorbHeight = filled > absorbMin ? filled : absorbMin;
+    // The absorbers share what is left, in the order they appear and each up to
+    // its own cap. One absorber takes all of it; two let a screen hold a spare
+    // where it belongs instead of stretching the one block that happens to be
+    // flexible - a column with a list that keeps its height and rows that stay
+    // at the bottom of the phone.
+    final Map<int, double> absorbHeights = <int, double>{};
+    for (int i = 0; i < count; i++) {
+      if (_specs[i].tier == MiniGiveTier.absorb) absorbHeights[i] = _specs[i].minHeight;
     }
-    double spare = scrolls ? 0 : viewport - others(level) - absorbHeight;
-    if (spare < 0) spare = 0;
+    if (!scrolls && !spreadSpare) {
+      double leftover = viewport - others(level) - absorbMin;
+      if (leftover < 0) leftover = 0;
+      for (int i = 0; i < count && leftover > 0; i++) {
+        final MiniBlock spec = _specs[i];
+        if (spec.tier != MiniGiveTier.absorb) continue;
+        final double room = spec.maxHeight.isFinite
+            ? (spec.maxHeight - spec.minHeight > 0 ? spec.maxHeight - spec.minHeight : 0)
+            : double.infinity;
+        final double given = leftover < room ? leftover : room;
+        absorbHeights[i] = spec.minHeight + given;
+        leftover -= given;
+      }
+    }
+    double spare = 0;
+    if (!scrolls && !spreadSpare) {
+      double used = others(level);
+      for (final double h in absorbHeights.values) {
+        used += h;
+      }
+      spare = viewport - used;
+      if (spare < 0) spare = 0;
+    }
     int furnitureCount = 0;
     for (int i = 0; i < count; i++) {
       if (_specs[i].tier == MiniGiveTier.furniture) furnitureCount++;
@@ -415,7 +428,10 @@ class _GiveWayRender extends RenderBox
     // blocks rather than into one of them.
     double spread = 0;
     if (spreadSpare && !scrolls) {
-      final double total = others(level) + absorbHeight;
+      double total = others(level);
+      for (final double h in absorbHeights.values) {
+        total += h;
+      }
       final double spare = viewport - total;
       if (spare > 0 && count > 0) spread = spare / (count + 1);
     }
@@ -423,8 +439,9 @@ class _GiveWayRender extends RenderBox
     for (int i = 0; i < count; i++) {
       final MiniBlock spec = _specs[i];
       final _GiveWayParentData data = children[i].parentData! as _GiveWayParentData;
-      double height =
-          spec.tier == MiniGiveTier.absorb ? absorbHeight : _effectiveHeight(spec, natural[i], level);
+      double height = spec.tier == MiniGiveTier.absorb
+          ? (absorbHeights[i] ?? spec.minHeight)
+          : _effectiveHeight(spec, natural[i], level);
       if (spec.tier == MiniGiveTier.furniture && perFurniture > 0) {
         height = height + perFurniture;
       }
