@@ -832,6 +832,14 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
               // laid out after them because it is the block that can give way.
               Flexible(child: MiniEnterItem(index: 0, child: _numberPlate(game))),
               const SizedBox(height: AppSpacing.sm),
+              // The list's floor here is its chrome and its count line, not a
+              // row. The number plate is the figure the round is played on and
+              // it may not go under a raise row; the list is the history, and
+              // the count line says how much of it is not drawn. On a 320 phone
+              // at 2.0 with six raises the two floors together were 17 pixels
+              // over the screen, and the plate paid for it - its own label and
+              // number overflowed the plate by exactly those 17. The list gives
+              // way first, and it says so on the card.
               // The raise list keeps its floor: one row and the chrome around
               // it. On a 320 phone at 1.3 and 2.0 it was being given 34.4 and
               // 0.0 - the list was not over, it was invisible, and a player who

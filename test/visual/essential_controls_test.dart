@@ -93,7 +93,15 @@ void main() {
   };
 
   List<String> controlsOf(String id) => id == 'bid'
-      ? <String>[MinigamesStrings.bidRaise(1), MinigamesStrings.bidRaise(2)]
+      ? <String>[
+          MinigamesStrings.bidRaise(1),
+          MinigamesStrings.bidRaise(2),
+          // The only thing telling the other player it is not their turn. It was
+          // cut and off the bottom of the 412 screen at the cap, and the yellow
+          // band that says so is debug-only: in the build the family runs, the
+          // content simply goes off the edge with nothing announcing it.
+          MinigamesStrings.bidWaiting,
+        ]
       : id == 'buzz'
           ? <String>[MinigamesStrings.buzzStart, MinigamesStrings.turnRulesButton]
           : id == 'bus'
@@ -170,11 +178,15 @@ void main() {
             // pressed. A Material is too coarse - the card's plate is one, and
             // it spans the whole card.
             final Finder pressable =
-                find.ancestor(of: finder, matching: find.byType(InkWell)).first;
-            final Finder surface = pressable.evaluate().isEmpty
-                ? find.ancestor(of: finder, matching: find.byType(Material)).first
-                : pressable;
-            final Rect surfaceRect = tester.getRect(surface);
+                find.ancestor(of: finder, matching: find.byType(InkWell));
+            final Finder material = find.ancestor(of: finder, matching: find.byType(Material));
+            // A status row has neither: it is asserted by the box its words draw
+            // in, which is what a player reads anyway.
+            final Rect surfaceRect = pressable.evaluate().isNotEmpty
+                ? tester.getRect(pressable.first)
+                : material.evaluate().isNotEmpty
+                    ? tester.getRect(material.first)
+                    : tester.getRect(finder);
             // A control scrolled out of its own scroll view is laid out at its
             // full extent, so its box can cross another control's box with
             // nothing visible there. Bus's card scrolls at the cap and carries
