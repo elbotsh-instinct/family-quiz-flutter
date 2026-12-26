@@ -409,97 +409,14 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
           ),
         );
       case BusPhase.play:
-        // The tile grows with the phone: a fixed stamp in the middle of a tall
-        // band is the same dead space in a smaller box.
-        final double letterHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(240.0, 460.0);
-        // The letter is the biggest thing on the screen, but a solid cream square
-        // the height of the band was a lamp in the room: it pulled the eye off
-        // the clock and the categories, and left a dead band of its own surface
-        // under the «الحرف» label. A brass tile at a fixed size carries the letter
-        // and the categories sit right under it, and the card sizes to them both
-        // instead of standing on empty background.
-        // The letter is the one thing two teams stare at from across a table, so
-        // the card is tall and as wide as the column: a small square in the
-        // middle of a tall phone is the wrong size for the job, and growing the
-        // card to swallow the height with nothing in it would be the wrong fix.
-        // The categories sit right under it and the buttons stay at the bottom.
-        // The card sits at the foot of the sheet, not in the middle of it: the
-        // ruled paper above it is the page the teams write on, and a sheet with
-        // nothing under the card looks like a mistake.
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: MiniPlate(
-              label: MinigamesStrings.busLetterLabel,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  SizedBox(
-                    height: letterHeight,
-                    child: LayoutBuilder(
-                      builder: (BuildContext context, BoxConstraints constraints) {
-                        final double size = fitSizeForBlock(
-                          game.letter,
-                          AppTypography.textTheme.displayLarge!,
-                          constraints.maxWidth * 0.84,
-                          constraints.maxHeight * 0.84,
-                          min: AppTypeSize.clock,
-                          max: AppTypeSize.scoreBoard * 3,
-                        );
-                        // The letter is the sheet's own mark, so it is built
-                        // by the paper's shape language rather than a pill:
-                        // a nearly square corner and a thin edge, and it
-                        // lands at the paper's beat instead of appearing.
-                        final double corner = _theme.shapes.radius;
-                        final double edge = _theme.shapes.border;
-                        return AnimatedSwitcher(
-                          duration: _theme.motion.step,
-                          switchInCurve: _theme.motion.arrive,
-                          switchOutCurve: _theme.motion.leave,
-                          child: DecoratedBox(
-                            key: ValueKey<String>(game.letter),
-                            decoration: BoxDecoration(
-                              // The letter is the sheet's own mark: it takes the
-                              // paper game's colour, its corner and its edge.
-                              color: _accent.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(corner),
-                              border: Border.all(color: _accent, width: edge),
-                            ),
-                            child: Center(
-                              child: Text(
-                                game.letter,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                style: AppTypography.textTheme.displayLarge?.copyWith(
-                                  fontSize: size,
-                                  height: 1,
-                                  fontWeight: _theme.type.heroWeight,
-                                  color: _accent,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  // The seven boxes, as chips: the teams write one word for each,
-                  // so they are the list to read while the letter is on the table.
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    children: <Widget>[
-                      for (final String category in game.categories) _chip(miniDisplay(category)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // The tile takes what the seven categories and the plate's own chrome
+        // leave, measured at the reader's scale, and it keeps a floor of its own:
+        // the smallest tile that can still draw the letter at the fit's minimum
+        // size. A fixed 42% of the phone knew nothing about either, which is why
+        // the plate was 17 over at 1.3 and 171 at the cap.
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints room) =>
+              _play(game, room.maxHeight),
         );
       case BusPhase.score:
         return MiniPlate(
@@ -510,6 +427,172 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
       case BusPhase.finished:
         return Center(child: _finishCard(game));
     }
+  }
+
+
+  /// The letter and the seven categories, in one plate at the foot of the sheet.
+  Widget _play(BusGame game, double room) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    // The plate's inner width, not the phone's: the chips wrap at the plate's
+    // edge, and measuring them against the phone's width found one run fewer
+    // than the plate drew.
+    final double width =
+        MediaQuery.sizeOf(context).width - 2 * AppSpacing.gutter - 2 * AppSpacing.lg;
+    final double label = paintedTextHeight(
+      MinigamesStrings.busLetterLabel,
+      AppTypography.textTheme.labelMedium!,
+      width,
+      textScaler: scaler,
+    );
+    // The plate's padding, its label, the gap under it and its border: the
+    // border is two pixels the content never sees, and leaving it out put the
+    // plate one pixel over at 1.0 and 1.3.
+    final double chrome = 2 * AppSpacing.lg + label + AppSpacing.xs + 4;
+    final double categories = _categoriesHeight(game, width, scaler);
+    // The letter's floor is the tallest other thing on the plate - a category
+    // chip - and no further: below that the letter is no longer the thing the
+    // round is about. The same rule as the number against a raise row.
+    final double letterFloor = _categoryChipHeight(game, width, scaler);
+    final double letterHeight = (room - chrome - categories - AppSpacing.md - AppSpacing.sm)
+        .clamp(letterFloor, 460.0);
+        // The letter is the biggest thing on the screen, but a solid cream square
+    // the height of the band was a lamp in the room: it pulled the eye off
+    // the clock and the categories, and left a dead band of its own surface
+    // under the «الحرف» label. A brass tile at a fixed size carries the letter
+    // and the categories sit right under it, and the card sizes to them both
+    // instead of standing on empty background.
+    // The letter is the one thing two teams stare at from across a table, so
+    // the card is tall and as wide as the column: a small square in the
+    // middle of a tall phone is the wrong size for the job, and growing the
+    // card to swallow the height with nothing in it would be the wrong fix.
+    // The categories sit right under it and the buttons stay at the bottom.
+    // The card sits at the foot of the sheet, not in the middle of it: the
+    // ruled paper above it is the page the teams write on, and a sheet with
+    // nothing under the card looks like a mistake.
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: MiniPlate(
+      label: MinigamesStrings.busLetterLabel,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            height: letterHeight,
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double size = fitSizeForBlock(
+                  game.letter,
+                  AppTypography.textTheme.displayLarge!,
+                  constraints.maxWidth * 0.84,
+                  constraints.maxHeight * 0.84,
+                  min: AppTypeSize.clock,
+                  max: AppTypeSize.scoreBoard * 3,
+                );
+                // The letter is the sheet's own mark, so it is built
+                // by the paper's shape language rather than a pill:
+                // a nearly square corner and a thin edge, and it
+                // lands at the paper's beat instead of appearing.
+                final double corner = _theme.shapes.radius;
+                final double edge = _theme.shapes.border;
+                return AnimatedSwitcher(
+                  duration: _theme.motion.step,
+                  switchInCurve: _theme.motion.arrive,
+                  switchOutCurve: _theme.motion.leave,
+                  child: DecoratedBox(
+                    key: ValueKey<String>(game.letter),
+                    decoration: BoxDecoration(
+                      // The letter is the sheet's own mark: it takes the
+                      // paper game's colour, its corner and its edge.
+                      color: _accent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(corner),
+                      border: Border.all(color: _accent, width: edge),
+                    ),
+                    child: Center(
+                      child: Text(
+                        game.letter,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: AppTypography.textTheme.displayLarge?.copyWith(
+                          fontSize: size,
+                          height: 1,
+                          fontWeight: _theme.type.heroWeight,
+                          color: _accent,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          // The seven boxes, as chips: the teams write one word for each,
+          // so they are the list to read while the letter is on the table.
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: <Widget>[
+              for (final String category in game.categories) _chip(miniDisplay(category)),
+            ],
+          ),
+        ],
+      ),
+        ),
+      ),
+    );
+  }
+
+  /// The tallest category chip: the letter may not be drawn smaller than this.
+  double _categoryChipHeight(BusGame game, double width, TextScaler scaler) {
+    final TextStyle style = AppTypography.textTheme.titleMedium!.copyWith(
+      fontSize: _theme.type.body,
+    );
+    double tallest = 0;
+    for (final String category in game.categories) {
+      final double height =
+          paintedTextHeight(miniDisplay(category), style, width, textScaler: scaler) +
+              2 * AppSpacing.xs +
+              2 * _theme.shapes.border;
+      tallest = height > tallest ? height : tallest;
+    }
+    return tallest;
+  }
+
+  /// How tall the seven category chips are at this width, run by run.
+  double _categoriesHeight(BusGame game, double width, TextScaler scaler) {
+    final TextStyle style = AppTypography.textTheme.titleMedium!.copyWith(
+      fontSize: _theme.type.body,
+    );
+    double run = 0;
+    int runs = 1;
+    double chipHeight = 0;
+    for (final String category in game.categories) {
+      final String label = miniDisplay(category);
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.rtl,
+        textScaler: scaler,
+      )..layout();
+      final double chip = painter.width + 2 * AppSpacing.md + 2 * _theme.shapes.border;
+      painter.dispose();
+      final double height =
+          paintedTextHeight(label, style, width, textScaler: scaler) +
+              2 * AppSpacing.xs +
+              2 * _theme.shapes.border;
+      chipHeight = height > chipHeight ? height : chipHeight;
+      final double next = run == 0 ? chip : run + AppSpacing.sm + chip;
+      if (next > width && run > 0) {
+        runs++;
+        run = chip;
+      } else {
+        run = next;
+      }
+    }
+    return runs * chipHeight + (runs - 1) * AppSpacing.xs;
   }
 
   Widget _chip(String category) {

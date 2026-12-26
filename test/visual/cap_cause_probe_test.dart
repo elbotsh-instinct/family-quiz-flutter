@@ -111,20 +111,18 @@ void main() {
         }
         return quizFrame(BidScreen(game: bidGame, onExit: () {}), state: state);
       default:
-        return quizFrame(
-          BusScreen(
-            game: BusGame(
-              random: Random(5),
-              teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
-            ),
-            onExit: () {},
-          ),
-          state: state,
+        final BusGame busGame = BusGame(
+          random: Random(5),
+          teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
         );
+        if (id == 'bus-play') {
+          busGame.reveal();
+        }
+        return quizFrame(BusScreen(game: busGame, onExit: () {}), state: state);
     }
   }
 
-  for (final String id in <String>['bid-naming']) {
+  for (final String id in <String>['bus']) {
     for (final double scale in <double>[1.0, 1.3, 2.0]) {
       testWidgets('$id 320 @$scale cause', (WidgetTester tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;

@@ -113,10 +113,9 @@ final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
   // takes its room from the buzzers down to their measured floor rather than
   // from a fixed share. 199, 439 and 98 all read 0 on every case.
   'bus/play': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      1.3: <String>{'overflowed by 17 pixels'},
-      2.0: <String>{'overflowed by 171 pixels'},
-    },
+    // Closed on both phones at every scale: the letter tile takes what the seven
+    // categories and the plate's chrome leave, and its floor is the tallest
+    // category chip - the letter may not be drawn smaller than the list under it.
   },
   'bid/raised6': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
