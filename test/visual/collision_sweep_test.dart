@@ -203,23 +203,25 @@ void main() {
             // viewport is still laid out at its full extent, so its box can cross
             // another widget's box with nothing visible there. A clipped row is
             // not a collision.
-            bool clipped = false;
+            // The visible part of the text, not the rect it was laid out in: a
+            // row half under the fold is visible where it is visible and not
+            // where it is clipped, so the overlap is measured on the
+            // intersection with the viewport it lives in.
+            Rect visible = rect;
             e.visitAncestorElements((Element ancestor) {
               if (ancestor.widget is Scrollable) {
                 final Rect box = tester.getRect(
                   find.byElementPredicate((Element x) => x == ancestor),
                 );
-                if (!box.contains(rect.center)) {
-                  clipped = true;
-                }
+                visible = visible.intersect(box);
                 return false;
               }
               return true;
             });
-            if (clipped) {
+            if (visible.width <= 2 || visible.height <= 2) {
               continue;
             }
-            texts.add((rect, label));
+            texts.add((visible, label));
           }
           final List<String> hits = <String>[];
           for (int i = 0; i < texts.length; i++) {

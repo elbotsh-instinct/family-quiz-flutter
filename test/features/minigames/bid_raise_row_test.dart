@@ -67,9 +67,10 @@ void main() {
         // 412 phone at 2.0. Each of these is work, and the row's height is now
         // measured from its own text (35 / 43 / 61) rather than the constant 39
         // that left it 22 short at 2.0.
-        final Set<String> expected = size.width == 320
-            ? (scale == 2.0 ? <String>{'overflowed by 17 pixels'} : <String>{})
-            : (scale == 2.0 ? <String>{'overflowed by 2.0 pixels'} : <String>{});
+        // Nothing over on either phone at any scale: the column that fits is the
+        // column as it was, and the column that does not pins the acting row and
+        // scrolls the rest.
+        final Set<String> expected = <String>{};
         expect(reports.toSet(), expected, reason: 'the raise rows: $reports');
       });
     }

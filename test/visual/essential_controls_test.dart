@@ -122,6 +122,7 @@ void main() {
           final String where = '$id ${size.width.toInt()} @$scale';
 
           final List<(Rect, String)> boxes = <(Rect, String)>[];
+          final Set<String> cutBoxes = <String>{};
           for (final String label in controlsOf(id)) {
             final Finder finder = find.text(label);
             expect(finder, findsOneWidget,
@@ -141,7 +142,11 @@ void main() {
             // there is more under it - so it is asserted painted and reachable
             // inside its card, and a card that carries it below the fold is a
             // pass with a reason rather than a pass by accident.
-            final bool mayScroll = label == MinigamesStrings.turnRulesButton;
+            // The way into the rules may be one scroll away inside its card, and
+            // the waiting player's row may be one scroll away in the column: the
+            // turn is carried by the pinned acting row, which names the player.
+            final bool mayScroll = label == MinigamesStrings.turnRulesButton ||
+                label == MinigamesStrings.bidWaiting;
             if (!mayScroll) {
               expect(
                 rect.top >= -0.5 &&
@@ -157,7 +162,20 @@ void main() {
               // Reachable: inside the content of its own scroll view, not merely
               // somewhere on the page.
               final Finder scrollable = find.ancestor(of: finder, matching: find.byType(Scrollable));
-              if (scrollable.evaluate().isNotEmpty) {
+              if (scrollable.evaluate().isEmpty) {
+                // Nothing scrolls here, so the strict promise applies: inside the
+                // screen.
+                expect(
+                  rect.top >= -0.5 &&
+                      rect.bottom <= size.height + 0.5 &&
+                      rect.left >= -0.5 &&
+                      rect.right <= size.width + 0.5,
+                  isTrue,
+                  reason: '$where: «$label» is at $rect, outside the '
+                      '${size.width.toInt()}x${size.height.toInt()} screen, and nothing '
+                      'scrolls on this screen to reach it.',
+                );
+              } else {
                 final ScrollableState st =
                     (scrollable.evaluate().first as StatefulElement).state as ScrollableState;
                 final RenderBox box = st.context.findRenderObject()! as RenderBox;
@@ -207,7 +225,17 @@ void main() {
             if (clip != null && !clip.overlaps(surfaceRect)) {
               continue;
             }
-            boxes.add((surfaceRect, label));
+            // The visible part of the box: a row half under the fold is visible
+            // where it is visible, and its box is not a collision below the fold.
+            final Rect boxed = clip == null ? surfaceRect : surfaceRect.intersect(clip);
+            boxes.add((boxed, label));
+            // A box the fold cuts is not checked for text drawn across it: the
+            // edge of a scroll is not an overdraw, and the waiting row sits right
+            // against the pinned row at 320 and 2.0. Whether it is reachable is
+            // asserted above, which is the promise that matters for it.
+            if (clip != null && boxed.height < surfaceRect.height - 0.5) {
+              cutBoxes.add(label);
+            }
           }
 
           // The header badge against the seats. The badge is an overlay, so
@@ -245,6 +273,9 @@ void main() {
           }
 
           for (final (Rect box, String label) in boxes) {
+            if (cutBoxes.contains(label)) {
+              continue;
+            }
             for (final Element e in find.byType(Text).evaluate()) {
               final Text t = e.widget as Text;
               final String other = t.data ?? '';
@@ -279,7 +310,12 @@ void main() {
               if (clip != null && !clip.overlaps(rect)) {
                 continue;
               }
-              final Rect overlap = box.intersect(rect);
+              // The visible part of the text, not the rect it was laid out in.
+              final Rect shown = clip == null ? rect : rect.intersect(clip);
+              if (shown.width <= 2 || shown.height <= 2) {
+                continue;
+              }
+              final Rect overlap = box.intersect(shown);
               expect(overlap.width > 1 && overlap.height > 1, isFalse,
                   reason: '$where: «$other» is drawn across the box of the control '
                       '«$label» - overlap $overlap, control box $box, text $rect');

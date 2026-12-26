@@ -111,17 +111,12 @@ final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
     // category chip - the letter may not be drawn smaller than the list under it.
   },
   'bid/raised6': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      // The one case left on bid: at the cap on a short phone the number is at
-      // its floor - a raise row is 61 and the number may not go under it - and
-      // 17 pixels are still owed.
-      2.0: <String>{'overflowed by 17 pixels'},
-    },
-    412: <double, Set<String>>{
-      // 35, not 209: the list's chrome is measured, the number plate folds its
-      // captions, and the number's cap comes down to its floor.
-      2.0: <String>{'overflowed by 35 pixels'},
-    },
+    // Closed on both phones at every scale, and the fix was a fallback rather
+    // than a redistribution. When the column fits it is built exactly as it was
+    // built before - bid's 1.0 goldens are byte-identical, which is the proof -
+    // and when it does not, the acting player's row is pinned at the bottom and
+    // everything above it scrolls. A Flexible was tried first and moved the 1.0
+    // golden by 84%: it re-lays the screen at every scale, a scroll does not.
   },
   'bid/naming': <double, Map<double, Set<String>>>{
     // Closed on both phones at every scale: the naming plate is the block that

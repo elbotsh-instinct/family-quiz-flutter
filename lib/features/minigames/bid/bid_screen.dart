@@ -764,6 +764,200 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     );
   }
 
+  /// The bidding column as it has always been: the topic, the number, the
+  /// list and both player rows, centred. Used whenever the whole thing fits,
+  /// so a screen that fits is drawn exactly as it was drawn before.
+  Widget _biddingColumn(BidGame game, bool roomForTopic) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      // The column does not let its leftover reach the end. A block that
+      // gives way hugs its content - that is what giving way means - so the
+      // space it gives up has to go somewhere, and a Column's default is the
+      // bottom, which reads as a dead band under the last row. The gaps are
+      // at their ceiling already (kGiveWayGapCeiling, the gap this column has
+      // at 320 at 2.0 with no spare), so the leftover is split above and
+      // below the group and the blocks sit centred rather than scattered.
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        if (roomForTopic) ...<Widget>[
+          // On a phone with the room, the topic fills the band above the
+          // number and the raise list is exactly as tall as its rows, so the
+          // slack is inside the topic plate and not left bare at the bottom.
+          //
+          // Unless the band is smaller than the plate can be drawn in. An
+          // Expanded hands a block whatever is left, and at 412 and 2.0 that
+          // was nothing: the plate was laid out at zero height and still
+          // painted its label, 128% outside its own box and across the folded
+          // line. A block given no room paints nothing - the naming phase says
+          // the topic again anyway - so below its measured floor it is not
+          // built at all.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints band) =>
+                  band.maxHeight < _topicFloor(context)
+                      ? const SizedBox.shrink()
+                      : MiniEnterItem(index: 0, child: _topicPlate(game)),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          MiniEnterItem(index: 1, child: _numberPlate(game)),
+          const SizedBox(height: AppSpacing.sm),
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints room) {
+              final int rows = game.raises.isEmpty ? 1 : game.raises.length.clamp(1, 6);
+              // The same row height the list itself uses, measured from the
+              // row's own text rather than assumed. The 59 is the label, the
+              // gap and the plate's padding, and it is still a constant here
+              // because this ceiling is a share of the band rather than the
+              // plate's own arithmetic: measuring it made the ceiling 4 taller
+              // and squeezed the topic plate past its own floor on the 412
+              // phone, which is the conversion's question, not the list's.
+              final double wanted = 59 + rows * _raiseRowHeight();
+              // A ceiling, not a height: the plate hugs its rows and the
+              // ceiling only stops a six-row list from eating the band.
+              return ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: wanted.clamp(98.0, room.maxHeight)),
+                child: MiniEnterItem(index: 2, child: _raisePlate(game)),
+              );
+            },
+          ),
+        ] else ...<Widget>[
+          // The number plate fits itself into what the list and the two
+          // player rows leave, and pays for it with its own captions. It is
+          // laid out after them because it is the block that can give way.
+          Flexible(child: MiniEnterItem(index: 0, child: _numberPlate(game))),
+          const SizedBox(height: AppSpacing.sm),
+          // The list's floor here is its chrome and its count line, not a
+          // row. The number plate is the figure the round is played on and
+          // it may not go under a raise row; the list is the history, and
+          // the count line says how much of it is not drawn. On a 320 phone
+          // at 2.0 with six raises the two floors together were 17 pixels
+          // over the screen, and the plate paid for it - its own label and
+          // number overflowed the plate by exactly those 17. The list gives
+          // way first, and it says so on the card.
+          // The raise list keeps its floor: one row and the chrome around
+          // it. On a 320 phone at 1.3 and 2.0 it was being given 34.4 and
+          // 0.0 - the list was not over, it was invisible, and a player who
+          // cannot see the last raise cannot play the round.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: _raiseFloor(context) + _raiseCountLine(context),
+            ),
+            child: MiniEnterItem(index: 1, child: _raisePlate(game)),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        for (int i = 0; i < game.players.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
+          MiniEnterItem(index: 3 + i, child: _side(game, i)),
+        ],
+      ],
+    );
+  }
+
+  /// Whether the bidding column fits, measured rather than guessed.
+  ///
+  /// It asks for what the column actually wants, not for the floors: the number
+  /// at its cap, the list at the rows it has, the topic at its floor and both
+  /// player rows at theirs. Comparing floors said 412 at 2.0 fitted with 200
+  /// pixels to spare while it was 35 over, because the column wants the number at
+  /// its cap and six rows of list, and neither is a floor.
+  bool _biddingFits(double band, BidGame game, bool roomForTopic) {
+    final Size screen = MediaQuery.sizeOf(context);
+    final double gap = AppSpacing.sm;
+    final double cap =
+        (screen.width / 412 * 190).clamp(120.0, 190.0) - (screen.height >= 700 ? 0 : 17);
+    final int rows = game.raises.isEmpty ? 1 : game.raises.length.clamp(1, 6);
+    double need = _sideFloor(context) * 2 + gap; // both player rows
+    need += _numberPlateFloor(context, game) + (cap - _raiseRowHeight()) + gap;
+    need += _raiseFloor(context) + rows * _raiseRowHeight() + gap;
+    if (roomForTopic) {
+      need += _topicFloor(context) + gap;
+    }
+    // Three pixels of margin: the plates' own borders and hairlines, which the
+    // sums above do not carry. Two of them were enough to put 412 at 2.0 with two
+    // raises two pixels over while the estimate said it fitted.
+    return need <= band - 3;
+  }
+
+  /// The bidding column when it does not fit: the acting player's row is pinned
+  /// at the bottom, because it carries the raise buttons and the name that says
+  /// whose turn it is, and everything above it scrolls.
+  Widget _biddingScroll(BidGame game, bool roomForTopic) {
+    final int acting = game.turn.clamp(0, game.players.length - 1);
+    final int waiting = acting == 0 ? 1 : 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // Each plate is given a bounded height: MiniPlate's own body is a
+                // Column that fills, and a filling Column inside a scroll has no
+                // height to fill. The heights are the measured floors, so the
+                // plate is drawn at the size it needs and the scroll moves the
+                // rest.
+                if (roomForTopic) ...<Widget>[
+                  SizedBox(
+                    height: _topicFloor(context) + 4,
+                    child: MiniEnterItem(index: 0, child: _topicPlate(game)),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                SizedBox(
+                  height: _numberPlateFloor(context, game) +
+                      (MediaQuery.sizeOf(context).width / 412 * 190)
+                              .clamp(120.0, 190.0) -
+                      _raiseRowHeight() +
+                      4,
+                  child: MiniEnterItem(index: 1, child: _numberPlate(game)),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: _raiseFloor(context) + 6 * _raiseRowHeight(),
+                  ),
+                  child: MiniEnterItem(index: 2, child: _raisePlate(game)),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                MiniEnterItem(index: 3, child: _side(game, waiting)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        MiniEnterItem(index: 4, child: _side(game, acting)),
+      ],
+    );
+  }
+
+  /// One player's row at its own natural height: the name, the three raise
+  /// buttons and «أوقف».
+  double _sideFloor(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double width = MediaQuery.sizeOf(context).width - 2 * AppSpacing.gutter;
+    return paintedTextHeight('لاعب ١', AppTypography.textTheme.titleMedium!, width,
+            textScaler: scaler) +
+        56 +
+        2 * AppSpacing.sm +
+        2 * AppSpacing.xs;
+  }
+
+  /// The number plate at its own natural height: its folded line and the number
+  /// at the floor a raise row sets.
+  double _numberPlateFloor(BuildContext context, BidGame game) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double width = MediaQuery.sizeOf(context).width - 2 * AppSpacing.gutter;
+    final double line = paintedTextHeight(
+        '${MinigamesStrings.bidCount} · ${MinigamesStrings.bidCeiling(game.maxBid)}',
+        AppTypography.textTheme.labelMedium!,
+        width,
+        textScaler: scaler);
+    return line + _raiseRowHeight() + 2 * AppSpacing.md + 2;
+  }
+
   Widget _middle(BidGame game) {
     switch (game.phase) {
       case BidPhase.bidding:
@@ -773,90 +967,19 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
         // number and the list and drops the topic, which the naming phase says
         // again anyway.
         final bool roomForTopic = MediaQuery.sizeOf(context).height >= 700;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          // The column does not let its leftover reach the end. A block that
-          // gives way hugs its content - that is what giving way means - so the
-          // space it gives up has to go somewhere, and a Column's default is the
-          // bottom, which reads as a dead band under the last row. The gaps are
-          // at their ceiling already (kGiveWayGapCeiling, the gap this column has
-          // at 320 at 2.0 with no spare), so the leftover is split above and
-          // below the group and the blocks sit centred rather than scattered.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            if (roomForTopic) ...<Widget>[
-              // On a phone with the room, the topic fills the band above the
-              // number and the raise list is exactly as tall as its rows, so the
-              // slack is inside the topic plate and not left bare at the bottom.
-              //
-              // Unless the band is smaller than the plate can be drawn in. An
-              // Expanded hands a block whatever is left, and at 412 and 2.0 that
-              // was nothing: the plate was laid out at zero height and still
-              // painted its label, 128% outside its own box and across the folded
-              // line. A block given no room paints nothing - the naming phase says
-              // the topic again anyway - so below its measured floor it is not
-              // built at all.
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints band) =>
-                      band.maxHeight < _topicFloor(context)
-                          ? const SizedBox.shrink()
-                          : MiniEnterItem(index: 0, child: _topicPlate(game)),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              MiniEnterItem(index: 1, child: _numberPlate(game)),
-              const SizedBox(height: AppSpacing.sm),
-              LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints room) {
-                  final int rows = game.raises.isEmpty ? 1 : game.raises.length.clamp(1, 6);
-                  // The same row height the list itself uses, measured from the
-                  // row's own text rather than assumed. The 59 is the label, the
-                  // gap and the plate's padding, and it is still a constant here
-                  // because this ceiling is a share of the band rather than the
-                  // plate's own arithmetic: measuring it made the ceiling 4 taller
-                  // and squeezed the topic plate past its own floor on the 412
-                  // phone, which is the conversion's question, not the list's.
-                  final double wanted = 59 + rows * _raiseRowHeight();
-                  // A ceiling, not a height: the plate hugs its rows and the
-                  // ceiling only stops a six-row list from eating the band.
-                  return ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: wanted.clamp(98.0, room.maxHeight)),
-                    child: MiniEnterItem(index: 2, child: _raisePlate(game)),
-                  );
-                },
-              ),
-            ] else ...<Widget>[
-              // The number plate fits itself into what the list and the two
-              // player rows leave, and pays for it with its own captions. It is
-              // laid out after them because it is the block that can give way.
-              Flexible(child: MiniEnterItem(index: 0, child: _numberPlate(game))),
-              const SizedBox(height: AppSpacing.sm),
-              // The list's floor here is its chrome and its count line, not a
-              // row. The number plate is the figure the round is played on and
-              // it may not go under a raise row; the list is the history, and
-              // the count line says how much of it is not drawn. On a 320 phone
-              // at 2.0 with six raises the two floors together were 17 pixels
-              // over the screen, and the plate paid for it - its own label and
-              // number overflowed the plate by exactly those 17. The list gives
-              // way first, and it says so on the card.
-              // The raise list keeps its floor: one row and the chrome around
-              // it. On a 320 phone at 1.3 and 2.0 it was being given 34.4 and
-              // 0.0 - the list was not over, it was invisible, and a player who
-              // cannot see the last raise cannot play the round.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: _raiseFloor(context) + _raiseCountLine(context),
-                ),
-                child: MiniEnterItem(index: 1, child: _raisePlate(game)),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.sm),
-            for (int i = 0; i < game.players.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(height: AppSpacing.sm),
-              MiniEnterItem(index: 3 + i, child: _side(game, i)),
-            ],
-          ],
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints column) {
+            // Two layouts, and the first is the one every phone that fits gets,
+            // unchanged. The second exists only for the case that cannot fit -
+            // 320 at 2.0 with six raises - and it is a scroll, not a
+            // redistribution: a Flexible re-lays the screen at every scale and
+            // moved the 1.0 golden by 84%, while a scroll draws exactly where it
+            // drew before and only lets the excess move.
+            if (_biddingFits(column.maxHeight, game, roomForTopic)) {
+              return _biddingColumn(game, roomForTopic);
+            }
+            return _biddingScroll(game, roomForTopic);
+          },
         );
       case BidPhase.naming:
         final BidPlayer bidder = game.players[game.bidder ?? 0];
