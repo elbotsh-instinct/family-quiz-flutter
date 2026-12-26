@@ -4,9 +4,6 @@ library;
 import 'dart:math';
 
 import 'package:family_quiz/app/app_scope.dart';
-import 'package:family_quiz/core/bank/bank_loader.dart';
-import 'package:family_quiz/core/bank/bank_models.dart';
-import 'package:family_quiz/core/bank/bank_source.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/bid/bid_game.dart';
@@ -23,7 +20,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/minigames/road_pinned_bank.dart';
 import '../features/quiz/quiz_frame.dart';
 import '../support/test_harness.dart';
 
@@ -39,7 +35,6 @@ import '../support/test_harness.dart';
 ///   flutter test -t golden test/visual/essential_controls_test.dart
 void main() {
   late AppState state;
-  late QuestionBank bank;
 
   setUpAll(() async {
     await loadTestFonts();
@@ -48,7 +43,6 @@ void main() {
       CharacterId.girl,
       CharacterId.youngMan,
     ]);
-    bank = await BankLoader.load(StringBankSource(roadPinnedBankJson(), label: 'road-pinned'));
   });
 
   final Map<String, (String start, Widget Function() build)> cards =
