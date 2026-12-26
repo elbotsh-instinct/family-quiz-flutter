@@ -673,22 +673,34 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
     // The description and its switch are one line read as one thing: the label,
     // then the state next to it. Stretched across the card, the label sat on one
     // edge and the switch on the other with the width of the card between them.
-    return Row(
+    // A Wrap, not a Row, and the switch is held to its own width. In a Row the
+    // switch is laid out first and the label gets what is left, which at 320 and
+    // 2.0 was 3% less than «عدّاد ١٢٠ ثانية» needs - the last glyph lost its edge.
+    // A Wrap keeps them on one line whenever they fit, so nothing moves at 1.0,
+    // and puts the switch under the label when they do not.
+    //
+    // IntrinsicWidth because MiniAction's own Container has an alignment, and a
+    // Container with an alignment fills the width it is given: in a Wrap that
+    // made «مقفول» a full-width bar instead of a switch.
+    return Wrap(
+      alignment: WrapAlignment.start,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
       children: <Widget>[
-        Flexible(
-          child: Text(
-            MinigamesStrings.busTimerToggle(game.seconds),
-            style: AppTypography.textTheme.titleMedium?.copyWith(
-              fontSize: AppTypeSize.points,
-              color: game.timed ? AppColors.cream : AppColors.creamDim,
-            ),
+        Text(
+          MinigamesStrings.busTimerToggle(game.seconds),
+          style: AppTypography.textTheme.titleMedium?.copyWith(
+            fontSize: AppTypeSize.points,
+            color: game.timed ? AppColors.cream : AppColors.creamDim,
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
-        MiniAction(
-          label: game.timed ? MinigamesStrings.busTimerOn : MinigamesStrings.busOff,
-          onTap: _toggleTimer,
-          primary: game.timed,
+        IntrinsicWidth(
+          child: MiniAction(
+            label: game.timed ? MinigamesStrings.busTimerOn : MinigamesStrings.busOff,
+            onTap: _toggleTimer,
+            primary: game.timed,
+          ),
         ),
       ],
     );
