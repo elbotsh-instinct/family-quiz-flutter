@@ -411,12 +411,20 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
         paintedTextHeight(MinigamesStrings.bidCount, labelStyle, innerWidth, textScaler: scaler);
     final double chipHeight = paintedTextHeight('م', labelStyle, innerWidth, textScaler: scaler) +
         2 * AppSpacing.sm;
-    final double foldedHeight = paintedTextHeight(
-      '${miniDisplay(game.topic)} · ${MinigamesStrings.bidCeiling(game.maxBid)}',
-      labelStyle,
-      innerWidth,
-      textScaler: scaler,
-    );
+    // The folded line always names the number and always carries the ceiling.
+    // «المطلوب» is not a caption: without it the plate is a large figure with
+    // nothing saying what the figure is. The topic joins the line only when the
+    // topic plate is not on screen and only when it fits without adding a run;
+    // otherwise the topic is the thing that goes, not the number's name.
+    final String ceilingText = MinigamesStrings.bidCeiling(game.maxBid);
+    final String namedLine = '${MinigamesStrings.bidCount} · $ceilingText';
+    final String topicLine = '${miniDisplay(game.topic)} · $namedLine';
+    final double oneLine = paintedTextHeight('م', labelStyle, innerWidth, textScaler: scaler);
+    final bool topicFitsOnTheLine = !roomForAll &&
+        paintedTextHeight(topicLine, labelStyle, innerWidth, textScaler: scaler) <= oneLine + 0.5;
+    final String foldedText = topicFitsOnTheLine ? topicLine : namedLine;
+    final double foldedHeight =
+        paintedTextHeight(foldedText, labelStyle, innerWidth, textScaler: scaler);
     // The plate's own padding and its border: the border is two pixels of the
     // height the content never sees, and leaving it out put every tier two
     // pixels over its room.
@@ -472,9 +480,7 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            keepLabel
-                ? MinigamesStrings.bidCount
-                : '${miniDisplay(game.topic)} · ${MinigamesStrings.bidCeiling(game.maxBid)}',
+            keepLabel ? MinigamesStrings.bidCount : foldedText,
             textAlign: TextAlign.center,
             style: AppTypography.textTheme.labelMedium,
           ),
