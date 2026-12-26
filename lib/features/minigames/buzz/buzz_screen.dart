@@ -1009,28 +1009,20 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                         fontSize: score,
                         color: AppColors.brass,
                       );
-                      final TextStyle whyStyle =
-                          AppTypography.textTheme.labelSmall!.copyWith(color: AppColors.danger);
-                      final String tapWord =
-                          locked ? MinigamesStrings.buzzLocked : MinigamesStrings.buzzTap;
-                      // The reason is a caption and gives way: it is drawn only
-                      // when the card can pay for it, measured from the three
-                      // lines it sits between. At the cap on a 320 phone it
-                      // cannot, and the label above already says the player is
-                      // out; on the big phone it is there.
-                      final bool showWhy = locked &&
-                          h >=
-                              paintedTextHeight(player.name, nameStyle, constraints.maxWidth,
-                                      textScaler: scaler) +
-                                  paintedTextHeight(tapWord, tapStyle, constraints.maxWidth,
-                                      textScaler: scaler) +
-                                  paintedTextHeight(arNum(player.score), scoreStyle,
-                                      constraints.maxWidth,
-                                      textScaler: scaler) +
-                                  2 * AppSpacing.md +
-                                  paintedTextHeight(MinigamesStrings.buzzLockedWhy, whyStyle,
-                                      constraints.maxWidth,
-                                      textScaler: scaler);
+                      // A locked-out card says why in the slot the tap word
+                      // would have had: «اتحبست» is the outcome and the card's
+                      // own muting and dead buzzer already say that, so the
+                      // cause takes the big slot and there is no third line to
+                      // pay for. Fitted, because a sentence in a display slot is
+                      // a sentence, not a word.
+                      final double whyRoom = locked
+                          ? paintedTextHeight(
+                              MinigamesStrings.buzzLockedWhy,
+                              AppTypography.textTheme.labelSmall!,
+                              constraints.maxWidth,
+                              textScaler: scaler,
+                            )
+                          : 0;
                       return SizedBox.expand(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -1042,24 +1034,39 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                               overflow: TextOverflow.ellipsis,
                               style: nameStyle,
                             ),
-                            Text(
-                              tapWord,
-                              textAlign: TextAlign.center,
-                              style: tapStyle,
-                            ),
+                            if (locked)
+                              SizedBox(
+                                height: tap + whyRoom,
+                                child: LayoutBuilder(
+                                  builder: (BuildContext context, BoxConstraints slot) {
+                                    final double size = fitSizeForBlock(
+                                      MinigamesStrings.buzzLockedWhy,
+                                      tapStyle,
+                                      slot.maxWidth,
+                                      slot.maxHeight,
+                                      min: AppTypeSize.tiny,
+                                      max: tap,
+                                      textScaler: scaler,
+                                    );
+                                    return Center(
+                                      child: Text(
+                                        MinigamesStrings.buzzLockedWhy,
+                                        textAlign: TextAlign.center,
+                                        style: tapStyle.copyWith(fontSize: size),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              )
+                            else
+                              Text(
+                                MinigamesStrings.buzzTap,
+                                textAlign: TextAlign.center,
+                                style: tapStyle,
+                              ),
                             // A locked-out player keeps the reason when the card
                             // has room for it: the label alone says what
                             // happened, not why.
-                            // Drawn only when the card can pay for it: the
-                            // sentence is the whole reason, never half of one,
-                            // and where the card cannot hold it the label above
-                            // still says the player is out.
-                            if (showWhy)
-                              Text(
-                                MinigamesStrings.buzzLockedWhy,
-                                textAlign: TextAlign.center,
-                                style: whyStyle,
-                              ),
                             Text(
                               arNum(player.score),
                               textAlign: TextAlign.center,
