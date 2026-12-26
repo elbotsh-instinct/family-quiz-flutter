@@ -334,6 +334,10 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
 
   Widget _statementCard(TfGame game, {required double boardMax}) {
     final TextStyle counterStyle = AppTypography.textTheme.labelSmall!.copyWith(
+      // The round counter is a label a player reads while deciding, and
+      // labelSmall is 11.5 - under the 12 px floor. Raised here rather than in
+      // the token, which would move every screen that uses it.
+      fontSize: kMiniLabelFloor,
       color: AppColors.brass,
     );
     final String counter = MinigamesStrings.tfCounter(game.index + 1, game.total);

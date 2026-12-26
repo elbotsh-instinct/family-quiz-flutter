@@ -14,6 +14,10 @@ import 'package:material_ui/material_ui.dart';
 /// screens need the same four objects and six copies of them would drift.
 
 /// A card that makes a short piece of content read as an object.
+/// The floor under a label this kit draws: 12 rendered pixels, the number the
+/// site settled after two real misreadings at 15 and 14.
+const double kMiniLabelFloor = 12.5;
+
 class MiniPlate extends StatelessWidget {
   const MiniPlate({
     super.key,
@@ -196,7 +200,14 @@ class MiniClock extends StatelessWidget {
                   if (label != null)
                     Text(
                       label!,
+                      // The clock's unit is a label a player reads while
+                      // deciding how long is left, and labelSmall is 11.5 - under
+                      // the 12 px floor the tree keeps for any label. Raised here
+                      // rather than in the token: a token change moves every
+                      // screen that reaches for a small label, and only this one
+                      // was under the floor.
                       style: AppTypography.textTheme.labelSmall?.copyWith(
+                        fontSize: kMiniLabelFloor,
                         color: AppColors.creamMuted,
                       ),
                     ),
