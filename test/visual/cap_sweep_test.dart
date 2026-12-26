@@ -65,8 +65,10 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
   },
   'buzz': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
-      1.3: <String>{'overflowed by 4.0 pixels'},
-      2.0: <String>{'overflowed by 179 pixels'},
+      // Closed by the rule: the explanation card is a caption and the 28 at the
+      // top is decoration, and the buzzers are the object the column is for.
+      1.3: <String>{},
+      2.0: <String>{},
     },
     // The big phone is clean now: the card's three lines are fractions of the
     // box and were being multiplied by the reader's scale on top of that. 11 dp

@@ -108,9 +108,20 @@ class MiniBlock {
 /// never reports an overflow, at any level: when even the last tier does not
 /// fit, the content scrolls and a fade at the bottom says so.
 class MiniGiveWay extends StatefulWidget {
-  const MiniGiveWay({super.key, required this.blocks, this.level});
+  const MiniGiveWay({
+    super.key,
+    required this.blocks,
+    this.level,
+    this.spreadSpare = false,
+  });
 
   final List<MiniBlock> blocks;
+
+  /// Spread whatever is left over evenly around the blocks instead of giving it
+  /// to the absorber: a column that centres its parts rather than stretching one
+  /// of them. At level 0 this is the same spacing the column had before the rule
+  /// arrived, which is what keeps a phone that was already right untouched.
+  final bool spreadSpare;
 
   /// Where the level the widget settled on is written, for tests and for the
   /// rare screen that wants to say something about it. Updated after the frame
@@ -163,6 +174,7 @@ class _MiniGiveWayState extends State<MiniGiveWay> {
                   viewport: constraints.maxHeight,
                   blocks: widget.blocks,
                   level: widget.level,
+                  spreadSpare: widget.spreadSpare,
                 ),
               ),
               if (_scrolls)
@@ -202,6 +214,7 @@ class _GiveWayBox extends MultiChildRenderObjectWidget {
     required this.viewport,
     required List<MiniBlock> blocks,
     this.level,
+    this.spreadSpare = false,
   })  : blockSpecs = blocks,
         super(
           children: <Widget>[
@@ -214,6 +227,7 @@ class _GiveWayBox extends MultiChildRenderObjectWidget {
         );
 
   final double viewport;
+  final bool spreadSpare;
   final List<MiniBlock> blockSpecs;
   final ValueNotifier<int>? level;
 
@@ -223,6 +237,7 @@ class _GiveWayBox extends MultiChildRenderObjectWidget {
       viewport: viewport,
       specs: blockSpecs,
       levelListenable: level,
+      spreadSpare: spreadSpare,
     );
   }
 
@@ -231,7 +246,8 @@ class _GiveWayBox extends MultiChildRenderObjectWidget {
     renderObject
       ..viewport = viewport
       ..specs = blockSpecs
-      ..levelListenable = level;
+      ..levelListenable = level
+      ..spreadSpare = spreadSpare;
   }
 }
 
@@ -250,8 +266,11 @@ class _GiveWayRender extends RenderBox
     required double viewport,
     required List<MiniBlock> specs,
     this.levelListenable,
+    this.spreadSpare = false,
   })  : _viewport = viewport,
         _specs = specs;
+
+  bool spreadSpare;
 
   double _viewport;
 
@@ -376,7 +395,7 @@ class _GiveWayRender extends RenderBox
     // the furniture, so a screen with room to spare fills it rather than leaving
     // a band of background at the bottom.
     double absorbHeight = absorbMin;
-    if (!scrolls) {
+    if (!scrolls && !spreadSpare) {
       final double leftover = viewport - others(level);
       final double absorbMax = _absorbMax();
       // The absorber fills what is left, up to its cap - but never below the
@@ -392,7 +411,15 @@ class _GiveWayRender extends RenderBox
     }
     final double perFurniture = furnitureCount > 0 ? spare / furnitureCount : 0;
 
-    double y = 0;
+    // A column that centres its parts: the spare goes around and between the
+    // blocks rather than into one of them.
+    double spread = 0;
+    if (spreadSpare && !scrolls) {
+      final double total = others(level) + absorbHeight;
+      final double spare = viewport - total;
+      if (spare > 0 && count > 0) spread = spare / (count + 1);
+    }
+    double y = spread;
     for (int i = 0; i < count; i++) {
       final MiniBlock spec = _specs[i];
       final _GiveWayParentData data = children[i].parentData! as _GiveWayParentData;
@@ -410,7 +437,7 @@ class _GiveWayRender extends RenderBox
       }
       data.paintedHeight = height;
       data.offset = Offset(0, y);
-      y += height;
+      y += height + spread;
     }
 
     final double contentHeight = scrolls ? y : (y > viewport ? y : viewport);

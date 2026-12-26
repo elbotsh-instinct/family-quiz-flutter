@@ -18,6 +18,7 @@ import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
+import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -344,25 +345,25 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                 children: <Widget>[
                   if (game.phase == BuzzPhase.ready)
                     Expanded(
-                      // One column, and every gap in it is spacing rather than a
-                      // hole: the card is its own content plus padding, the buzzers
-                      // take what the card gives back up to the height the armed
-                      // board gives them, and whatever is left over is shared evenly
-                      // by the column. An even split left a band as tall as the card
-                      // empty between them; a fixed share left a band of bare surface
-                      // inside the card, which reads as a card that ran out of words.
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
+                      // The buzzers are the object in this state, so they are what
+                      // the column gives the room to. The explanation card is a
+                      // caption and gives way first, and the 28 at the top is the
+                      // room «شوف الشرح» needs, which is decoration and gives way
+                      // before that. The names stay: the round is played by them.
+                      child: MiniGiveWay(
+                        // The column centres its parts rather than stretching
+                        // one of them, which is the layout this screen has
+                        // always had.
+                        spreadSpare: true,
+                        blocks: <MiniBlock>[
                           // The explanation badge is 24dp tall in the same corner:
                           // without this the row was drawn under it and «شوف الشرح»
                           // sat on the chip's border.
-                          const SizedBox(height: 28),
-                          _readyPlayers(game),
-                          _readyCard(game),
-                          SizedBox(
-                            height: (constraints.maxHeight * 0.50).clamp(200.0, 470.0),
+                          const MiniBlock.gap(28),
+                          MiniBlock.content(child: _readyPlayers(game)),
+                          MiniBlock.caption(child: _readyCard(game)),
+                          MiniBlock.absorb(
+                            minHeight: (constraints.maxHeight * 0.50).clamp(200.0, 470.0),
                             child: Column(
                               children: <Widget>[
                                 for (int i = 0; i < game.players.length; i++) ...<Widget>[
