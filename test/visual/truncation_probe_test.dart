@@ -163,6 +163,7 @@ void main() {
           tester.takeException();
           final List<(Rect, String)> texts = <(Rect, String)>[];
           final List<Rect> visible = <Rect>[];
+          final List<bool> folds = <bool>[];
           for (final Element e in find.byType(Text).evaluate()) {
             final Text t = e.widget as Text;
             final String label = t.data ?? '';
@@ -184,11 +185,13 @@ void main() {
             // another widget's box with nothing visible there. A clipped row is
             // not a collision.
             bool clipped = false;
+            Rect? scrollBox;
             e.visitAncestorElements((Element ancestor) {
               if (ancestor.widget is Scrollable) {
                 final Rect box = tester.getRect(
                   find.byElementPredicate((Element x) => x == ancestor),
                 );
+                scrollBox = box;
                 if (!box.contains(rect.center)) {
                   clipped = true;
                 }
@@ -200,6 +203,16 @@ void main() {
               continue;
             }
             Rect vis = rect;
+            // Whether a Scrollable is what cuts this text: a line below the fold
+            // is scrolled, not truncated, and the two are different defects. The
+            // bidding column scrolls at the cap and its rows sit under the fold
+            // with their characters intact.
+            // A line below the fold is scrolled, not truncated: the two are
+            // different defects. The bidding column scrolls at the cap and its
+            // rows sit under the fold with their characters intact.
+            final Rect? fold = scrollBox;
+            final bool cutByFold = fold != null &&
+                (!fold.contains(rect.topLeft) || !fold.contains(rect.bottomRight));
             e.visitAncestorElements((Element ancestor) {
               final RenderObject? render = ancestor.renderObject;
               if (render is RenderBox && render.hasSize) {
@@ -210,6 +223,7 @@ void main() {
               return true;
             });
             visible.add(vis);
+            folds.add(cutByFold);
             texts.add((rect, label));
           }
           // 1. Visible collisions: the overlap of the two texts' *visible*
@@ -234,7 +248,7 @@ void main() {
           for (int i = 0; i < texts.length; i++) {
             final Rect own = texts[i].$1;
             final Rect vis = own.intersect(visible[i]);
-            if (own.height - vis.height > 1 || own.width - vis.width > 1) {
+            if (!folds[i] && (own.height - vis.height > 1 || own.width - vis.width > 1)) {
               final double lost = 1 - (vis.height * vis.width) / (own.height * own.width);
               cut.add('${texts[i].$2} ${(lost * 100).toStringAsFixed(0)}%');
             }
