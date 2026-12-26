@@ -1,3 +1,4 @@
+import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,16 @@ import 'package:material_ui/material_ui.dart';
 /// a list takes what it actually holds and no empty rows, and the rest is
 /// distributed where it separates things, never dumped at the bottom and never
 /// handed back to a plate that would only fill it with its own empty surface.
+/// How far the gap between two blocks may grow when a column has spare.
+///
+/// The ceiling is the gap the tightest case already has - the 320 phone at 2.0,
+/// where the column has no spare at all - and it is 8 pixels. Past it, gaps stop
+/// growing and the leftover is split above and below the whole group, so the
+/// blocks sit centred in the room they have instead of being scattered down the
+/// screen or pinned to the bottom edge. A band at the end looks unfinished; gaps
+/// without a ceiling look broken.
+const double kGiveWayGapCeiling = AppSpacing.sm;
+
 enum MiniGiveTier {
   gap,
   reserved,

@@ -778,10 +778,11 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
           // The column does not let its leftover reach the end. A block that
           // gives way hugs its content - that is what giving way means - so the
           // space it gives up has to go somewhere, and a Column's default is the
-          // bottom, which reads as a dead band under the last row. Here it goes
-          // into the gaps between the blocks, where it separates things instead
-          // of sagging.
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // bottom, which reads as a dead band under the last row. The gaps are
+          // at their ceiling already (kGiveWayGapCeiling, the gap this column has
+          // at 320 at 2.0 with no spare), so the leftover is split above and
+          // below the group and the blocks sit centred rather than scattered.
+          mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             if (roomForTopic) ...<Widget>[
               // On a phone with the room, the topic fills the band above the
