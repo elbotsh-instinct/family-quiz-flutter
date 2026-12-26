@@ -500,14 +500,7 @@ class _GiveWayRender extends RenderBox
       // overflow guard in the tree passes because both fit their own boxes. The
       // clip is what makes "this block was given this much room" true on the
       // glass as well as in the layout.
-      if (!data.hidden && child.size.height > 0) {
-        context.pushClipRect(
-          needsCompositing,
-          offset + data.offset,
-          Offset.zero & child.size,
-          (PaintingContext inner, Offset at) => inner.paintChild(child!, at),
-        );
-      }
+      if (!data.hidden) context.paintChild(child, offset + data.offset);
       child = data.nextSibling;
     }
   }
