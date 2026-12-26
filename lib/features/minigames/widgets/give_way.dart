@@ -19,6 +19,15 @@ import 'package:material_ui/material_ui.dart';
 /// The decision is made inside a single layout pass, before anything is painted,
 /// and the level only ever goes up: a caption that has gone away does not come
 /// back and push the round down while somebody is reading it.
+///
+/// The block that gives way hugs. That is what giving way means, and it has a
+/// consequence worth writing down because every screen pays it once: a Column
+/// puts the space its children do not use at the end, so the moment a block stops
+/// filling, the screen grows a dead band under its last row. The band is not a
+/// bug in the block; it is the free space, and it has to be spent on purpose -
+/// a list takes what it actually holds and no empty rows, and the rest is
+/// distributed where it separates things, never dumped at the bottom and never
+/// handed back to a plate that would only fill it with its own empty surface.
 enum MiniGiveTier {
   gap,
   reserved,

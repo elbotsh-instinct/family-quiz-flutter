@@ -93,6 +93,7 @@ void main() {
         return quizFrame(BuzzScreen(game: b, onExit: () {}), state: state);
       case 'bid':
       case 'bid-raised':
+      case 'bid-naming':
         final BidGame bidGame = BidGame(
           random: Random(2),
           players: <BidPlayer>[
@@ -100,10 +101,13 @@ void main() {
             BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
           ],
         );
-        if (id == 'bid-raised') {
+        if (id == 'bid-raised' || id == 'bid-naming') {
           for (int i = 0; i < 6; i++) {
             bidGame.raise(i.isEven ? 0 : 1, 1);
           }
+        }
+        if (id == 'bid-naming') {
+          bidGame.stop(bidGame.turn);
         }
         return quizFrame(BidScreen(game: bidGame, onExit: () {}), state: state);
       default:
@@ -120,7 +124,7 @@ void main() {
     }
   }
 
-  for (final String id in <String>['bid-raised']) {
+  for (final String id in <String>['bid-naming']) {
     for (final double scale in <double>[1.0, 1.3, 2.0]) {
       testWidgets('$id 320 @$scale cause', (WidgetTester tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;

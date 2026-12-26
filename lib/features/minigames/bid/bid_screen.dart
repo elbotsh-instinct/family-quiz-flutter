@@ -775,6 +775,13 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
         final bool roomForTopic = MediaQuery.sizeOf(context).height >= 700;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          // The column does not let its leftover reach the end. A block that
+          // gives way hugs its content - that is what giving way means - so the
+          // space it gives up has to go somewhere, and a Column's default is the
+          // bottom, which reads as a dead band under the last row. Here it goes
+          // into the gaps between the blocks, where it separates things instead
+          // of sagging.
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             if (roomForTopic) ...<Widget>[
               // On a phone with the room, the topic fills the band above the
