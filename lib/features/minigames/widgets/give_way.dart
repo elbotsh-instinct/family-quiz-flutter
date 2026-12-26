@@ -467,6 +467,15 @@ class _GiveWayRender extends RenderBox
 /// a plate that fits a statement into its room has no natural height at all, so
 /// measuring it outside the room measures a different screen. Measure it here,
 /// inside the room, and use the number as its floor.
+///
+/// The sentence to carry: **a block's need can only be measured in a room, so
+/// the room decides the need.** Two consequences follow, and both have cost a
+/// day. A height predicted for a block is a prediction of a different screen
+/// (painter-versus-paint is the same lesson from the other side: the number and
+/// the thing disagree, and the thing is what the player sees). And a level
+/// decision that depends on a block's need has to measure it in the room the
+/// level would give it, not in the room it has now - otherwise the answer
+/// depends on the question.
 class MiniMeasure extends SingleChildRenderObjectWidget {
   const MiniMeasure({super.key, required this.onHeight, required super.child});
 
