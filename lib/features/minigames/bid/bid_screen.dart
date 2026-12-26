@@ -348,6 +348,52 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     // 190 of font size draws a digit about 140 tall, which is the ceiling; the
     // cap follows the phone's width, so a 320 phone gets a digit about 110 tall.
     final Size screen = MediaQuery.sizeOf(context);
+    // The plate fits itself into the room the column leaves it, and pays for
+    // that room with its captions in the give-way order: the turn chip first
+    // (the lit panel and the raise buttons already say whose turn it is), then
+    // the chips themselves folded into one line that keeps the topic and the
+    // ceiling. The number never shrinks and the ceiling never goes.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints room) =>
+          _numberPlateBody(game, screen, room.maxHeight),
+    );
+  }
+
+  /// How tall a Wrap of chips is at this width, run by run.
+  ///
+  /// A chip is its text plus its own padding, and a run is the widest chip in
+  /// it. Measuring one chip and calling the Wrap one run is how a plate came out
+  /// 44 pixels short at 1.3 with a topic three runs long.
+  double _wrapHeight(
+    List<String> labels,
+    TextStyle style,
+    double width,
+    TextScaler scaler,
+  ) {
+    double run = 0;
+    int runs = 1;
+    for (final String label in labels) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.rtl,
+        textScaler: scaler,
+      )..layout();
+      final double chip = painter.width + 2 * AppSpacing.md;
+      painter.dispose();
+      final double next = run == 0 ? chip : run + AppSpacing.xs + chip;
+      if (next > width && run > 0) {
+        runs++;
+        run = chip;
+      } else {
+        run = next;
+      }
+    }
+    final double chipHeight =
+        paintedTextHeight('م', style, width, textScaler: scaler) + 2 * AppSpacing.sm;
+    return runs * chipHeight + (runs - 1) * AppSpacing.xs;
+  }
+
+  Widget _numberPlateBody(BidGame game, Size screen, double room) {
     // On a short phone the number gives 17 of its height back to the turn
     // instruction, which is the line a player cannot do without. The slot still
     // reserves one digit height, so the plate does not resize as the bid climbs.
@@ -356,6 +402,49 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     // On a short phone the plate keeps the number and the two facts a bidder
     // needs; whose turn it is is already lit on his own half.
     final bool roomForAll = screen.height >= 700;
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double innerWidth = MediaQuery.sizeOf(context).width -
+        2 * AppSpacing.gutter -
+        2 * AppSpacing.lg;
+    final TextStyle labelStyle = AppTypography.textTheme.labelMedium!;
+    final double labelHeight =
+        paintedTextHeight(MinigamesStrings.bidCount, labelStyle, innerWidth, textScaler: scaler);
+    final double chipHeight = paintedTextHeight('م', labelStyle, innerWidth, textScaler: scaler) +
+        2 * AppSpacing.sm;
+    final double foldedHeight = paintedTextHeight(
+      '${miniDisplay(game.topic)} · ${MinigamesStrings.bidCeiling(game.maxBid)}',
+      labelStyle,
+      innerWidth,
+      textScaler: scaler,
+    );
+    // The plate's own padding and its border: the border is two pixels of the
+    // height the content never sees, and leaving it out put every tier two
+    // pixels over its room.
+    final double padding = (roomForAll ? AppSpacing.md : AppSpacing.xs) * 2 + 2;
+    // What each shape of the plate spends, measured rather than assumed. The
+    // chips are a Wrap, so their height is the runs they take and not one chip:
+    // a long topic on a narrow phone is three runs, which is 128 pixels of
+    // caption under a 130-pixel number.
+    final double twoChips = padding +
+        labelHeight +
+        cap +
+        AppSpacing.xs +
+        _wrapHeight(<String>[
+          miniDisplay(game.topic),
+          MinigamesStrings.bidCeiling(game.maxBid),
+        ], labelStyle, innerWidth, scaler);
+    final double threeChips = padding +
+        labelHeight +
+        cap +
+        AppSpacing.xs +
+        _wrapHeight(<String>[
+          miniDisplay(game.topic),
+          MinigamesStrings.bidTurn(game.players[game.turn].name),
+          MinigamesStrings.bidCeiling(game.maxBid),
+        ], labelStyle, innerWidth, scaler);
+    // The richest shape that fits the room, and the leanest if none does.
+    final bool keepTurn = room >= threeChips;
+    final bool keepLabel = room >= twoChips;
     return MiniPlate(
       padding: EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
@@ -369,7 +458,9 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            MinigamesStrings.bidCount,
+            keepLabel
+                ? MinigamesStrings.bidCount
+                : '${miniDisplay(game.topic)} · ${MinigamesStrings.bidCeiling(game.maxBid)}',
             textAlign: TextAlign.center,
             style: AppTypography.textTheme.labelMedium,
           ),
@@ -413,22 +504,25 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: <Widget>[
-              MiniChip(label: miniDisplay(game.topic), accent: true),
-              // Never dropped, at any width. The lit panel tells the two players
-              // whose turn it is and tells the judge nothing, and the judge is
-              // the one holding the phone.
-              MiniChip(label: MinigamesStrings.bidTurn(game.players[game.turn].name)),
-              // The ceiling sits with the number it caps, so it is on the table
-              // before anyone raises past it.
-              MiniChip(label: MinigamesStrings.bidCeiling(game.maxBid)),
-            ],
-          ),
+          if (keepLabel) ...<Widget>[
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: <Widget>[
+                MiniChip(label: miniDisplay(game.topic), accent: true),
+                // The turn is the first thing to go: the lit panel and the raise
+                // buttons already say whose turn it is, and the row that owns the
+                // buttons is the answer to the question this chip asks.
+                if (keepTurn)
+                  MiniChip(label: MinigamesStrings.bidTurn(game.players[game.turn].name)),
+                // Never dropped, at any scale: the ceiling is what a player bids
+                // against, and a bidder who cannot see it cannot play the round.
+                MiniChip(label: MinigamesStrings.bidCeiling(game.maxBid)),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -521,6 +615,25 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
             textScaler: scaler,
           ),
     );
+  }
+
+  /// One raise row and the chrome around it: the least the list may be given
+  /// before it stops being a list.
+  double _raiseFloor(BuildContext context) {
+    final _RaisePlateChrome chrome =
+        _raisePlateChrome(context, MediaQuery.sizeOf(context).width - 2 * AppSpacing.gutter);
+    return chrome.base + _raiseRowHeight() + 2;
+  }
+
+  /// The «+N قبل كده» line, which is only drawn when rows did not fit: one row
+  /// of list plus that line is the most a short phone's list is given.
+  double _raiseCountLine(BuildContext context) {
+    // The line itself, the hairline above it and the plate's own border.
+    return 2 +
+        _raisePlateChrome(
+          context,
+          MediaQuery.sizeOf(context).width - 2 * AppSpacing.gutter,
+        ).hiddenLine;
   }
 
   Widget _raisePlate(BidGame game) {
@@ -671,12 +784,21 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
                 },
               ),
             ] else ...<Widget>[
-              MiniEnterItem(index: 0, child: _numberPlate(game)),
+              // The number plate fits itself into what the list and the two
+              // player rows leave, and pays for it with its own captions. It is
+              // laid out after them because it is the block that can give way.
+              Flexible(child: MiniEnterItem(index: 0, child: _numberPlate(game))),
               const SizedBox(height: AppSpacing.sm),
-              // Flexible on a short phone: the plate gets a bounded height to
-              // measure and drops the oldest rows instead of pushing the screen
-              // past its bottom.
-              Flexible(child: MiniEnterItem(index: 1, child: _raisePlate(game))),
+              // The raise list keeps its floor: one row and the chrome around
+              // it. On a 320 phone at 1.3 and 2.0 it was being given 34.4 and
+              // 0.0 - the list was not over, it was invisible, and a player who
+              // cannot see the last raise cannot play the round.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: _raiseFloor(context) + _raiseCountLine(context),
+                ),
+                child: MiniEnterItem(index: 1, child: _raisePlate(game)),
+              ),
             ],
             const SizedBox(height: AppSpacing.sm),
             for (int i = 0; i < game.players.length; i++) ...<Widget>[

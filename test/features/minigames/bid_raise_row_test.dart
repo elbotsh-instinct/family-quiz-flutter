@@ -71,8 +71,8 @@ void main() {
             ? (scale == 1.0
                 ? <String>{'overflowed by 23 pixels'}
                 : (scale == 1.3
-                    ? <String>{'overflowed by 14 pixels'}
-                    : <String>{'overflowed by 96 pixels'}))
+                    ? <String>{}
+                    : <String>{'overflowed by 87 pixels'}))
             : (scale == 2.0
                 ? <String>{'overflowed by 37 pixels', 'overflowed by 2.0 pixels'}
                 : <String>{});

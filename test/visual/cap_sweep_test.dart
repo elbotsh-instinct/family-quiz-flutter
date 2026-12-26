@@ -76,8 +76,9 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
   },
   'bid': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
-      1.3: <String>{'overflowed by 14 pixels'},
-      2.0: <String>{'overflowed by 96 pixels'},
+      // 1.3 is closed: the number plate fits itself into the room the list and
+      // the player rows leave, paying with its own captions.
+      2.0: <String>{'overflowed by 28 pixels'},
     },
   },
   'bus': <double, Map<double, Set<String>>>{
@@ -121,8 +122,7 @@ final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
   'bid/raised6': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
       1.0: <String>{'overflowed by 23 pixels'},
-      1.3: <String>{'overflowed by 14 pixels'},
-      2.0: <String>{'overflowed by 96 pixels'},
+      2.0: <String>{'overflowed by 87 pixels'},
     },
     412: <double, Set<String>>{
       1.3: <String>{'overflowed by 15 pixels'},
