@@ -68,14 +68,8 @@ void main() {
         // measured from its own text (35 / 43 / 61) rather than the constant 39
         // that left it 22 short at 2.0.
         final Set<String> expected = size.width == 320
-            ? (scale == 1.0
-                ? <String>{'overflowed by 23 pixels'}
-                : (scale == 1.3
-                    ? <String>{}
-                    : <String>{'overflowed by 87 pixels'}))
-            : (scale == 2.0
-                ? <String>{'overflowed by 37 pixels', 'overflowed by 2.0 pixels'}
-                : <String>{});
+            ? (scale == 2.0 ? <String>{'overflowed by 17 pixels'} : <String>{})
+            : (scale == 2.0 ? <String>{'overflowed by 2.0 pixels'} : <String>{});
         expect(reports.toSet(), expected, reason: 'the raise rows: $reports');
       });
     }

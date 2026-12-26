@@ -442,9 +442,23 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
           MinigamesStrings.bidTurn(game.players[game.turn].name),
           MinigamesStrings.bidCeiling(game.maxBid),
         ], labelStyle, innerWidth, scaler);
+    // The number gives way last and only to a floor: it stays the largest thing
+    // on the plate, and the largest other thing is a raise row. Below that it
+    // has stopped being the point of the screen.
+    final double numberFloor = _raiseRowHeight();
+    double number = cap;
+    final double spent = padding +
+        (game.raises.isEmpty ? labelHeight + AppSpacing.xs : 0) +
+        foldedHeight;
+    if (spent + number > room) {
+      number = (number - (spent + number - room)).clamp(numberFloor, cap);
+    }
     // The richest shape that fits the room, and the leanest if none does.
+    // A plate that is showing a raise list does not need to be named: «المزايد»
+    // is a caption over a number that is already the biggest thing on the
+    // screen, and on a 320 phone at 1.0 folding it is what pays for the list.
     final bool keepTurn = room >= threeChips;
-    final bool keepLabel = room >= twoChips;
+    final bool keepLabel = game.raises.isEmpty && room >= twoChips;
     return MiniPlate(
       padding: EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
@@ -465,7 +479,7 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
             style: AppTypography.textTheme.labelMedium,
           ),
           SizedBox(
-            height: cap,
+            height: number,
             // The number is the paddle going up: it lands at the auction's own
             // beat, which overshoots and settles, instead of swapping in place.
             child: AnimatedSwitcher(

@@ -75,11 +75,10 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
     // at 1.3 and 124 dp at 2.0, on the phone the family actually holds.
   },
   'bid': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      // 1.3 is closed: the number plate fits itself into the room the list and
-      // the player rows leave, paying with its own captions.
-      2.0: <String>{'overflowed by 28 pixels'},
-    },
+    // Closed on both phones at every scale: the number plate fits itself into
+    // the room the list and the player rows leave, paying with its captions and
+    // then with its own cap down to the floor where it stops being the biggest
+    // thing on the screen.
   },
   'bus': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
@@ -121,14 +120,15 @@ final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
   },
   'bid/raised6': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
-      1.0: <String>{'overflowed by 23 pixels'},
-      2.0: <String>{'overflowed by 87 pixels'},
+      // The one case left on bid: at the cap on a short phone the number is at
+      // its floor - a raise row is 61 and the number may not go under it - and
+      // 17 pixels are still owed.
+      2.0: <String>{'overflowed by 17 pixels'},
     },
     412: <double, Set<String>>{
-      1.3: <String>{'overflowed by 15 pixels'},
-      // One report, not two: the list's own arithmetic is measured now and it
-      // draws five rows and the count line where it used to draw six and a band.
-      2.0: <String>{'overflowed by 209 pixels'},
+      // 35, not 209: the list's chrome is measured, the number plate folds its
+      // captions, and the number's cap comes down to its floor.
+      2.0: <String>{'overflowed by 35 pixels'},
     },
   },
   'bid/naming': <double, Map<double, Set<String>>>{
