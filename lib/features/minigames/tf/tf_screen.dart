@@ -360,7 +360,13 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
     final double verdictHeight = verdictPainter.height;
     verdictPainter.dispose();
     final double inner = boardMax - AppSpacing.lg * 2;
-    final double room = (inner - counterHeight - verdictHeight - 8).clamp(60.0, inner);
+    // The floor is 60 unless the card is shorter than that: at 2.0 on a
+    // 320x568 phone `inner` is under 60, and clamp(60, inner) with a minimum
+    // above the maximum throws ArgumentError - the screen rendered NOTHING at
+    // the cap on the smallest phone, with the exception swallowed by the frame
+    // callback. A room can never be more than the space it is in.
+    final double room =
+        (inner - counterHeight - verdictHeight - 8).clamp(0.0, inner < 60 ? inner : inner);
     // The style is the one that gets painted, line height included: measuring at
     // the theme's line height and painting at 1.25 is how the longest statement
     // came out taller than the plate it was measured for.
@@ -403,7 +409,9 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(counter, style: counterStyle),
-              Text(
+              TfStatementArrival(
+                statement: game.statement.text,
+                child: Text(
                 miniDisplay(game.statement.text),
                 textAlign: TextAlign.center,
                 // Every size on this screen is fitted to a box in style pixels
@@ -412,6 +420,7 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
                 // it: without this the statement overflowed its card by 703 px at
                 // 1.5 scale.
                 style: style.copyWith(fontSize: size / MediaQuery.textScalerOf(context).scale(1)),
+                ),
               ),
               // The verdict keeps its line whether or not there is one: the
               // statement plate used to grow the moment a player tapped, and the
@@ -702,6 +711,71 @@ class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The statement arrives: it rises into its card when a new round deals it.
+///
+/// The screen had an arrival on the verdict line only, so the sentence a player
+/// is about to judge appeared on the frame it changed while the card around it
+/// stayed put. The card does not move here either: only the words do, inside it.
+class TfStatementArrival extends StatefulWidget {
+  const TfStatementArrival({super.key, required this.statement, required this.child});
+
+  final String statement;
+  final Widget child;
+
+  static const Key statementKey = Key('tf.statement');
+
+  @override
+  State<TfStatementArrival> createState() => _TfStatementArrivalState();
+}
+
+class _TfStatementArrivalState extends State<TfStatementArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant TfStatementArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.statement != widget.statement) {
+      _settle.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _settle,
+      builder: (BuildContext context, Widget? child) {
+        final double t = AppMotion.standard.transform(_settle.value.clamp(0.0, 1.0));
+        // A short rise, in the direction the sentence reads from: up into its
+        // place, from a little below.
+        final double lift = (1 - t) * 12;
+        final double opacity = 0.10 + 0.90 * t;
+        if (lift == 0 && opacity == 1) {
+          return child!;
+        }
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: Offset(0, lift), child: child),
+        );
+      },
+      child: KeyedSubtree(key: TfStatementArrival.statementKey, child: widget.child),
     );
   }
 }
