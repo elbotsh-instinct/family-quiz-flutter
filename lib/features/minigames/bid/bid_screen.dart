@@ -293,13 +293,6 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        MinigamesStrings.rulesPointer,
-                        style: AppTypography.textTheme.bodySmall?.copyWith(
-                          color: AppColors.creamDim,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
                       MiniEnterItem(index: 1, child: _beginButton()),
                       Align(
                         alignment: AlignmentDirectional.centerStart,
@@ -440,15 +433,6 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
           miniDisplay(game.topic),
           MinigamesStrings.bidCeiling(game.maxBid),
         ], labelStyle, innerWidth, scaler);
-    final double threeChips = padding +
-        labelHeight +
-        cap +
-        AppSpacing.xs +
-        _wrapHeight(<String>[
-          miniDisplay(game.topic),
-          MinigamesStrings.bidTurn(game.players[game.turn].name),
-          MinigamesStrings.bidCeiling(game.maxBid),
-        ], labelStyle, innerWidth, scaler);
     // The number gives way last and only to a floor: it stays the largest thing
     // on the plate, and the largest other thing is a raise row. Below that it
     // has stopped being the point of the screen.
@@ -464,7 +448,6 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     // A plate that is showing a raise list does not need to be named: «المزايد»
     // is a caption over a number that is already the biggest thing on the
     // screen, and on a 320 phone at 1.0 folding it is what pays for the list.
-    final bool keepTurn = room >= threeChips;
     final bool keepLabel = game.raises.isEmpty && room >= twoChips;
     return MiniPlate(
       padding: EdgeInsets.symmetric(
@@ -531,11 +514,11 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
               runSpacing: AppSpacing.xs,
               children: <Widget>[
                 MiniChip(label: miniDisplay(game.topic), accent: true),
-                // The turn is the first thing to go: the lit panel and the raise
-                // buttons already say whose turn it is, and the row that owns the
-                // buttons is the answer to the question this chip asks.
-                if (keepTurn)
-                  MiniChip(label: MinigamesStrings.bidTurn(game.players[game.turn].name)),
+                // Whose turn it is has no chip, on any phone. The player on
+                // turn has a lit panel, their name in brass and the raise
+                // buttons; a chip restating that was the first thing to go when
+                // the plate was tight, which made it a line that appeared on one
+                // phone and not the other. It does not appear anywhere now.
                 // Never dropped, at any scale: the ceiling is what a player bids
                 // against, and a bidder who cannot see it cannot play the round.
                 MiniChip(label: MinigamesStrings.bidCeiling(game.maxBid)),

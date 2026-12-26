@@ -548,37 +548,24 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    // The hint moved behind «القواعد», the way «السلسلة»,
-                    // «أتوبيس», «مين أنا» and «المزايدة» do it. It is the only
-                    // place that says pressing early locks the round, so the plate
-                    // opens with that sentence - his sentence, in his order. The
-                    // pointer and the control share one row: this card is the
-                    // shortest of the four and a second row pushed it 12 px past
-                    // its plate.
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            MinigamesStrings.rulesPointer,
-                            style: AppTypography.textTheme.bodySmall?.copyWith(
-                              color: AppColors.creamDim,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _showRules,
-                          // Shrink-wrapped: the padded tap box was 48 tall for a
-                          // 21 px label, and that slack read as empty surface
-                          // between the words and the action band.
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                            minimumSize: const Size(44, 40),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(MinigamesStrings.turnRulesButton),
-                        ),
-                      ],
+                    // The rules live behind this button, the way «السلسلة»,
+                    // «أتوبيس», «مين أنا» and «المزايدة» do it, and it is the
+                    // only place that says pressing early locks the round. It
+                    // used to share its row with a sentence pointing at it, and
+                    // the sentence named the plate the button already names - on
+                    // the shortest card of the four, which needs the line back.
+                    TextButton.icon(
+                      onPressed: _showRules,
+                      // Shrink-wrapped: the padded tap box was 48 tall for a
+                      // 21 px label, and that slack read as empty surface
+                      // between the words and the action band.
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                        minimumSize: const Size(44, 40),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.play_circle_outline_rounded, size: 16),
+                      label: const Text(MinigamesStrings.turnRulesButton),
                     ),
                   ],
                 ),

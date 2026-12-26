@@ -354,11 +354,6 @@ class _WhoScreenState extends State<WhoScreen> with WinnerReporter<WhoScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  MinigamesStrings.rulesPointer,
-                  style: AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.creamDim),
-                ),
-                const SizedBox(height: AppSpacing.md),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton(

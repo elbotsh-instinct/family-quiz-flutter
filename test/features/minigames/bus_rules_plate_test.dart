@@ -29,7 +29,6 @@ void main() {
 
     // The card: the description, where the scoring is, and the control.
     expect(find.text(MinigamesStrings.busDesc), findsOneWidget);
-    expect(find.text(MinigamesStrings.busRulesPointer), findsOneWidget);
     expect(find.text(MinigamesStrings.turnRulesButton), findsOneWidget);
 
     // The paragraph is not on the card any more, matched on its opening words so

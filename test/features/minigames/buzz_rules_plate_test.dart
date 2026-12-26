@@ -42,10 +42,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    // The card: the win condition, the pointer and the control. (The one-line
-    // description lives on the names screen, not here.)
+    // The card: the win condition and the control. There is no sentence
+    // pointing at the control - it is labelled «القواعد», and a pointer beside
+    // it said the same word twice. (The one-line description lives on the names
+    // screen, not here.)
     expect(find.text(MinigamesStrings.buzzRules(game.target)), findsOneWidget);
-    expect(find.text(MinigamesStrings.rulesPointer), findsOneWidget);
     expect(find.text(MinigamesStrings.turnRulesButton), findsOneWidget);
 
     // The hint is not on the card any more, matched on its opening words so the

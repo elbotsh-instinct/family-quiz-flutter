@@ -25,7 +25,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 3000));
 
     expect(find.text(MinigamesStrings.bidDesc), findsOneWidget);
-    expect(find.text(MinigamesStrings.rulesPointer), findsOneWidget);
     expect(find.text(MinigamesStrings.turnRulesButton), findsOneWidget);
 
     // The paragraph is not on the card, matched on its opening words.

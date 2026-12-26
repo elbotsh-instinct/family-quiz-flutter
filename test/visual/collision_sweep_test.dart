@@ -36,8 +36,12 @@ final Map<String, int> kCollisionState = <String, int>{
   'road/ 320 @2.0': 10,
   'road/ 412 @1.3': 1,
   'road/ 412 @2.0': 1,
-  'buzz/ready 320 @1.3': 1,
-  'buzz/ready 320 @2.0': 8,
+  // 1 and 8 before the ready card lost its rules pointer: the line it was
+  // sharing went back to the column, and the card now overlaps 0 at 1.3 and 5
+  // at the cap. What is left is the ready card's own contents lying over the
+  // buzzers, which is the column fix, not this.
+  'buzz/ready 320 @1.3': 0,
+  'buzz/ready 320 @2.0': 5,
   'bid/raised 412 @2.0': 1,
 };
 

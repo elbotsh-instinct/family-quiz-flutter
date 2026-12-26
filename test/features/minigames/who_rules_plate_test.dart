@@ -27,7 +27,6 @@ void main() {
     // The card: his description, which carries the constraint, the pointer and
     // the control.
     expect(find.text(MinigamesStrings.whoDesc), findsOneWidget);
-    expect(find.text(MinigamesStrings.rulesPointer), findsOneWidget);
     expect(find.text(MinigamesStrings.turnRulesButton), findsOneWidget);
 
     // The paragraph is not on the card, matched on its opening words.

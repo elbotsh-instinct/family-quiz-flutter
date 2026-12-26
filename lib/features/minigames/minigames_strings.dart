@@ -251,19 +251,10 @@ abstract final class MinigamesStrings {
   // ---- أتوبيس كومبليت
   static const String busReadyLabel = 'قبل ما تبدأوا';
 
-  /// Points at the rules plate on the ready card. The scoring lives in there, so
-  /// the card says where it is rather than leaving a team to press start without
-  /// knowing a shared answer is worth half.
-  static const String busRulesPointer = 'النقط وقواعد اللعب هناك';
-
-  /// The pointer does not name the plate. The button drawn beside it is already
-  /// «القواعد», and quoting the name inside the sentence made the row read
-  /// «... في «القواعد»  القواعد» - the same word twice, on every ready card in
-  /// the game, at the size every family reads first.
-  ///
-  /// The generic form, for a game whose paragraph carries rules rather than a
-  /// scoreline.
-  static const String rulesPointer = 'قواعد اللعب هناك';
+  // No pointer sentence points at the rules plate. There used to be one, and it
+  // named the plate in guillemets next to the button already labelled «القواعد»,
+  // so every ready card in the game said the same word twice. A button labelled
+  // "the rules" does not need a sentence introducing it.
   static String busRules(List<String> categories) =>
       'هيظهر حرف. كل فريق يكتب على ورقة: ${categories.join('، ')} بالحرف ده. '
       'أول فريق يخلّص يدوس «وقّف». بعدها الفريقين يحكموا: ١٠ للإجابة اللي معاكم '

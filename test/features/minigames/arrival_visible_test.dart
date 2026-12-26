@@ -48,7 +48,11 @@ const Map<String, double> kArrivalExpectation = <String, double>{
   'tf': 54.4,
   'buzz': 32.1,
   'bid': 45.3,
-  'who': 33.2,
+  // 33.2 until the ready card lost its rules pointer, which the deletion of
+  // that sentence took with it: the card that arrives is one line shorter, so
+  // less of the frame moves while it arrives. Re-measured at 18.5 on the card as
+  // it stands, still a moving board and not a teleport.
+  'who': 18.5,
   'chain': 36.1,
   'mara': 56.1,
 };

@@ -439,11 +439,6 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  MinigamesStrings.busRulesPointer,
-                  style: AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.creamDim),
-                ),
-                const SizedBox(height: AppSpacing.md),
                 _toggleRow(game),
                 const SizedBox(height: AppSpacing.sm),
                 Align(
