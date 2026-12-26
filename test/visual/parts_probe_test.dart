@@ -99,8 +99,11 @@ void main() {
           for (int i = 0; i < plates.evaluate().length; i++) {
             parts.add('plate$i=${tester.getSize(plates.at(i)).height.toStringAsFixed(1)}');
           }
+          final BuildContext ctx = tester.element(find.byType(MiniEnterItem).first);
+          final Size mq = MediaQuery.sizeOf(ctx);
           // ignore: avoid_print
-          print('PARTS $id ${size.width.toStringAsFixed(0)} @$scale ${parts.join(' ')}');
+          print('PARTS $id ${size.width.toStringAsFixed(0)} @$scale '
+              'mq=${mq.width.toStringAsFixed(0)}x${mq.height.toStringAsFixed(0)} ${parts.join(' ')}');
         });
       }
     }
