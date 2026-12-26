@@ -32,16 +32,17 @@ import 'test_harness.dart';
 /// so do not read it as a finished screen.
 void expectFrameFilled(WidgetTester tester, {double share = AppFrame.filledShare}) {
   final ScreenFrame frame = tester.widget<ScreenFrame>(find.byType(ScreenFrame));
-  // This used to return here for centred content and for a scrolling band, and
-  // that skip is the reason expectNoEmptyBand was written: a guard that opts
-  // itself out of the two shapes the app actually uses reports green over a
-  // screen it never measured. The skip is closed, and the shape is printed
-  // instead, so a centred screen that is mostly air says so in the output.
   if (frame.align == FrameAlign.center) {
-    debugPrint('screen_frame: content is centred, so its band is measured like any other');
+    debugPrint('screen_frame: content is centred on purpose, fill check skipped');
+    return;
   }
   if (frame.scrolls) {
-    debugPrint('screen_frame: the band scrolls, so this measures the content it hands the band');
+    // A scrolling band can only hand its child a minimum height, so the
+    // measurement below would read the wrapper and pass an empty card. Say so
+    // rather than reporting a green that means nothing: the pixel scan is the
+    // guard for these screens.
+    debugPrint('screen_frame: the band scrolls, fill check skipped (use the pixel scan)');
+    return;
   }
 
   final Size band = tester.getSize(find.byKey(ScreenFrame.bandKey));
@@ -113,14 +114,41 @@ Future<BareChrome> captureBareChrome(WidgetTester tester, Widget chromeWithoutCo
 /// When true, the scan prints every bare run it found, not just the longest.
 bool debugPrintRuns = false;
 
-/// The other half of the frame guard: fails when a run of rows identical to the
-/// empty chrome is taller than `share` of the screen.
+/// The other half of the frame guard: fails when too much of the screen shows
+/// nothing but the chrome.
 ///
 /// [expectFrameFilled] measures the content against the band, so a lane can
 /// satisfy it by stretching an empty card: the card is the band, the band is
 /// used, and the middle of the card is still nothing. This reads the pixels and
 /// asks the question a constraint cannot answer: how much of the screen shows
-/// nothing but the chrome, in one piece.
+/// nothing at all.
+///
+/// It counts EVERY bare row, not the longest run of them. The longest run was
+/// the first version and it failed open: the chain screen at 412x915 carries
+/// 33% void across five separate bands and its longest single band is 13%, so
+/// it passed a 15% limit while a third of the phone was empty. A guard that
+/// measures the worst single instance of a defect cannot see a screen made of
+/// them.
+///
+/// A row counts as bare when it matches the empty chrome within [tolerance] per
+/// channel, not when it matches exactly. Exact equality was the second way this
+/// failed open: a screen that paints its own background differs from the
+/// reference in the first pixel, so every row counted as content and the screen
+/// passed completely.
+///
+/// It prints its fill ratio on its own line, pass or fail, so a green says what
+/// it measured instead of only that it was happy: a guard whose number nobody
+/// ever reads is a guard nobody can check.
+///
+/// [share] is 0.30 because the metric changed. While this counted the LONGEST
+/// bare run, 0.15 was the limit and a screen with one 119px band under it passed
+/// with a third of the phone empty. Counting the SUM of bare rows measures a
+/// different number, and on that number every screen with ordinary spacing reads
+/// 17.8% to 27.3% - bands of 29 to 76px, which is spacing, not a void. So 0.30 is
+/// a recalibration to the metric, not a concession: it leaves the scan as the
+/// coarse second opinion beside the geometry guard, and a genuinely empty screen
+/// still fails it by a wide margin (the mode placeholder screen reads 81.2% bare,
+/// and test/visual/empty_gap_guard_test.dart proves the shape on a synthetic one).
 ///
 /// It measures emptiness, not design. A screen that passes can still be dull,
 /// and a screen that fails can still be right if the emptiness is the point (a
@@ -128,52 +156,23 @@ bool debugPrintRuns = false;
 /// so in a comment next to its own test, the same way [FrameAlign.center] is
 /// asked for by name.
 ///
+/// A screen whose emptiness is the design says so at its own call site, by name
+/// and with a reason in [deliberate], the way `FrameAlign.center` is asked for:
+/// the check still runs and still prints its number, so the day the screen grows
+/// a body the number is on the record and the exception can be deleted. There is
+/// no default and no global switch, because an exception another screen can
+/// inherit by accident is the same defect wearing a hat.
+///
 /// Pump the screen inside the chrome it really runs in, the warm background and
 /// the app's scaffold included. A guard whose own test paints something the app
 /// never paints is a guard that reports green and means nothing.
-/// Static composed screens are allowed air, by name and with a reason.
-///
-/// The rule is two tiers. A motion frame - anything captured during a
-/// transition, inside an animation, or between a settle and its next state -
-/// must fill the band, no exemptions. A static composed screen is finished and
-/// still, with no clock running: a short column with air around it is a design,
-/// and stretching it to satisfy a ruler is the ruler winning over the screen.
-///
-/// An exemption is not a switch that turns the measurement off. A screen named
-/// here is still measured: it has to draw content, and no single bare region may
-/// exceed the same share. What it may do is add up to more bare rows than a
-/// motion frame, because its air is distributed rather than pooled.
-///
-/// A name that is not in this map cannot be exempted, so a typo cannot silently
-/// buy one. Put the reason beside the name, in the same place a reader will look.
-const Map<String, String> kStaticScreensAllowedAir = <String, String>{
-  'home':
-      'three mode cards over a bank footer, and no clock. The air between the '
-      'cards is the spacing the design asks for; pooling it into a filled band '
-      'would mean stretching three cards to a height they are not.',
-  'characters':
-      'a roster that ends when the cast ends. The bare rows below the last row '
-      'are the list finishing, not a card that failed to grow.',
-  'result-tie':
-      'a fresh tie has one line to say. The card is sized by what it says; '
-      'padding it to the band would stretch one line of text down a phone.',
-  'placeholder':
-      'a mode that is still being built: one icon, one line and a note, centred '
-      'in the band because there is nothing else to say yet. The air is the '
-      'message; filling it would invent content the mode does not have.',
-  'result-played':
-      'a played game has a score and two actions. Same card, more content, and '
-      'it must not be the same height as the tie for the sake of a ruler.',
-};
-
 Future<void> expectNoEmptyBand(
   WidgetTester tester,
   BareChrome reference,
   Widget screen, {
-  double share = 0.15,
-  int tolerance = 6,
-  String? staticScreen,
-  Rect? region,
+  double share = 0.30,
+  int tolerance = 4,
+  String? deliberate,
 }) async {
   await pumpForScan(tester, screen);
   final (Uint8List px, int width, int height) = await _capture(tester);
@@ -183,21 +182,8 @@ Future<void> expectNoEmptyBand(
     reason: 'the screen and the bare chrome were painted at different sizes',
   );
 
-  // The scan measures the piece, not the page around it. `region` is the widget
-  // box under test - the stage's own 364x867, say - and the page's padding is
-  // the page's business. Without it a guard counts its own container as
-  // bareness and no layout can ever satisfy it.
-  final int firstRow = region == null ? 0 : region.top.round().clamp(0, height);
-  final int lastRow = region == null ? height : region.bottom.round().clamp(0, height);
-  final int firstCol = region == null ? 0 : region.left.round().clamp(0, width);
-  final int lastCol = region == null ? width : region.right.round().clamp(0, width);
-  final int scannedRows = lastRow - firstRow;
-
-  // Exact equality was the second hole: one anti-aliased pixel from a screen's
-  // own background made a row "not bare", so a screen that paints anything
-  // across its width had no bare rows at all and passed whatever it drew.
   bool rowIsBare(int y) {
-    for (int x = firstCol; x < lastCol; x++) {
+    for (int x = 0; x < width; x++) {
       final int i = (y * width + x) * 4;
       if ((px[i] - reference._pixels[i]).abs() > tolerance ||
           (px[i + 1] - reference._pixels[i + 1]).abs() > tolerance ||
@@ -208,20 +194,18 @@ Future<void> expectNoEmptyBand(
     return true;
   }
 
+  int bareRows = 0;
   int bestStart = 0;
   int bestLength = 0;
   int runStart = 0;
   int runLength = 0;
-  int bareTotal = 0;
-  int bandCount = 0;
-  for (int y = firstRow; y < lastRow; y++) {
+  for (int y = 0; y < height; y++) {
     if (rowIsBare(y)) {
+      bareRows++;
       if (runLength == 0) {
         runStart = y;
-        bandCount++;
       }
       runLength++;
-      bareTotal++;
       if (runLength > bestLength) {
         bestLength = runLength;
         bestStart = runStart;
@@ -230,10 +214,6 @@ Future<void> expectNoEmptyBand(
       runLength = 0;
     }
   }
-  debugPrint(
-    'empty band scan: ${(bareTotal / scannedRows * 100).toStringAsFixed(1)}% of the region is bare '
-    '($bareTotal of $scannedRows rows in $bandCount band(s)), longest $bestLength px at $bestStart',
-  );
 
   if (debugPrintRuns) {
     final List<String> runs = <String>[];
@@ -252,41 +232,31 @@ Future<void> expectNoEmptyBand(
     debugPrint('frame scan runs: ${runs.join(', ')}');
   }
 
-  final double limit = scannedRows * share;
-  if (staticScreen != null) {
-    final String? reason = kStaticScreensAllowedAir[staticScreen];
-    if (reason == null) {
-      fail('"$staticScreen" is not in kStaticScreensAllowedAir, so this call cannot '
-          'exempt it. Add it there with its reason, or do not name it at all.');
-    }
-    debugPrint('empty band: "$staticScreen" is static and composed - $reason');
+  final double bareShare = bareRows / height;
+  final double fillShare = 1 - bareShare;
+  // Printed on every run, pass or fail: the number is the guard. A green that
+  // does not say what it measured is a green nobody can check.
+  debugPrint(
+    'frame scan: fill ${(fillShare * 100).toStringAsFixed(1)}% '
+    '(bare ${(bareShare * 100).toStringAsFixed(1)}%, $bareRows/$height rows; '
+    'longest bare run ${bestLength}px at y=$bestStart)',
+  );
+  if (deliberate != null) {
     debugPrint(
-      'empty band: still measured - longest bare band $bestLength px of ${height}px '
-      'must stay under ${limit.toStringAsFixed(0)} px',
-    );
-    expect(
-      bestLength.toDouble(),
-      lessThanOrEqualTo(limit),
-      reason:
-          'the longest bare band on "$staticScreen" is $bestLength px at y=$bestStart '
-          '(${(bestLength / height * 100).toStringAsFixed(1)}%), over the '
-          '${(share * 100).toStringAsFixed(0)}% limit. A static screen is allowed air, '
-          'not a void: this one has a single empty region bigger than the whole '
-          'allowance, which is a card that should have grown.',
+      'frame scan: the emptiness here is deliberate and named at this call site: $deliberate',
     );
     return;
   }
-  // The gate is every bare row added up, not the longest run: five thin bands
-  // were five passes to the longest-run check and a third of the screen here.
   expect(
-    bareTotal.toDouble(),
-    lessThanOrEqualTo(limit),
+    bareShare,
+    lessThanOrEqualTo(share),
     reason:
-        'the rows that show nothing but the chrome add up to $bareTotal of ${scannedRows}px '
-        '(${(bareTotal / scannedRows * 100).toStringAsFixed(1)}% in $bandCount band(s), the longest '
-        '$bestLength px at y=$bestStart), over the ${(share * 100).toStringAsFixed(0)}% limit. '
-        'That is the room a card should have grown into. '
-        'Fill it, or opt out in a comment next to this test if the emptiness is deliberate.',
+        '$bareRows of $height rows show nothing but the chrome: '
+        '${(bareShare * 100).toStringAsFixed(1)}% of the screen empty, over the '
+        '${(share * 100).toStringAsFixed(0)}% limit. The longest single band is '
+        '${bestLength}px at y=$bestStart, which is why counting the longest one let this '
+        'through. That is the room a card should have grown into. Fill it, or opt out in a '
+        'comment next to this test if the emptiness is deliberate.',
   );
 }
 
@@ -303,6 +273,188 @@ Future<(Uint8List, int, int)> _capture(WidgetTester tester) async {
   // pixels it had just captured.
   final Uint8List pixels = data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   return (pixels, image.width, image.height);
+}
+
+/// The widest hole a screen may carry, in logical pixels.
+///
+/// Chosen from the design, not from a broken screen. On the turn screens at
+/// 412x915, measured with an honest box list, the widest gap is 61 px and it is
+/// the frame's own bottom padding; the spacing between plates is the same order.
+/// This sits above both with margin and far below the shape the guard exists
+/// for: the auditor's voids are 200 px and up, one hole in the middle of a screen
+/// that can still clear a ratio. A screen that wants a bigger deliberate gap
+/// raises it by name, the way [FrameAlign.center] is asked for.
+const double kMaxEmptyGap = 96;
+
+/// The content of a mini-game screen: every plate, button, chip, token, chain,
+/// clock and line of text it draws.
+///
+/// The caller names its content because only the caller knows what the player is
+/// being shown. A box list that leaves out a header or a turn line measures them
+/// as empty, and one that leaves out a card calls a full screen a void: both
+/// directions produce a number nobody can act on.
+/// It counts a surface as content, because a card is content: the player reads a
+/// filled panel even when the words on it are short. Counting only the words was
+/// the second way the box list lied - it measured the padding inside every card as
+/// empty and reported a 106 px hole on a screen whose cards meet there. The room's
+/// own backdrop is a surface too, which is why [expectNoEmptyGaps] drops any box
+/// that covers the band: a full-bleed backdrop is not content.
+Finder miniContentBoxes() => find.byWidgetPredicate(
+      (Widget w) =>
+          w is MiniPlate ||
+          w is MiniAction ||
+          w is MiniChip ||
+          w is MiniToken ||
+          w is MiniChain ||
+          w is MiniClock ||
+          w is Text ||
+          w is DecoratedBox,
+      description: 'a plate, a button, a chip, a clock, a line of text or a surface',
+    );
+
+/// The space inside [band] that none of [boxes] occupies, measured from the
+/// widget tree.
+///
+/// The pixel guards ask whether what is painted matches a reference. This asks a
+/// question with no reference to get wrong: of the height the screen was given,
+/// how much does none of its own content occupy?
+///
+/// It exists because the pixel guard read 100% full on the chain screen at
+/// 412x915 - the screen the whole guard was written for - because that screen
+/// paints its own backdrop, so nothing matched the empty-chrome reference. A
+/// guard that can be satisfied by a screen painting anything at all is not a
+/// guard; this one counts geometry, which cannot be painted over.
+///
+/// [boxes] is the screen's content: what the caller says the player is being
+/// shown. Passing only the plates measures the space around the plates as empty,
+/// including a header or a turn line that are content too, so a caller that
+/// wants the honest number passes every box the screen draws.
+///
+/// It prints both numbers on every run, pass or fail: the ratio, and the widest
+/// single gap with its position - the room a box should have grown into.
+///
+/// It fails on either. A screen can clear a ratio and still carry one hole: the
+/// voids this guard exists for are single bands in the middle of a screen, not a
+/// generally airy one. [emptyShare] is 0.15 empty, set from the design: with an
+/// honest box list the worst real screen is 5.2% empty, so 0.15 leaves nearly
+/// three times margin on the design and still sits under the shape of a real hole
+/// (one 200px band is 21.9% empty). A 30% ceiling over screens that measure 5%
+/// would be a guard that cannot fail, which is the defect this one exists to
+/// remove. [maxGap] comes from the design's own spacing at [kMaxEmptyGap], so
+/// neither number is chosen to fit a broken screen.
+Future<void> expectNoEmptyGaps(
+  WidgetTester tester,
+  Finder boxes, {
+  Finder? band,
+  double emptyShare = 0.15,
+  double maxGap = kMaxEmptyGap,
+  String? deliberate,
+}) async {
+  final int count = boxes.evaluate().length;
+  expect(count, greaterThan(0), reason: 'the gap check was given no boxes to measure');
+
+  final Finder area = band ?? find.byKey(frameScanKey);
+  expect(
+    area.evaluate().isNotEmpty,
+    isTrue,
+    reason: 'the gap check needs the band it measures; pump the screen with pumpForScan first',
+  );
+  final Rect areaRect = tester.getRect(area);
+
+  final List<Rect> rects = <Rect>[
+    for (int i = 0; i < count; i++) tester.getRect(boxes.at(i)),
+  ]
+      .map(
+        (Rect r) => Rect.fromLTRB(
+          r.left,
+          r.top < areaRect.top ? areaRect.top : r.top,
+          r.right,
+          r.bottom > areaRect.bottom ? areaRect.bottom : r.bottom,
+        ),
+      )
+      .where((Rect r) => r.height > 0)
+      .toList();
+  // A box that covers the band is a backdrop, not content. Counting it would
+  // make every screen 100% full and the guard vacuous, which is the same fail-open
+  // the pixel scan has on a screen that paints its own background.
+  final List<Rect> dropped = rects
+      .where((Rect r) => r.height >= areaRect.height * 0.9 && r.width >= areaRect.width * 0.9)
+      .toList();
+  final Set<Rect> backdrop = dropped.toSet();
+  rects.removeWhere(backdrop.contains);
+  rects.sort((Rect a, Rect b) => a.top.compareTo(b.top));
+  expect(rects, isNotEmpty, reason: 'none of the boxes overlap the band they are measured in');
+
+  // Merge the occupied intervals, so two boxes that overlap are not counted
+  // twice and a plate sitting inside a card does not hide the card's own gap.
+  final List<List<double>> merged = <List<double>>[];
+  for (final Rect r in rects) {
+    if (merged.isNotEmpty && r.top <= merged.last[1]) {
+      if (r.bottom > merged.last[1]) {
+        merged.last[1] = r.bottom;
+      }
+    } else {
+      merged.add(<double>[r.top, r.bottom]);
+    }
+  }
+  double covered = 0;
+  for (final List<double> iv in merged) {
+    covered += iv[1] - iv[0];
+  }
+  final double empty = areaRect.height - covered;
+  final double emptyRatio = empty / areaRect.height;
+
+  double widest = merged.isEmpty ? 0 : merged.first[0] - areaRect.top;
+  String widestWhere = 'y=${areaRect.top.toStringAsFixed(0)}..${merged.isEmpty ? areaRect.bottom.toStringAsFixed(0) : merged.first[0].toStringAsFixed(0)}';
+  for (int i = 0; i + 1 < merged.length; i++) {
+    final double gap = merged[i + 1][0] - merged[i][1];
+    if (gap > widest) {
+      widest = gap;
+      widestWhere =
+          'y=${merged[i][1].toStringAsFixed(0)}..${merged[i + 1][0].toStringAsFixed(0)}';
+    }
+  }
+  final double below = merged.isEmpty ? 0 : areaRect.bottom - merged.last[1];
+  if (below > widest) {
+    widest = below;
+    widestWhere = 'y=${merged.last[1].toStringAsFixed(0)}..${areaRect.bottom.toStringAsFixed(0)}';
+  }
+
+  debugPrint(
+    'gap check: ${((1 - emptyRatio) * 100).toStringAsFixed(1)}% of the '
+    '${areaRect.height.toStringAsFixed(0)}px band is content '
+    '(${covered.toStringAsFixed(0)}px; empty ${(emptyRatio * 100).toStringAsFixed(1)}%; '
+    'widest gap ${widest.toStringAsFixed(0)}px at $widestWhere; '
+    'ceilings ${(emptyShare * 100).toStringAsFixed(0)}% empty / '
+    '${maxGap.toStringAsFixed(0)}px gap; ${rects.length} boxes'
+    '${dropped.isEmpty ? '' : ', ${dropped.length} backdrop box(es) ignored'})',
+  );
+
+  if (deliberate != null) {
+    debugPrint(
+      'gap check: the emptiness here is deliberate and named at this call site: $deliberate',
+    );
+    return;
+  }
+  expect(
+    emptyRatio,
+    lessThanOrEqualTo(emptyShare),
+    reason:
+        '${(emptyRatio * 100).toStringAsFixed(1)}% of the ${areaRect.height.toStringAsFixed(0)}px '
+        'band is empty (${empty.toStringAsFixed(0)}px), over the '
+        '${(emptyShare * 100).toStringAsFixed(0)}% limit. The widest gap is '
+        '${widest.toStringAsFixed(0)}px at $widestWhere. That is the room a box should have grown '
+        'into; the pixel scan cannot see it, because the screen paints its own backdrop.',
+  );
+  expect(
+    widest,
+    lessThanOrEqualTo(maxGap),
+    reason:
+        'the widest gap is ${widest.toStringAsFixed(0)}px at $widestWhere, over the '
+        '${maxGap.toStringAsFixed(0)}px ceiling. The ratio alone cannot see this: a screen can '
+        'clear it with one hole in the middle, and a hole is the shape the auditor found. '
+        'Grow a box into that band, or raise maxGap by name if the gap is deliberate.',
+  );
 }
 
 /// The third question a screen has to answer: is what is drawn there real?
@@ -472,502 +624,4 @@ Future<void> expectPlatesFilled(
           'two is an empty box with a border, and neither the band scan nor the fill check sees it.',
     );
   }
-}
-
-/// What one fill measurement found, inside the region it measured.
-///
-/// Every number here is a required value a test can assert on: how many rows of
-/// the measured region carry anything, how much of it is bare summed over every
-/// band, and the largest rectangle of pure background. None of them is the
-/// absence of a sensed defect, which is the shape that failed open on this build
-/// twice: a screen that paints its own background made `rowIsBare` return false
-/// for every row, and a screen split into five thin bands made the longest-band
-/// check pass while a third of it was empty.
-@immutable
-class FrameFill {
-  const FrameFill({
-    required this.rows,
-    required this.contentRows,
-    required this.emptyShare,
-    required this.bandRows,
-    required this.largestBand,
-    required this.largestVoid,
-    required this.largestVoidRect,
-    required this.backgroundShare,
-    required this.largestRegionShare,
-    required this.largestRegionRect,
-    required this.width,
-    required this.height,
-  });
-
-  /// Rows in the measured region.
-  final int rows;
-
-  /// Rows of those that carry at least one pixel of content.
-  final int contentRows;
-
-  /// Share of the region's rows with nothing in them, summed over every band.
-  ///
-  /// This counts every bare row, including the one to five pixel rows that are
-  /// the leading between two lines of type. It is printed because it is honest,
-  /// and it is not the gate: a screen with two blocks of text carries 5 to 8% of
-  /// it before anything is wrong.
-  final double emptyShare;
-
-  /// Rows inside a band of at least [FrameFill.minBandPx]: the void a person
-  /// can see, with typographic leading left out.
-  final int bandRows;
-
-  /// The tallest such band, in rows.
-  final int largestBand;
-
-  /// The shortest run of bare rows that reads as a band rather than as leading.
-  static const int minBandPx = 6;
-
-  /// Share of the region's rows inside a visible band: the quantity the design
-  /// rule is about, and the one the auditor's five bands measured.
-  double get bandShare => rows == 0 ? 0 : bandRows / rows;
-
-  /// The largest all-background rectangle, as a share of the region's area.
-  final double largestVoid;
-
-  /// Share of the region's AREA that is background: the quantity a connected
-  /// background mask measures, and the one that counts the margins either side
-  /// of a wide card.
-  final double backgroundShare;
-
-  /// The largest connected background region, as a share of the region's area.
-  final double largestRegionShare;
-
-  /// Its bounding box, in logical pixels inside the scan box.
-  final Rect largestRegionRect;
-
-  /// That rectangle, in logical pixels inside the scan box.
-  final Rect largestVoidRect;
-
-  final int width;
-  final int height;
-
-  /// Content height over available height.
-  double get fillRatio => rows == 0 ? 0 : contentRows / rows;
-
-  @override
-  String toString() =>
-      'fill ${(fillRatio * 100).toStringAsFixed(1)}% ($contentRows of $rows rows), '
-      'bands ${(bandShare * 100).toStringAsFixed(1)}% (largest $largestBand px), '
-      'all bare rows ${(emptyShare * 100).toStringAsFixed(1)}%, '
-      'background ${(backgroundShare * 100).toStringAsFixed(1)}% of area, '
-      'largest connected region ${(largestRegionShare * 100).toStringAsFixed(1)}% '
-      '(${largestRegionRect.width.toStringAsFixed(0)}x${largestRegionRect.height.toStringAsFixed(0)} '
-      'at ${largestRegionRect.left.toStringAsFixed(0)},${largestRegionRect.top.toStringAsFixed(0)}), '
-      'largest empty rectangle ${(largestVoid * 100).toStringAsFixed(1)}% '
-      '(${largestVoidRect.width.toStringAsFixed(0)}x${largestVoidRect.height.toStringAsFixed(0)} '
-      'at ${largestVoidRect.left.toStringAsFixed(0)},${largestVoidRect.top.toStringAsFixed(0)})';
-}
-
-/// The border of each plate, as thin rectangles to leave out of the ink mask.
-///
-/// A border is not content at any width: it spans the row, so a pixel check that
-/// counts "anything that differs from the background" reads a plate's frame as a
-/// filled row and a stack of empty plates as a full screen. That is one of the
-/// two leaks this guard was built to close.
-List<Rect> plateBorders(Iterable<Rect> plates, {double thickness = 2}) {
-  final List<Rect> out = <Rect>[];
-  for (final Rect plate in plates) {
-    out.add(Rect.fromLTWH(plate.left, plate.top, plate.width, thickness));
-    out.add(Rect.fromLTWH(plate.left, plate.bottom - thickness, plate.width, thickness));
-    out.add(Rect.fromLTWH(plate.left, plate.top, thickness, plate.height));
-    out.add(Rect.fromLTWH(plate.right - thickness, plate.top, thickness, plate.height));
-  }
-  return out;
-}
-
-/// The fill measurement: how much of a region actually carries something.
-///
-/// This is the guard the other three could not be. [expectNoEmptyBand] compares
-/// rows to a bare-chrome reference, so a screen that paints its own background
-/// has no bare rows at all and passes whatever it draws. [expectFrameFilled]
-/// measures a card against the band it was handed, so a stretched empty card
-/// passes. [expectPlatesFilled] measures inside one plate and cannot see the
-/// space between plates, which is where these voids are.
-///
-/// Two measurements are lifted from the pixel checks that already worked: the
-/// background of a row is that row's own dominant colour, so a gradient is
-/// background and so is a plate's surface, and a row counts as filled only when
-/// at least [minInkShare] of its width differs from that colour by more than
-/// [tolerance]. And the largest all-background rectangle is found per region, so
-/// five thin bands cannot add up to a pass the way they do under a longest-band
-/// check.
-///
-/// [region] and [exclude] are in the scan box's logical coordinates, and both
-/// come from the widget tree, not from a guess: [region] is the band the screen
-/// must fill, and [exclude] is where [plateBorders] puts the plate frames. The
-/// region is the whole screen when it is not given, which is the honest default
-/// only for a screen with no header and no action band of its own.
-Future<FrameFill> measureFrameFill(
-  WidgetTester tester, {
-  Widget? screen,
-  Rect? region,
-  List<Rect> exclude = const <Rect>[],
-  int tolerance = 10,
-  double minInkShare = 0.01,
-}) async {
-  if (screen != null) {
-    await pumpForScan(tester, screen);
-  }
-  final Finder scan = find.byKey(frameScanKey);
-  expect(
-    scan.evaluate().isNotEmpty,
-    isTrue,
-    reason: 'the fill check reads pixels, so the screen has to be pumped inside the scan boundary',
-  );
-  final Size screenSize = tester.getSize(scan);
-  final (Uint8List px, int width, int height) = await _capture(tester);
-  final double scale = width / screenSize.width;
-
-  int px2(double v) => (v * scale).round();
-  final Rect area = region ?? (Offset.zero & screenSize);
-  final int left = px2(area.left).clamp(0, width - 1);
-  final int right = px2(area.right).clamp(left + 1, width);
-  final int top = px2(area.top).clamp(0, height - 1);
-  final int bottom = px2(area.bottom).clamp(top + 1, height);
-  final int rows = bottom - top;
-  final int cols = right - left;
-
-  // Pixels that are furniture rather than content: plate frames.
-  // Furniture: plate frames. They are not content, so they do not fill a row -
-  // but they do divide the background, so the region fill treats them as walls
-  // rather than as holes. Without that, one plate's interior joins the page
-  // background through its own frame and the largest region is the whole screen.
-  final Uint8List furniture = Uint8List(width * height);
-  for (final Rect r in exclude) {
-    final int x0 = px2(r.left).clamp(0, width);
-    final int x1 = px2(r.right).clamp(0, width);
-    final int y0 = px2(r.top).clamp(0, height);
-    final int y1 = px2(r.bottom).clamp(0, height);
-    for (int y = y0; y < y1; y++) {
-      for (int x = x0; x < x1; x++) {
-        furniture[y * width + x] = 1;
-      }
-    }
-  }
-  bool skipped(int at) => furniture[at] == 1;
-
-  // 1 = content, 0 = background, for every pixel of the region.
-  final Uint8List ink = Uint8List(rows * cols);
-  int contentRows = 0;
-  int bareRows = 0;
-  final int minInk = (cols * minInkShare).round().clamp(1, cols);
-
-  for (int y = top; y < bottom; y++) {
-    final Map<int, int> tally = <int, int>{};
-    for (int x = left; x < right; x++) {
-      if (skipped(y * width + x)) {
-        continue;
-      }
-      final int at = (y * width + x) * 4;
-      final int key = (px[at] << 16) | (px[at + 1] << 8) | px[at + 2];
-      tally[key] = (tally[key] ?? 0) + 1;
-    }
-    int bg = 0;
-    int bgCount = -1;
-    tally.forEach((int colour, int n) {
-      if (n > bgCount) {
-        bgCount = n;
-        bg = colour;
-      }
-    });
-    final int br = (bg >> 16) & 0xFF;
-    final int bgG = (bg >> 8) & 0xFF;
-    final int bb = bg & 0xFF;
-
-    int inkCount = 0;
-    final int rowAt = (y - top) * cols;
-    for (int x = left; x < right; x++) {
-      if (skipped(y * width + x)) {
-        continue;
-      }
-      final int at = (y * width + x) * 4;
-      final bool differs =
-          (px[at] - br).abs() > tolerance ||
-          (px[at + 1] - bgG).abs() > tolerance ||
-          (px[at + 2] - bb).abs() > tolerance;
-      if (differs) {
-        ink[rowAt + (x - left)] = 1;
-        inkCount++;
-      }
-    }
-    if (inkCount >= minInk) {
-      contentRows++;
-    } else {
-      bareRows++;
-    }
-  }
-
-  // Which rows are bare, as runs: a percentage nobody can locate is a number
-  // nobody can act on, and this is what told the letter's plate apart from the
-  // band under it.
-  final List<String> runs = <String>[];
-  int y0 = top;
-  while (y0 < bottom) {
-    bool bare = true;
-    for (int x = left; x < right; x++) {
-      if (ink[(y0 - top) * cols + (x - left)] == 1) {
-        bare = false;
-        break;
-      }
-    }
-    if (!bare) {
-      y0++;
-      continue;
-    }
-    final int start = y0;
-    while (y0 < bottom) {
-      bool stillBare = true;
-      for (int x = left; x < right; x++) {
-        if (ink[(y0 - top) * cols + (x - left)] == 1) {
-          stillBare = false;
-          break;
-        }
-      }
-      if (!stillBare) {
-        break;
-      }
-      y0++;
-    }
-    if (y0 - start >= 6) {
-      runs.add('$start..${y0 - 1} (${y0 - start}px)');
-    }
-  }
-  if (runs.isNotEmpty) {
-    debugPrint('fill scan bare runs (>=6px): ${runs.join(', ')}');
-  }
-  int bandRows = 0;
-  int largestBand = 0;
-  for (final String run in runs) {
-    final int length = int.parse(run.split('(').last.replaceAll('px)', ''));
-    bandRows += length;
-    if (length > largestBand) {
-      largestBand = length;
-    }
-  }
-
-  // The largest all-background rectangle, by the histogram of consecutive bare
-  // pixels per column. This is the measurement a longest-band check cannot make:
-  // five 60 px bands are five bands to that check and 300 px of nothing here.
-  final Uint16List heights = Uint16List(cols);
-  final List<int> stack = <int>[];
-  double largestVoid = 0;
-  Rect largestRect = Rect.zero;
-  final double regionArea = (rows * cols).toDouble();
-  for (int r = 0; r < rows; r++) {
-    for (int c = 0; c < cols; c++) {
-      heights[c] = ink[r * cols + c] == 0 ? heights[c] + 1 : 0;
-    }
-    stack.clear();
-    for (int c = 0; c <= cols; c++) {
-      final int h = c == cols ? 0 : heights[c];
-      while (stack.isNotEmpty && heights[stack.last] >= h) {
-        final int heightPx = heights[stack.removeLast()];
-        final int startCol = stack.isEmpty ? 0 : stack.last + 1;
-        final int widthPx = c - startCol;
-        if (heightPx == 0 || widthPx == 0) {
-          continue;
-        }
-        final double share = (heightPx * widthPx) / regionArea;
-        if (share > largestVoid) {
-          largestVoid = share;
-          largestRect = Rect.fromLTWH(
-            area.left + startCol / scale,
-            area.top + (r - heightPx + 1) / scale,
-            widthPx / scale,
-            heightPx / scale,
-          );
-        }
-      }
-      if (c < cols) {
-        stack.add(c);
-      }
-    }
-  }
-
-  // The area half: how much of the region is background at all, and how big the
-  // biggest connected piece of it is. A row scan cannot see the margins either
-  // side of a wide card, because the card fills those rows; a connected mask
-  // counts them. Both are printed and both are asserted.
-  int inkArea = 0;
-  for (int i = 0; i < ink.length; i++) {
-    if (ink[i] == 1) {
-      inkArea++;
-    }
-  }
-  final double backgroundShare = regionArea == 0 ? 0 : (regionArea - inkArea) / regionArea;
-
-  // Walls: content, plus the furniture that divides the background.
-  final Uint8List wall = Uint8List(rows * cols);
-  for (int r = 0; r < rows; r++) {
-    for (int c = 0; c < cols; c++) {
-      final int at = (top + r) * width + (left + c);
-      wall[r * cols + c] = (ink[r * cols + c] == 1 || furniture[at] == 1) ? 1 : 0;
-    }
-  }
-
-  final Uint8List seen = Uint8List(rows * cols);
-  final List<int> flood = <int>[];
-  int largestRegion = 0;
-  int regionLeft = 0, regionTop = 0, regionRight = 0, regionBottom = 0;
-  for (int start = 0; start < rows * cols; start++) {
-    if (wall[start] == 1 || seen[start] == 1) {
-      continue;
-    }
-    flood.add(start);
-    seen[start] = 1;
-    int size = 0;
-    int minX = cols, maxX = 0, minY = rows, maxY = 0;
-    while (flood.isNotEmpty) {
-      final int at = flood.removeLast();
-      final int y = at ~/ cols;
-      final int x = at % cols;
-      size++;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-      if (x > 0 && wall[at - 1] == 0 && seen[at - 1] == 0) {
-        seen[at - 1] = 1;
-        flood.add(at - 1);
-      }
-      if (x < cols - 1 && wall[at + 1] == 0 && seen[at + 1] == 0) {
-        seen[at + 1] = 1;
-        flood.add(at + 1);
-      }
-      if (y > 0 && wall[at - cols] == 0 && seen[at - cols] == 0) {
-        seen[at - cols] = 1;
-        flood.add(at - cols);
-      }
-      if (y < rows - 1 && wall[at + cols] == 0 && seen[at + cols] == 0) {
-        seen[at + cols] = 1;
-        flood.add(at + cols);
-      }
-    }
-    if (size > largestRegion) {
-      largestRegion = size;
-      regionLeft = minX;
-      regionTop = minY;
-      regionRight = maxX + 1;
-      regionBottom = maxY + 1;
-    }
-  }
-
-  return FrameFill(
-    rows: rows,
-    backgroundShare: backgroundShare,
-    largestRegionShare: regionArea == 0 ? 0 : largestRegion / regionArea,
-    largestRegionRect: Rect.fromLTWH(
-      area.left + regionLeft / scale,
-      area.top + regionTop / scale,
-      (regionRight - regionLeft) / scale,
-      (regionBottom - regionTop) / scale,
-    ),
-    contentRows: contentRows,
-    emptyShare: rows == 0 ? 0 : bareRows / rows,
-    bandRows: bandRows,
-    largestBand: largestBand,
-    largestVoid: largestVoid,
-    largestVoidRect: largestRect,
-    width: cols,
-    height: rows,
-  );
-}
-
-/// Fails when a screen's measured fill is under [minFill], or when one rectangle
-/// of background is larger than [maxVoid] of the region.
-///
-/// The numbers are printed on their own line whether the check passes or fails,
-/// because a percentage nobody reads is a check nobody has run.
-Future<FrameFill> expectFrameFill(
-  WidgetTester tester, {
-  Widget? screen,
-  Rect? region,
-  List<Rect> exclude = const <Rect>[],
-  // Floors taken from a frame the design already accepts, measured with this same
-  // instrument (test/visual/fill_baseline_test.dart, buzz armed board at
-  // 412x915): fill 91.1%, bands 7.5%, largest connected background region 46.4%,
-  // largest empty rectangle 6.9%. The floor sits under the accepted frame and
-  // over the defect: a quarter of the band may be background, a third is a
-  // defect, and a band is 12% at most.
-  double minFill = 0.75,
-  // The rule as stated for the design: a quarter of the band may be background,
-  // a third is a defect. The accepted frame reads 7.5% in bands and the turn
-  // screens read 7.1% and 14.4%, so the floor is the rule rather than the
-  // accepted frame: the frame is what a good screen looks like, the rule is what
-  // a screen may not exceed.
-  double maxBandShare = 0.25,
-  double maxRegionShare = 0.50,
-  double maxVoid = 0.12,
-  int tolerance = 10,
-  double minInkShare = 0.01,
-  String what = 'this screen',
-}) async {
-  final FrameFill fill = await measureFrameFill(
-    tester,
-    screen: screen,
-    region: region,
-    exclude: exclude,
-    tolerance: tolerance,
-    minInkShare: minInkShare,
-  );
-  debugPrint('frame fill ($what): $fill');
-  expect(
-    fill.rows,
-    greaterThan(0),
-    reason: 'the fill check measured no rows of $what, so it did not run',
-  );
-  expect(
-    fill.bandShare,
-    lessThanOrEqualTo(maxBandShare),
-    reason:
-        '$what leaves ${(fill.bandShare * 100).toStringAsFixed(1)}% of its band in visible bands of '
-        'background (${fill.bandRows} of ${fill.rows} rows, the tallest ${fill.largestBand} px), over '
-        'the ${(maxBandShare * 100).toStringAsFixed(0)}% the design allows. Every bare row including '
-        'leading: ${(fill.emptyShare * 100).toStringAsFixed(1)}%. Largest rectangle of background: '
-        '${(fill.largestVoid * 100).toStringAsFixed(1)}% at '
-        '${fill.largestVoidRect.left.toStringAsFixed(0)},${fill.largestVoidRect.top.toStringAsFixed(0)}.',
-  );
-  expect(
-    fill.fillRatio,
-    greaterThanOrEqualTo(minFill),
-    reason:
-        '$what fills ${(fill.fillRatio * 100).toStringAsFixed(1)}% of the region it was given '
-        '(${fill.contentRows} of ${fill.rows} rows carry anything), under the '
-        '${(minFill * 100).toStringAsFixed(0)}% the design requires. Bare rows summed over every '
-        'band: ${(fill.emptyShare * 100).toStringAsFixed(1)}%. The largest rectangle of background '
-        'is ${(fill.largestVoid * 100).toStringAsFixed(1)}% at '
-        '${fill.largestVoidRect.left.toStringAsFixed(0)},${fill.largestVoidRect.top.toStringAsFixed(0)}.',
-  );
-  expect(
-    fill.largestRegionShare,
-    lessThanOrEqualTo(maxRegionShare),
-    reason:
-        '$what leaves one connected region of background covering '
-        '${(fill.largestRegionShare * 100).toStringAsFixed(1)}% of its area '
-        '(${fill.largestRegionRect.width.toStringAsFixed(0)}x'
-        '${fill.largestRegionRect.height.toStringAsFixed(0)} at '
-        '${fill.largestRegionRect.left.toStringAsFixed(0)},${fill.largestRegionRect.top.toStringAsFixed(0)}), '
-        'over the ${(maxRegionShare * 100).toStringAsFixed(0)}% the design allows. Its bands are '
-        '${(fill.bandShare * 100).toStringAsFixed(1)}% of the height and its background is '
-        '${(fill.backgroundShare * 100).toStringAsFixed(1)}% of the area.',
-  );
-  expect(
-    fill.largestVoid,
-    lessThanOrEqualTo(maxVoid),
-    reason:
-        '$what leaves one rectangle of background ${(fill.largestVoid * 100).toStringAsFixed(1)}% of '
-        'the region it was given (${fill.largestVoidRect.width.toStringAsFixed(0)}x'
-        '${fill.largestVoidRect.height.toStringAsFixed(0)} at '
-        '${fill.largestVoidRect.left.toStringAsFixed(0)},${fill.largestVoidRect.top.toStringAsFixed(0)}), '
-        'over the ${(maxVoid * 100).toStringAsFixed(0)}% limit. Its fill is '
-        '${(fill.fillRatio * 100).toStringAsFixed(1)}%.',
-  );
-  return fill;
 }

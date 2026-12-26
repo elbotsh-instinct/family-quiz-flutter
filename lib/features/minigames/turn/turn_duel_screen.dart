@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
@@ -18,6 +19,7 @@ import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TurnDuelScreen extends StatefulWidget {
@@ -25,12 +27,17 @@ class TurnDuelScreen extends StatefulWidget {
     super.key,
     required this.kind,
     required this.onExit,
+    this.onWinner,
     this.game,
     this.seatStore,
   });
 
   final TurnDuelKind kind;
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A round handed in by a test, so a golden can be captured in a chosen state.
   final TurnDuelGame? game;
@@ -43,7 +50,10 @@ class TurnDuelScreen extends StatefulWidget {
   State<TurnDuelScreen> createState() => _TurnDuelScreenState();
 }
 
-class _TurnDuelScreenState extends State<TurnDuelScreen> {
+class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<TurnDuelScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   /// This game's corner, from the theme it is already inside. The file serves
   /// two games whose shape languages are far apart (a cloth table at 28 and a
   /// metal rail at 4), so a literal here is wrong for one of them whatever value
@@ -70,9 +80,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   /// The two seats the family picked, so the tokens wear the characters they
   /// chose rather than a fixed pair.
   Future<void> _loadCast() async {
-    final List<CharacterId> cast = await readSeatCast(
-      widget.seatStore ?? FileSeatStore(),
-    );
+    final List<CharacterId> cast = await readSeatCast(widget.seatStore ?? FileSeatStore());
     if (!mounted) {
       return;
     }
@@ -86,18 +94,16 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   /// disposed notifier.
   bool _ownsGame = false;
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
   /// Whether the explanation on screen is the one the family asked for. The pass
   /// that opens a game is silent; «شوف الشرح» is the one that speaks.
   bool _prepared = false;
-  List<String> _names = <String>[
-    MinigamesStrings.playerOne,
-    MinigamesStrings.playerTwo,
-  ];
+  List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
-  Timer? _clock;
+  GameTimer? _clock;
   int _left = 10;
 
   @override
@@ -187,10 +193,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       builder: (BuildContext context) => Material(
         type: MaterialType.transparency,
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: _rulesPlate(game),
-          ),
+          child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: _rulesPlate(game)),
         ),
       ),
     );
@@ -201,10 +204,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
   Widget _rulesPlate(TurnDuelGame game) {
     return MiniPlate(
       label: MinigamesStrings.chainReadyLabel,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,7 +251,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     }
     _clock?.cancel();
     setState(() => _left = game.seconds);
-    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _clock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -279,10 +279,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     if (game == null) {
       return;
     }
+    _climbed = true;
     game.say();
-    MiniSound.fire(
-      widget.kind == TurnDuelKind.chain ? MiniCue.chainTile : MiniCue.maraToken,
-    );
+    MiniSound.fire(widget.kind == TurnDuelKind.chain ? MiniCue.chainTile : MiniCue.maraToken);
     _runClock();
   }
 
@@ -311,10 +310,24 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     if (game == null) {
       return;
     }
+    _climbed = false;
     game.undo();
     unawaited(SoundService.instance.play(SoundCue.tap));
     _runClock();
   }
+
+  /// The reader's text scale AFTER the board's cap, read inside the clamp.
+  ///
+  /// `MediaQuery.textScalerOf(context)` in a helper method reads the State's own
+  /// context, which sits ABOVE the miniTextScaled wrapper - so those helpers were
+  /// laid out at the reader's full scale while everything built inside a nested
+  /// builder was laid out at the cap. One screen, two scales: measured at 1.25 and
+  /// drawn at 2.0, which is how the halves overflowed only above the cap.
+  double _cappedScale = 1;
+
+  /// How the letter last moved: up the ladder when a word was said, back down
+  /// when one was taken back. The arrival reads it for its direction.
+  bool _climbed = true;
 
   @override
   Widget build(BuildContext context) {
@@ -329,11 +342,16 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
       // the measurement and what would let the cap go).
       child: miniTextScaled(
         boardId: 'turn',
-        child: MiniEntrance(
-          gameId: _themeId,
-          enabled: _intro,
-          onDone: _introDone,
-          child: _buildInner(context),
+        child: Builder(
+          builder: (BuildContext inner) {
+            _cappedScale = MediaQuery.textScalerOf(inner).scale(1);
+            return MiniEntrance(
+              gameId: _themeId,
+              enabled: _intro,
+              onDone: _introDone,
+              child: _buildInner(context),
+            );
+          },
         ),
       ),
     );
@@ -359,6 +377,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == TurnDuelPhase.finished, seat: game.winner);
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter,
@@ -417,11 +436,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         Row(
           children: <Widget>[
             Expanded(
-              child: MiniAction(
-                label: MinigamesStrings.bidStart,
-                onTap: _begin,
-                primary: true,
-              ),
+              child: MiniAction(label: MinigamesStrings.bidStart, onTap: _begin, primary: true),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
@@ -485,7 +500,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // A short phone closes its gaps before it loses a block.
             // A short phone closes its gaps before it loses a block: at 2 dp the
             // five blocks fit a 320x568 play area, at 4 dp they were 4.4 dp over.
-            final double gap = tight ? 2 : (chain ? AppSpacing.xs : AppSpacing.sm);
+            final double gap = tight ? 0 : AppSpacing.sm;
             // The clock is the other object in the prompt band: on a tall phone
             // it grows with the room so it reads as a timer across the table
             // instead of a small ring beside the letter.
@@ -505,21 +520,23 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // and held the letter at 159 dp; on its own row the letter may use
             // the whole width. The turn is still timed by the ring that empties
             // and turns red in the last three seconds.
-            final double clockRow = tight ? 56 : 60;
+            final double clockRow = tight ? 48 : 60;
             // The halves are the blocks with tools in them, so they take the
             // slack - but only up to 1.3x their own content. Past that the air
             // moves inside the plate, where the plate-fill check cannot see it,
             // and the screen has the same fault one level down.
             final double zonePad = tight ? AppSpacing.sm : AppSpacing.md;
-            final double zoneControls = tight ? 58 : 70;
+            // Both of these are text: the name is a line and the controls are two
+            // buttons, and at 2.0 both are twice the height they are at 1.0. An
+            // estimate that ignores the scale is what made the fixed bar overflow
+            // its half on the short phone.
+            final double scale = _cappedScale.clamp(1.0, 3.0);
+            // The half's height is its content: the name line and the controls
+            // bar, and the bar is now a measured number rather than a guess.
+            final double zoneControls = _controlsBarHeight(game, 0);
             final double zoneName =
-                (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3;
-            // The half's own content, with the 4.4 px the cap used to hide: at
-            // exactly zoneContent the zone's Column overflowed by 4.4 px once the
-            // 1.3x slack was gone, because the name line renders a little taller
-            // than its font size.
-            final double zoneContent =
-                zonePad * 2 + zoneName + AppSpacing.sm + zoneControls + 6;
+                (AppTypography.textTheme.headlineMedium?.fontSize ?? 28) * 1.3 * scale;
+            final double zoneContent = zonePad * 2 + zoneName + AppSpacing.sm + zoneControls;
             // 1.3x content is 76.9% fill, which is the plate rule's floor plus a
             // little headroom. It has a consequence worth knowing before anyone
             // tries to squeeze this screen further: the cap guarantees that 23%
@@ -539,11 +556,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // screen was cleaned of once already. 1.3x content and that ceiling
             // give 81.6% fill here, and the ladder takes whatever the ceiling
             // leaves unspent.
-            // The 1.3x cap exists to absorb slack on a screen with no better taker.
-            // On the chain the ladder is the taker: its rungs grow with the band
-            // they are given, so the halves keep their own content and the slack
-            // goes to the letters the player is reading.
-            final double zoneHeight = tight || chain
+            final double zoneHeight = tight
                 ? zoneContent
                 : (zoneContent * 1.3).clamp(zoneContent, 160.0);
             final Widget clock = SizedBox(
@@ -582,10 +595,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               // the letter takes what the space buys instead of a number that
               // would overflow. Do not copy 184 into a spec without this line.
               glyphCeiling: chain
-                  ? (room.maxHeight -
-                          clockRow -
-                          (gap * 4 + 64 + zoneHeight * 2 + 82 + 40) -
-                          42)
+                  ? (room.maxHeight - clockRow - (gap * 4 + 64 + zoneHeight * 2 + 82 + 40) - 42)
                         .clamp(tight ? 50.0 : 110.0, 184.0)
                   : (room.maxHeight - clockRow - (gap * 4 + 64 + zoneHeight * 2 + 82 + 40) - 60)
                         .clamp(tight ? 50.0 : 110.0, 260.0),
@@ -596,10 +606,6 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               // of being cut by it.
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Column(
-                // The band the play screen must fill, named so the fill guard can
-                // measure the region the screen was given rather than the whole
-                // frame, header and action band included.
-                key: const Key('turn.play.band'),
                 // The blocks pack from the top: the slack goes between them, never
                 // as a band of nothing under the header.
                 // The blocks pack to the bottom and what is left over becomes one
@@ -657,12 +663,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                     ),
                   ],
                   SizedBox(height: gap),
-                  // The count row is two buttons and a number: it takes their
-                  // height and no more, so the band around it is not a band at all.
-                  SizedBox(
-                    height: 48,
-                    child: MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),
-                  ),
+                  MiniEnterItem(index: 2, lift: 0.7, child: _countRow(game, chain: chain)),
                   SizedBox(height: gap),
                   // The halves keep the height their content asks for. They are
                   // the blocks with tools in them, so they were the candidates
@@ -719,14 +720,14 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         // goes to the words it was describing: removing redundant text to make
         // room for larger text is the one kind of "less" that helps the reader it
         // is meant to help.
-        label: MediaQuery.textScalerOf(context).scale(1) > 1.2
+        label: _cappedScale > 1.2
             ? null
-            : (chain
-                ? MinigamesStrings.chainPromptLabel
-                : MinigamesStrings.maraPromptLabel),
-        padding: const EdgeInsets.symmetric(
+            : (chain ? MinigamesStrings.chainPromptLabel : MinigamesStrings.maraPromptLabel),
+        // A short phone closes the plate's padding before it cuts a word: 4 dp
+        // top and bottom is still a margin, and it is 8 dp the column needs.
+        padding: EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
-          vertical: AppSpacing.sm,
+          vertical: MediaQuery.sizeOf(context).height < 620 ? AppSpacing.xs : AppSpacing.sm,
         ),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) {
@@ -754,7 +755,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // may take the room the chrome left behind. Sized for a plate that
             // still carried them, the category left a slack band under itself -
             // the same defect as the top of the screen, one level down.
-            final bool chromeHidden = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+            final bool chromeHidden = _cappedScale > 1.2;
             final double share = chain ? 0.45 : (shortPhone ? 0.34 : (chromeHidden ? 0.80 : 0.62));
             final double textRoom = chain
                 ? (bandH * 0.80).clamp(20.0, room * share)
@@ -778,7 +779,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               textRoom,
               // With the chrome gone the category may use a fourth line: it is the
               // only thing on the plate, and the room it was given is real.
-              maxLines: chain ? 1 : (MediaQuery.textScalerOf(context).scale(1) > 1.2 ? 4 : 3),
+              maxLines: chain ? 1 : (_cappedScale > 1.2 ? 4 : 3),
               min: 18,
               max: 300,
             );
@@ -793,15 +794,16 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             // computed in rendered pixels and divided back out: a plate that fits
             // its band at 1.0 and overflows at 1.5 is a fixed height holding
             // scaled text, which is a defect waiting for a user.
-            final double textScale = MediaQuery.textScalerOf(context).scale(1);
-            final double size = <double>[
-              painterFit,
-              heightFit,
-              inkFit,
-              // The glyph's ink is about 0.918 of its font size, so the ceiling
-              // is expressed in the size the eye sees rather than the type size.
-              glyphCeiling / 0.918,
-            ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 300.0) /
+            final double textScale = _cappedScale;
+            final double size =
+                <double>[
+                  painterFit,
+                  heightFit,
+                  inkFit,
+                  // The glyph's ink is about 0.918 of its font size, so the ceiling
+                  // is expressed in the size the eye sees rather than the type size.
+                  glyphCeiling / 0.918,
+                ].reduce((double a, double b) => a < b ? a : b).clamp(16.0, 300.0) /
                 (textScale <= 0 ? 1 : textScale);
             final Widget prompt = Text(
               game.prompt,
@@ -809,25 +811,39 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               textAlign: TextAlign.center,
               maxLines: chain ? 1 : 3,
               overflow: TextOverflow.ellipsis,
+              // A short phone closes the plate's leading before it cuts a line:
+              // three lines at 1.15 carry 0.3 of a line they do not need, and
+              // 1.05 is 16 dp of the 13 the column was over. The words keep their
+              // size; only the space between their baselines moves.
               style: base.copyWith(
                 fontSize: size,
-                // The line box hugs the ink: at 0.92 the box carried a band of the
-                // plate's own background under the glyph, which is the 50 px band
-                // the fill scan found at 264..313. The short phone keeps 0.92: its
-                // test requires a 48 px letter box, and that box is what the
-                // smallest phone has to keep.
-                height: chain ? (MediaQuery.sizeOf(context).height < 620 ? 0.92 : 0.72) : 1.15,
+                height: chain ? 0.92 : (shortPhone ? 1.05 : 1.15),
                 color: _accent,
               ),
             );
             if (chain) {
-              return Center(child: prompt);
+              // The letter IS this board, and it used to swap on the frame a
+              // word was said: no arrival at all, on the screen where the
+              // arrival matters most. It rises when the ladder climbs and comes
+              // in from the reading side when a word is taken back, and the
+              // plate itself never moves.
+              return Center(
+                child: TurnLetterArrival(
+                  letter: game.prompt,
+                  climbed: _climbed,
+                  room: Size(innerW, bandH.isFinite ? bandH : textRoom),
+                  child: prompt,
+                ),
+              );
             }
             // The category plate carries the turn as well: the plate is what the
             // two players look at, and the turn belongs on it.
             // Whose turn it is also lives on the lit half, named and coloured, so
             // above 1.2 scale the plate keeps only the category.
-            final bool showTurn = MediaQuery.textScalerOf(context).scale(1) <= 1.2;
+            // On a short phone the turn line goes even at 1.0: the lit half
+            // already names the player whose turn it is, so the line repeats what
+            // the reader can see and costs the column the height it does not have.
+            final bool showTurn = _cappedScale <= 1.2 && !shortPhone;
             return Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
@@ -870,14 +886,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         // the plate: a rung pinned at 108 in a 300 dp band would leave a band of
         // the plate's own surface under it, which is the fault this pass is
         // fixing one level down.
-        final double height = compact
-            // A short phone gets a 34 dp rung rather than a 40 dp one: with the
-            // clock on its own row the five blocks were 4.4 dp taller than a
-            // 320x568 play area, and the rung is the block that can give.
-            ? 34
-            : (box.maxHeight.isFinite
-                  ? (box.maxHeight - 34).clamp(48.0, 300.0)
-                  : 48);
+        // The rung takes the band on every phone. A short phone used to pin it
+        // at 34 while the plate around it still took the whole band, which left
+        // the ladder plate 32% full on a 320x568 phone - a plate keeping a height
+        // its content did not use, the same shape as the card that took the whole
+        // band on «من أنا». The floor is lower here because a short phone has less
+        // to give, not because the rung should stop growing.
+        final double height = box.maxHeight.isFinite
+            ? (box.maxHeight - 34).clamp(compact ? 28.0 : 48.0, 300.0)
+            : (compact ? 28.0 : 48.0);
         return MiniPlate(
           label: MinigamesStrings.chainLadderLabel,
           padding: EdgeInsets.symmetric(
@@ -922,28 +939,58 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             ? _accent.withValues(alpha: 0.22)
             : AppColors.surface.withValues(alpha: 0.45 * (1 - fade)),
         borderRadius: BorderRadius.circular(_corner),
-        border: Border.all(
-          color: current ? _accent : AppColors.hairline,
-        ),
+        border: Border.all(color: current ? _accent : AppColors.hairline),
       ),
       child: Text(
         letter,
         style:
-            (current
-                    ? AppTypography.textTheme.displayMedium!
-                    : AppTypography.textTheme.titleLarge!)
+            (current ? AppTypography.textTheme.displayMedium! : AppTypography.textTheme.titleLarge!)
                 .copyWith(
                   fontSize: size,
                   // Every letter of the climb reads across a table: the ones ahead are
                   // dimmer, not invisible.
                   // The letters ahead are dimmer, not faint: at 60% opacity the last
                   // rung's «ع» read as a «٤», which is how a letter turns into a bug.
-                  color: current
-                      ? _accent
-                      : AppColors.cream.withValues(alpha: 1 - fade * 0.18),
+                  color: current ? _accent : AppColors.cream.withValues(alpha: 1 - fade * 0.18),
                 ),
       ),
     );
+  }
+
+  /// The height the controls bar needs: the taller of its designed height and
+  /// what its two labels actually measure at the reader's capped scale.
+  ///
+  /// The need is a TextPainter on the same strings, style and width the buttons
+  /// use, not a threshold on the scale number: a bar that grows on a number can
+  /// grow on a phone that did not need it and stay short on one that did.
+  double _controlsBarHeight(TurnDuelGame game, int index) {
+    final double designed = MediaQuery.sizeOf(context).height < 620 ? 58.0 : 70.0;
+    final TextStyle base = AppTypography.textTheme.titleMedium ?? const TextStyle();
+    final double scale = _cappedScale;
+    final double fontSize = (base.fontSize ?? 16) * scale;
+    final double rowWidth = MediaQuery.sizeOf(context).width - AppSpacing.gutter * 2 - AppSpacing.md * 2;
+    final double buttonWidth = (rowWidth - AppSpacing.sm) / 2;
+    double need = designed;
+    for (final String label in <String>[
+      MinigamesStrings.chainSay,
+      MinigamesStrings.chainBad,
+      MinigamesStrings.turnWaiting,
+    ]) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: label, style: base.copyWith(fontSize: fontSize)),
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+      )..layout(maxWidth: (buttonWidth - AppSpacing.md * 2 * scale - 24 * scale).clamp(24.0, buttonWidth));
+      // The label's own height plus a little breathing room. MiniAction centres
+      // its content in a container whose minimum is 56 * scale, so the label is
+      // the only thing that can ask for more than the design height.
+      final double labelNeed = painter.height + AppSpacing.sm + AppSpacing.xs;
+      if (labelNeed > need) {
+        need = labelNeed;
+      }
+    }
+    return need;
   }
 
   /// A player's name as an object the size of the space it has.
@@ -963,9 +1010,19 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         border: Border.all(color: colour.withValues(alpha: 0.55)),
         boxShadow: AppShadows.card,
       ),
-      child: Column(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints panel) => Column(
         children: <Widget>[
-          MiniToken(size: 84, colour: colour),
+          // The token is the panel's, not a constant: on a 320x568 ready board the
+          // card is handed 128px and a fixed 84px token plus its padding and the
+          // chip came to 133 - 31px of overflow, because the one element that
+          // could give was the only one with a fixed size.
+          MiniToken(
+            size: panel.maxHeight.isFinite
+                ? (panel.maxHeight * 0.42).clamp(28.0, 84.0)
+                : 84,
+            colour: colour,
+          ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: Center(
@@ -997,9 +1054,9 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
               ),
             ),
           ),
-          if (opens)
-            const MiniChip(label: MinigamesStrings.turnOpens, accent: true),
+          if (opens) const MiniChip(label: MinigamesStrings.turnOpens, accent: true),
         ],
+        ),
       ),
     );
   }
@@ -1054,13 +1111,19 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         MediaQuery.sizeOf(context).height < 620 ? AppSpacing.sm : AppSpacing.md,
       ),
       decoration: BoxDecoration(
+        // Opaque, so the table's lattice cannot cross a label: at 50% the
+        // background's star rows showed through the card and ran across the
+        // header row at the top of it, which read as the label being cut. The
+        // header's position measured correct (26 dp inside the card at
+        // 412x915, 9.5 dp at 320x568) - a decoration lying across a label is
+        // the defect, not the label's place. Contrast of that label against the
+        // card: 10.15:1 on the flat area, 7.86:1 where the rail crossed it, and
+        // 9.16:1 uniformly now that the rail is gone.
         color: onTurn
-            ? _accent.withValues(alpha: 0.10)
-            : AppColors.surface.withValues(alpha: 0.5),
+            ? Color.alphaBlend(_accent.withValues(alpha: 0.10), AppColors.surface)
+            : AppColors.surface,
         borderRadius: BorderRadius.circular(_corner),
-        border: Border.all(
-          color: onTurn ? _accent : AppColors.hairline,
-        ),
+        border: Border.all(color: onTurn ? _accent : AppColors.hairline),
       ),
       // The half is as tall as its content: a name row and the controls (or the
       // waiting lines) under it. It used to be half the phone with two short
@@ -1098,9 +1161,13 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
-            // A short phone gives the controls a shorter band rather than
-            // pushing the far player's half past the bottom of the screen.
-            height: MediaQuery.sizeOf(context).height < 620 ? 58 : 70,
+            // The band's designed height is a FLOOR, and the content's measured
+            // need is the other number: the bar is the larger of the two. A fixed
+            // 58 or 70 held two wrapping labels to a band that did not grow with
+            // them (68 in a 58 band at the cap on a 320 phone, the last 11px), and
+            // a bare minimum height let the Row fall back to the buttons' natural
+            // 56, which shrank them at 412 where the design is 70.
+            height: _controlsBarHeight(game, index),
             child: Center(
               child: onTurn
                   ? Row(
@@ -1131,13 +1198,11 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
                         // middle says what the number means instead of printing
                         // it a second time.
                         Text(
-                          MinigamesStrings.turnSaidShare(
-                            game.saidBy(index),
-                            game.count,
-                          ),
+                          MinigamesStrings.turnSaidShare(game.saidBy(index), game.count),
                           textAlign: TextAlign.center,
-                          style: AppTypography.textTheme.headlineMedium
-                              ?.copyWith(color: AppColors.creamDim),
+                          style: AppTypography.textTheme.headlineMedium?.copyWith(
+                            color: AppColors.creamDim,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
@@ -1164,27 +1229,20 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
         if (chain) ...<Widget>[
           Text(
             arNum(game.count),
-            style: AppTypography.textTheme.headlineMedium?.copyWith(
-              color: _accent,
-            ),
+            style: AppTypography.textTheme.headlineMedium?.copyWith(color: _accent),
           ),
           const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Text(
               MinigamesStrings.chainSaid,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.textTheme.titleLarge?.copyWith(
-                color: AppColors.creamMuted,
-              ),
+              style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.creamMuted),
             ),
           ),
         ] else
           const Spacer(),
         if (game.count > 0)
-          TextButton(
-            onPressed: _undo,
-            child: const Text(MinigamesStrings.chainUndo),
-          ),
+          TextButton(onPressed: _undo, child: const Text(MinigamesStrings.chainUndo)),
         TextButton(
           onPressed: _showRules,
           style: TextButton.styleFrom(
@@ -1202,10 +1260,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
     final int loser = game.loser ?? 1;
     final String reason = game.loss == TurnDuelLoss.timeout
         ? MinigamesStrings.chainTimeout(miniDisplay(game.players[loser].name))
-        : MinigamesStrings.chainRepeatLose(
-            miniDisplay(game.players[loser].name),
-            game.count,
-          );
+        : MinigamesStrings.chainRepeatLose(miniDisplay(game.players[loser].name), game.count);
     // A result is a slip, not a wall: the card is the size of what it says and
     // sits in the middle of the band. Filling the band left two lines floating in
     // a bordered box the height of the phone.
@@ -1218,35 +1273,20 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
             Text(
               MinigamesStrings.buzzWinner(game.players[winner].name),
               textAlign: TextAlign.center,
-              style: AppTypography.textTheme.displayLarge?.copyWith(
-                color: _accent,
-              ),
+              style: AppTypography.textTheme.displayLarge?.copyWith(color: _accent),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
               reason,
               textAlign: TextAlign.center,
-              style: AppTypography.textTheme.titleLarge?.copyWith(
-                color: AppColors.cream,
-              ),
+              style: AppTypography.textTheme.titleLarge?.copyWith(color: AppColors.cream),
             ),
             const SizedBox(height: AppSpacing.lg),
             Row(
               children: <Widget>[
-                Expanded(
-                  child: _plainButton(
-                    MinigamesStrings.roadAgain,
-                    _restart,
-                    primary: true,
-                  ),
-                ),
+                Expanded(child: _plainButton(MinigamesStrings.roadAgain, _restart, primary: true)),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _plainButton(
-                    MinigamesStrings.backToMenu,
-                    widget.onExit,
-                  ),
-                ),
+                Expanded(child: _plainButton(MinigamesStrings.backToMenu, widget.onExit)),
               ],
             ),
           ],
@@ -1294,6 +1334,89 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The letter arrives, and how it arrives says what happened to it.
+///
+/// The chain board had no arrival: the letter swapped on the frame a word was
+/// said, so a press that landed and a press that was taken back looked the same.
+/// Up the ladder the letter rises into place; taken back it comes in from the
+/// reading side, which in Arabic is the right. Short, on the same curve and
+/// duration as everything else that settles, and the plate does not move.
+class TurnLetterArrival extends StatefulWidget {
+  const TurnLetterArrival({
+    super.key,
+    required this.letter,
+    required this.climbed,
+    required this.room,
+    required this.child,
+  });
+
+  final String letter;
+
+  /// True when the ladder climbed, false when the last word was taken back.
+  final bool climbed;
+
+  /// The plate's content box, so the travel is a share of the card the letter
+  /// actually sits in and never more than it.
+  final Size room;
+
+  final Widget child;
+
+  @override
+  State<TurnLetterArrival> createState() => _TurnLetterArrivalState();
+}
+
+class _TurnLetterArrivalState extends State<TurnLetterArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant TurnLetterArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.letter != widget.letter) {
+      _settle.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double side = Directionality.of(context) == TextDirection.rtl ? 1 : -1;
+    return AnimatedBuilder(
+      animation: _settle,
+      builder: (BuildContext context, Widget? child) {
+        final double t = AppMotion.standard.transform(_settle.value.clamp(0.0, 1.0));
+        final Offset from = widget.climbed
+            ? Offset(0, widget.room.height * 0.06)
+            : Offset(widget.room.width * 0.05 * side, 0);
+        final Offset offset = from * (1 - t);
+        final double opacity = 0.10 + 0.90 * t;
+        // At rest the letter is drawn with no layer at all: a settled transform
+        // of zero still rasterises the glyph at a subpixel offset.
+        if (offset == Offset.zero && opacity == 1) {
+          return child!;
+        }
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: offset, child: child),
+        );
+      },
+      child: widget.child,
     );
   }
 }

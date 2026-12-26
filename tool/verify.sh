@@ -26,7 +26,13 @@ cd "$(dirname "$0")/.."
 CHUNKS=(core quiz millionaire-a millionaire-b minigames visual)
 chunk_paths() {
   case "$1" in
-    core)        echo "test/core test/app test/theme" ;;
+    # test/performance is here because it has to be in a chunk: the coverage
+    # check below fails when a test file belongs to none, and four performance
+    # files were in no chunk, so this command refused to run at all on
+    # phase2/final - a gate that never reached the suite. They are ordinary
+    # tests (20 of them, no device, no tag) and they belong with the app's own
+    # core.
+    core)        echo "test/core test/app test/theme test/release test/performance" ;;
     quiz)        echo "test/features/quiz test/features/characters test/features/home test/features/update" ;;
     # Split in two because the golden pass on top of 26 files went past the
     # 110-second cap on a single-core box. Both halves are listed; the coverage

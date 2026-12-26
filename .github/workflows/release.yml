@@ -1,8 +1,20 @@
 name: release
 
-# A tag is the only thing that produces a build. The app updates itself from
-# `releases/latest/download/update.json`, so a release that is missing that file
-# is a release the phone cannot see.
+# The app updates itself from `releases/latest/download/update.json`, so a
+# release that is missing that file is a release the phone cannot see.
+#
+# What produces a release, in one sentence: a version bump in pubspec.yaml on
+# the release branch, or a tag push, or a manual run that asks to publish.
+#
+# That first case is new and it is the one that matters. Until 20 Dec the only
+# way in was a tag push, and the branch was released by manual runs - which
+# carry the branch name ("phase2/final") where the manifest wanted a tag, so
+# 0.2.5 built, signed and tested, then died in "Write update.json" with "tag
+# phase2/final does not match pubspec version 0.2.5" and published nothing.
+# The run went red at the last step, the phone kept seeing 0.2.3, and the APK
+# had to be sent by hand. The tag is now derived from pubspec in one step at the
+# top ("Resolve the release"), and a run that will not publish says so in an
+# annotation before it builds instead of falling off the end.
 #
 # The APK must carry the family release key on every build. Android refuses to
 # install an update whose signing certificate differs from the installed copy
@@ -12,9 +24,23 @@ name: release
 # secret and a wrong signing identity fail the run instead of shipping.
 on:
   push:
+    # The release branch. A version in pubspec that has no release yet publishes
+    # on the push that carries it; a version that is already published builds and
+    # tests and publishes nothing, so an ordinary commit costs no new release.
+    branches:
+      - 'phase2/final'
     tags:
       - 'v*'
+  # A manual run builds and tests, and by default publishes nothing: it writes
+  # the manifest and uploads it as an artifact, so the release path can be
+  # exercised without telling every phone there is an update. Publishing from a
+  # manual run takes `publish: true`.
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the release. Off means build, test and write the manifest only.'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +55,71 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve the release
+        # ONE NAME FOR THE RELEASE, DECIDED BEFORE ANYTHING IS BUILT.
+        # The manifest, the version floor and the published release all have to
+        # agree on one tag, and pubspec is the only thing that knows it. A manual
+        # run on a branch has no tag in GITHUB_REF_NAME, it has "phase2/final" -
+        # and that string was handed to the manifest step on 20 Dec, which is
+        # exactly why 0.2.5 published nothing while looking like a build problem.
+        #
+        # So the tag comes from pubspec here, once. A tag push that disagrees with
+        # pubspec stops here, before the keystore is unpacked, instead of at the
+        # last step with four signed APKs and no release. And whether this run
+        # publishes is decided here and printed as an annotation, so a run that
+        # does not publish is a sentence in the log, not a silent skip at the end.
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_INPUT: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          LINE=$(grep '^version:' pubspec.yaml | head -1 | sed 's/version: *//')
+          VERSION="${LINE%%+*}"
+          BUILD="${LINE#*+}"
+          if [ -z "$VERSION" ] || [ "$BUILD" = "$LINE" ]; then
+            echo "::error::pubspec version '$LINE' is not X.Y.Z+NN, so there is no release name to build; nothing is built."
+            exit 1
+          fi
+          TAG="v${VERSION}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+          # Is this tag already out? The API answers; 404 is "not yet". A rate
+          # limit or a 500 is neither answer, so it fails instead of guessing.
+          STATUS=$(curl -sS -o /tmp/release.json -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}")
+          case "$STATUS" in
+            200) PUBLISHED=yes ;;
+            404) PUBLISHED=no ;;
+            *)
+              echo "::error::cannot tell whether $TAG is already published (HTTP $STATUS): $(head -c 400 /tmp/release.json)"
+              exit 1
+              ;;
+          esac
+
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            if [ "${GITHUB_REF_NAME}" != "$TAG" ]; then
+              echo "::error::tag ${GITHUB_REF_NAME} does not match pubspec version $VERSION (expected $TAG). Nothing is built: bump pubspec or fix the tag."
+              exit 1
+            fi
+            PUBLISH=true
+          elif [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
+            if [ "${PUBLISH_INPUT:-false}" = true ]; then PUBLISH=true; else PUBLISH=false; fi
+          elif [ "$PUBLISHED" = yes ]; then
+            # A branch push whose version is already published: build and test
+            # the tree, publish nothing. Re-publishing the same tag would only
+            # swap files under phones that may already be downloading them.
+            PUBLISH=false
+          else
+            PUBLISH=true
+          fi
+          echo "PUBLISH=$PUBLISH" >> "$GITHUB_ENV"
+          echo "::notice::$TAG (versionCode $BUILD) on ${GITHUB_REF_NAME}: already published=${PUBLISHED}; this run publishes=${PUBLISH}"
 
       - uses: actions/setup-java@v4
         with:
@@ -61,7 +152,9 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze
+        # --fatal-infos, not a plain analyze: an info that is allowed to pass is
+        # how a deprecated API reaches a release and then a phone.
+        run: dart analyze --fatal-infos
 
       - name: Test
         # A red run has to explain itself in a place anyone can read. The step
@@ -123,44 +216,175 @@ jobs:
             echo "$APK signed by the family release key: $ACTUAL"
           done
 
-      - name: Write update.json
+      - name: Keep the built APKs
+        # ABOVE THE GUARDS ON PURPOSE. A dry run that trips the version floor or
+        # the manifest check still has four signed APKs on disk, and getting one
+        # of them is usually the whole reason for running it. This upload used to
+        # sit at the bottom of the job, so a green "Build the release APKs" step
+        # produced no file at all - twice, on 20 Dec. Do not move it back down.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          # What it is, which run, which commit: a later run is not a guessing
+          # game about which APK is which. The ref is NOT in the name on purpose:
+          # this branch is phase2/final, and upload-artifact@v4 rejects any name
+          # holding a forward slash - which is exactly how run 50571151240 failed
+          # after building and signing all four APKs. The run number reaches the
+          # ref, so nothing is lost.
+          name: apks-${{ github.run_number }}-${{ github.sha }}
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            build/app/outputs/flutter-apk/app-x86_64-release.apk
+          if-no-files-found: warn
+
+      - name: Refuse a versionCode that is not above the published one
+        # NOTE, and it has cost three runs: the artifact upload used to sit AFTER
+        # this step, so a red stop here meant no file to download even though all
+        # four APKs were built and signed. It now sits ABOVE this step, so a dry
+        # run whose versionCode is not above the published one still leaves an
+        # artifact behind. The upload can fail on its own, though - read its step
+        # before concluding the build produced nothing.
+        # The one failure that reaches nobody: Android will not install an APK
+        # whose versionCode is below the copy on the phone, and it says so with
+        # "App not installed" and nothing else. v0.2.1 shipped at 25 over the
+        # 2024 already installed, and every phone that had the app was stuck.
+        #
+        # So the numbers are read out of the APKs that were just built - not out
+        # of pubspec, because pubspec is not what a phone installs - and
+        # tools/release/check_version_code_floor.sh discovers the floor from the
+        # releases already published. Both numbers are printed as annotations on
+        # every run: the job log needs admin rights on the repo, annotations do
+        # not.
         run: |
           set -euo pipefail
-          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | cut -d+ -f1)
-          TAG="${GITHUB_REF_NAME}"
           OUT="build/app/outputs/flutter-apk"
-          entry() {
-            local name="$1" file="$2"
-            local sha bytes
-            sha=$(sha256sum "$file" | cut -d' ' -f1)
-            bytes=$(stat -c %s "$file")
-            printf '      "%s": {"url": "https://github.com/%s/releases/download/%s/%s", "sha256": "%s", "bytes": %s}' \
-              "$name" "$GITHUB_REPOSITORY" "$TAG" "$(basename "$file")" "$sha" "$bytes"
-          }
-          {
-            echo '{'
-            echo '  "version": "'"$VERSION"'",'
-            echo '  "apks": {'
-            for pair in "arm64-v8a:$OUT/app-arm64-v8a-release.apk" \
-                        "armeabi-v7a:$OUT/app-armeabi-v7a-release.apk" \
-                        "x86_64:$OUT/app-x86_64-release.apk"; do
-              abi="${pair%%:*}"; file="${pair#*:}"
-              if [ -f "$file" ]; then
-                entry "$abi" "$file"; echo ','
-              fi
-            done
-            entry universal "$OUT/app-release.apk"
-            echo ''
-            echo '  }'
-            echo '}'
-          } > update.json
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)
+          if [ -z "$AAPT" ]; then
+            echo "::error::no aapt2 under ${ANDROID_HOME:-<unset>}/build-tools, so the versionCode the APKs carry cannot be read; that directory holds: $(ls -1 "${ANDROID_HOME:-/nonexistent}"/build-tools 2>/dev/null | tr '\n' ' ')"
+            exit 1
+          fi
+          code=""
+          mismatch=0
+          report=""
+          for apk in "$OUT"/app-*-release.apk "$OUT/app-release.apk"; do
+            line=$("$AAPT" dump badging "$apk" 2>/dev/null | head -1 || true)
+            this=$(printf '%s' "$line" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+            report="$report $(basename "$apk")=$this"
+            [ -n "$code" ] || code="$this"
+            [ "$this" = "$code" ] || mismatch=1
+          done
+          echo "::notice::versionCode in the built APKs:$report"
+          if [ -z "$code" ] || [ "$mismatch" -ne 0 ]; then
+            echo "::error::the APKs do not all carry one versionCode:$report"
+            exit 1
+          fi
+          GITHUB_TOKEN="${{ github.token }}" bash tools/release/check_version_code_floor.sh \
+            --new-code "$code" \
+            --tag "${RELEASE_TAG}"
+
+      - name: Write update.json
+        # The manifest is written by tools/release/make_update_json.sh from the
+        # APKs on disk: version and build from pubspec, size and hash from each
+        # file. It fails on a tag that disagrees with pubspec, on a missing
+        # required APK, and on a file it cannot hash - all three before anything
+        # is published, because a manifest that disagrees with its APK is a phone
+        # that downloads and then refuses to install.
+        #
+        # 0.2.1: this step died in under a second and printed nothing anyone
+        # outside could read - one annotation saying "exit code 1" and no line.
+        # Every lookup below now reports what it saw as an annotation, because
+        # annotations are readable through the API without admin rights while the
+        # job log is not, and a red that names nothing is the defect this repo
+        # spent a day removing from the bank gate. The diagnostics are warnings,
+        # not errors, so a green run does not look red.
+        run: |
+          set -euo pipefail
+          OUT="build/app/outputs/flutter-apk"
+          diag() { echo "::warning::diag $*"; }
+          diag "tag=${RELEASE_TAG} (ref ${GITHUB_REF_NAME}) pubspec=$(grep '^version:' pubspec.yaml || echo MISSING)"
+          diag "apk dir contents: $(ls -1 "$OUT" 2>/dev/null | tr '\n' ' ')"
+          cp "$OUT"/app-*-release.apk . || { echo "::error::cp of the per-ABI APKs failed; $OUT holds: $(ls -1 "$OUT" 2>/dev/null | tr '\n' ' ')"; exit 1; }
+          cp "$OUT/app-release.apk" . || { echo "::error::cp of the universal APK failed"; exit 1; }
+          NOTES=()
+          if [ -f RELEASE_NOTES.md ]; then
+            NOTES=(--notes-file RELEASE_NOTES.md)
+          fi
+          # The platform's own answer about what is inside the APK: the manifest
+          # is written from pubspec, and this proves the two agree before a phone
+          # is ever told about the release.
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1 || true)
+          if [ -z "$AAPT" ]; then
+            echo "::error::no aapt2 under ${ANDROID_HOME:-<unset>}/build-tools; that directory holds: $(ls -1 "${ANDROID_HOME:-/nonexistent}"/build-tools 2>/dev/null | tr '\n' ' ')"
+            exit 1
+          fi
+          diag "aapt2=$AAPT"
+          # 0.2.1: this step used to dump badging on the arm64 split, whose versionCode is 25*1000+2 = 25002
+          # (build.gradle.kts says so in a comment), and compare it with pubspec's 25. It failed on that
+          # comparison in under a second, before hashing anything, and printed to stderr where no one could
+          # read it. Two things change: the manifest's witness is the universal APK, which carries the base
+          # versionCode, and every APK is checked against every other so a mixed set cannot ship.
+          if ! "$AAPT" dump badging "$OUT/app-release.apk" > badging.txt 2>/tmp/aapt.err; then
+            echo "::error::aapt2 dump badging failed on the universal APK: $(tr '\n' ' ' </tmp/aapt.err | cut -c1-600)"
+            exit 1
+          fi
+          head -1 badging.txt
+          diag "badging: $(head -1 badging.txt)"
+          first_code=""
+          mismatch=0
+          report=""
+          for apk in "$OUT"/app-*-release.apk "$OUT/app-release.apk"; do
+            line=$("$AAPT" dump badging "$apk" 2>/dev/null | head -1 || true)
+            code=$(printf '%s' "$line" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+            name=$(printf '%s' "$line" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+            report="$report $(basename "$apk")=versionCode:$code,versionName:$name"
+            [ -n "$first_code" ] || first_code="$code"
+            [ "$code" = "$first_code" ] || mismatch=1
+          done
+          diag "every APK:$report"
+          if [ -z "$first_code" ] || [ "$mismatch" -ne 0 ]; then
+            echo "::error::the APKs do not all carry one versionCode:$report"
+            exit 1
+          fi
+          if ! bash tools/release/make_update_json.sh \
+            --pubspec pubspec.yaml \
+            --tag "${RELEASE_TAG}" \
+            --apk-dir "$OUT" \
+            --out update.json \
+            --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --repository "${GITHUB_REPOSITORY}" \
+            --badging-file badging.txt \
+            "${NOTES[@]}" 2>/tmp/muj.err; then
+            echo "::error::make_update_json failed: $(tr '\n' ' ' </tmp/muj.err | cut -c1-900)"
+            exit 1
+          fi
           cat update.json
-          cp "$OUT"/app-*-release.apk .
-          cp "$OUT/app-release.apk" .
+
+      - name: Keep the manifest and the APKs from a dry run
+        if: ${{ env.PUBLISH != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dry-run
+          path: |
+            update.json
+            app-release.apk
+            app-arm64-v8a-release.apk
+            app-armeabi-v7a-release.apk
+            app-x86_64-release.apk
 
       - name: Publish the release
+        # Publishes when "Resolve the release" said so: a tag push, a version bump
+        # on the release branch, or a manual run with publish: true. `tag_name`
+        # is the name derived from pubspec, and `target_commitish` is the commit
+        # this build came from - so a branch push creates the tag on the commit
+        # that was built, and the manifest's URLs (`releases/download/<tag>/...`)
+        # point at files that exist.
+        if: ${{ env.PUBLISH == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           files: |
             app-release.apk
             app-arm64-v8a-release.apk
@@ -168,3 +392,37 @@ jobs:
             app-x86_64-release.apk
             update.json
           generate_release_notes: true
+
+      - name: Check the release is the one the phone will see
+        # A publish step that reports success is not a release. The phone reads
+        # `releases/latest/download/update.json`; if that is not this tag's
+        # manifest with its APKs, nothing reaches anybody and this run must say
+        # so rather than go green. This is the check whose absence let a build
+        # with four signed APKs end with no release and nobody the wiser.
+        if: ${{ env.PUBLISH == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LATEST_TAG=""
+          ASSETS=""
+          for attempt in $(seq 1 20); do
+            STATUS=$(curl -sS -o /tmp/latest.json -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest")
+            if [ "$STATUS" = 200 ]; then
+              LATEST_TAG=$(jq -r '.tag_name' /tmp/latest.json)
+              ASSETS=$(jq -r '[.assets[].name] | join(" ")' /tmp/latest.json)
+              if [ "$LATEST_TAG" = "$RELEASE_TAG" ] && printf '%s' " $ASSETS " | grep -q ' update.json '; then
+                echo "::notice::releases/latest is ${RELEASE_TAG} with: $ASSETS"
+                exit 0
+              fi
+              echo "attempt $attempt: releases/latest is ${LATEST_TAG:-none} with: ${ASSETS:-none}"
+            else
+              echo "attempt $attempt: releases/latest answered HTTP $STATUS"
+            fi
+            sleep 5
+          done
+          echo "::error::${RELEASE_TAG} is not what releases/latest serves, so no phone will be offered it. Latest is ${LATEST_TAG:-unknown} with: ${ASSETS:-no assets}"
+          exit 1

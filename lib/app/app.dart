@@ -1,5 +1,6 @@
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/l10n/app_strings.dart';
+import 'package:family_quiz/core/performance/frame_stats.dart';
 import 'package:family_quiz/core/settings/settings_scope.dart';
 import 'package:family_quiz/core/theme/app_theme.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
@@ -32,6 +33,10 @@ class FamilyQuizApp extends StatelessWidget {
         child: MaterialApp(
         title: AppStrings.appTitle,
         debugShowCheckedModeBanner: false,
+        // Labels every frame with the screen that produced it, from the route
+        // the app is already on. No screen reports itself and no screen changes
+        // what it does.
+        navigatorObservers: <NavigatorObserver>[FrameLabelObserver()],
         theme: AppTheme.dark(),
         darkTheme: AppTheme.dark(),
         themeMode: ThemeMode.dark,

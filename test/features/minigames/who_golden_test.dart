@@ -105,6 +105,7 @@ void main() {
       quizFrame(const SizedBox.shrink(), state: state),
     );
     await expectNoEmptyBand(tester, chrome, frame);
+    await expectNoEmptyGaps(tester, miniContentBoxes());
   }
 
   testWidgets('who ready at 412x915', (WidgetTester tester) async {

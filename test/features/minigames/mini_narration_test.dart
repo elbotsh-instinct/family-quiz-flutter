@@ -29,6 +29,26 @@ void main() {
     MiniSound.reset();
   });
 
+  for (final MiniGame game in kMiniGames) {
+    testWidgets('compact lesson controls for ${game.id}', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Narration.newNarrator = _FakeNarrator.new;
+      await tester.pumpWidget(frame(_intro(game.id, narrate: true)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 650));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('وقّف الشرح'));
+      await tester.pump();
+      expect(find.byTooltip('كمّل الشرح'), findsOneWidget);
+      await tester.tap(find.byTooltip('من الأول'));
+      await tester.pump();
+      expect(find.byTooltip('وقّف الشرح'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   test('كل لعبة في القائمة ليها تعليق مكتوب وتسجيل', () {
     for (final MiniGame game in kMiniGames) {
       final String? clip = Narration.clipFor(game.id);
@@ -144,9 +164,7 @@ void main() {
     expect(MiniSound.didFire(MiniCue.buzzPress), isTrue);
   });
 
-  testWidgets('زر الشرح في القائمة بيفتح الشرح من غير ما يدخل اللعبة', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('زر الشرح في القائمة بيفتح الشرح من غير ما يدخل اللعبة', (WidgetTester tester) async {
     final _FakeNarrator fake = _FakeNarrator();
     Narration.newNarrator = () => fake;
 

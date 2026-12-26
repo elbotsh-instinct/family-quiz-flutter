@@ -1,3 +1,6 @@
+@Tags(<String>['capture'])
+library;
+
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -22,6 +25,13 @@ import '../../support/test_harness.dart' show loadTestFonts, settleImages;
 /// It is a capture, not a storyboard: every frame is the real widget tree with
 /// the real animation clock advanced 1/12 s at a time, so the clip shows what
 /// the app does and not what a mock hoped it would do.
+///
+/// It is a CAPTURE, not a gate, and it is tagged `capture` in dart_test.yaml:
+/// 148 frames through toByteData cannot finish inside a suite's window, and a
+/// run that outlives its window reads in a log exactly like a failure. Run it
+/// deliberately:
+///
+///     flutter test --run-skipped -t capture test/features/millionaire/millionaire_motion_capture_test.dart
 ///
 /// The frames are written to `build/motion_frames/` and ffmpeg turns them into
 /// the mp4. They are not goldens: a stored frame would have to be regenerated on

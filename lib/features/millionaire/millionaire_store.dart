@@ -38,6 +38,12 @@ class MillionaireStore {
       return null;
     } on FormatException {
       return null;
+    } catch (_) {
+      // A store that cannot be reached at all - no platform channel in a
+      // harness, a support directory that will not resolve - is still no saved
+      // run. The mode opens on its start screen and plays; reporting it as the
+      // questions being missing named the wrong cause.
+      return null;
     }
   }
 

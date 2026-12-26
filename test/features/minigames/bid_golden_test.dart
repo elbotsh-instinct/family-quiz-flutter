@@ -85,6 +85,7 @@ void main() {
         state: state,
       ),
     );
+    await expectNoEmptyGaps(tester, miniContentBoxes());
   }
 
   testWidgets('bid bidding', (WidgetTester tester) async {

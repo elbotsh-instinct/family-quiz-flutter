@@ -1,8 +1,9 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
@@ -16,13 +17,19 @@ import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TfScreen extends StatefulWidget {
-  const TfScreen({super.key, required this.onExit, this.game, this.seatStore});
+  const TfScreen({super.key, required this.onExit,
+    this.onWinner, this.game, this.seatStore});
 
   /// Back to the mini-games menu.
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A round handed in by a test, so a golden can be captured in a chosen state.
   final TfGame? game;
@@ -35,7 +42,10 @@ class TfScreen extends StatefulWidget {
   State<TfScreen> createState() => _TfScreenState();
 }
 
-class _TfScreenState extends State<TfScreen> {
+class _TfScreenState extends State<TfScreen> with WinnerReporter<TfScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   List<CharacterId> _cast = kDefaultSeatCast;
 
   /// The two seats the family picked, so the tokens wear the characters they
@@ -54,8 +64,9 @@ class _TfScreenState extends State<TfScreen> {
   /// must not dispose it, or a second pump of the same screen would use a
   /// disposed notifier.
   bool _ownsGame = false;
-  Timer? _beat;
+  GameTimer? _beat;
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
 
@@ -142,11 +153,12 @@ class _TfScreenState extends State<TfScreen> {
       return;
     }
     _beat?.cancel();
-    _beat = Timer(const Duration(milliseconds: 1500), () {
+    _beat = GameTimer(const Duration(milliseconds: 1500), () {
       if (!mounted) {
         return;
       }
       game.settle();
+      if (game.phase != TfPhase.finished) MiniSound.fire(MiniCue.tfFlip);
       if (game.phase == TfPhase.finished) {
         MiniSound.fire(MiniCue.gameWin);
       }
@@ -196,6 +208,7 @@ class _TfScreenState extends State<TfScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == TfPhase.finished, seat: game.winner == null ? null : game.players.indexOf(game.winner!));
         if (game.phase == TfPhase.finished) {
           return _finishLayout(game);
         }
@@ -263,7 +276,9 @@ class _TfScreenState extends State<TfScreen> {
                   const SizedBox(height: AppSpacing.md),
                   for (int i = 0; i < game.players.length; i++) ...<Widget>[
                     if (i > 0) const SizedBox(height: AppSpacing.sm),
-                    Expanded(child: MiniEnterItem(index: 2 + i, child: _playerRow(game, i))),
+                    Expanded(
+                      child: MiniEnterItem(index: 2 + i, child: _playerRow(game, i)),
+                    ),
                   ],
                 ],
               ),
@@ -295,10 +310,7 @@ class _TfScreenState extends State<TfScreen> {
           // them. A card sized to its content and centred in the same space left
           // 26% of the screen as background above it.
           Expanded(
-            child: MiniPlate(
-              fill: true,
-              child: SizedBox.expand(child: _finishCard(game)),
-            ),
+            child: MiniPlate(fill: true, child: SizedBox.expand(child: _finishCard(game))),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -320,9 +332,20 @@ class _TfScreenState extends State<TfScreen> {
   /// check reads that strip as a plate nobody filled.
   static TextStyle get _verdictStyle => AppTypography.textTheme.titleMedium!;
 
+  /// True where the card has no room to keep a line for a verdict that has not
+  /// been said yet: a 320x568 phone at the capped text scale.
+  bool get _tightAtCap =>
+      MediaQuery.sizeOf(context).height < 620 &&
+      MediaQuery.textScalerOf(context).scale(1) > 1.2;
+
   Widget _statementCard(TfGame game, {required double boardMax}) {
-    final TextStyle counterStyle =
-        AppTypography.textTheme.labelSmall!.copyWith(color: AppColors.brass);
+    final TextStyle counterStyle = AppTypography.textTheme.labelSmall!.copyWith(
+      // The round counter is a label a player reads while deciding, and
+      // labelSmall is 11.5 - under the 12 px floor. Raised here rather than in
+      // the token, which would move every screen that uses it.
+      fontSize: kMiniLabelFloor,
+      color: AppColors.brass,
+    );
     final String counter = MinigamesStrings.tfCounter(game.index + 1, game.total);
     // The counter's line and the verdict's reserved line are spent before the
     // statement gets one. The counter is measured rather than guessed at: a
@@ -343,7 +366,20 @@ class _TfScreenState extends State<TfScreen> {
     final double verdictHeight = verdictPainter.height;
     verdictPainter.dispose();
     final double inner = boardMax - AppSpacing.lg * 2;
-    final double room = (inner - counterHeight - verdictHeight - 8).clamp(60.0, inner);
+    // The floor is 60 unless the card is shorter than that: at 2.0 on a
+    // 320x568 phone `inner` is under 60, and clamp(60, inner) with a minimum
+    // above the maximum throws ArgumentError - the screen rendered NOTHING at
+    // the cap on the smallest phone, with the exception swallowed by the frame
+    // callback. A room can never be more than the space it is in.
+    // The verdict's reserved line gives way where there is no room for it: on a
+    // 320x568 phone at 1.3 the reservation cost the statement 4.4 dp and at 2.0
+    // most of what it had. A layout that shifts when the verdict lands is a far
+    // smaller cost than a statement the player cannot read, so the reservation
+    // is kept at 1.0 and on a big phone, where there is room for it, and dropped
+    // where there is not.
+    final bool reserveVerdict = !_tightAtCap;
+    final double room =
+        (inner - counterHeight - (reserveVerdict ? verdictHeight : 0) - 8).clamp(0.0, inner);
     // The style is the one that gets painted, line height included: measuring at
     // the theme's line height and painting at 1.25 is how the longest statement
     // came out taller than the plate it was measured for.
@@ -386,7 +422,9 @@ class _TfScreenState extends State<TfScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(counter, style: counterStyle),
-              Text(
+              TfStatementArrival(
+                statement: game.statement.text,
+                child: Text(
                 miniDisplay(game.statement.text),
                 textAlign: TextAlign.center,
                 // Every size on this screen is fitted to a box in style pixels
@@ -394,8 +432,7 @@ class _TfScreenState extends State<TfScreen> {
                 // out means the words sized to the box are the words that land in
                 // it: without this the statement overflowed its card by 703 px at
                 // 1.5 scale.
-                style: style.copyWith(
-                  fontSize: size / MediaQuery.textScalerOf(context).scale(1),
+                style: style.copyWith(fontSize: size / MediaQuery.textScalerOf(context).scale(1)),
                 ),
               ),
               // The verdict keeps its line whether or not there is one: the
@@ -406,7 +443,7 @@ class _TfScreenState extends State<TfScreen> {
               Container(height: 1, color: AppColors.hairline),
               const SizedBox(height: AppSpacing.xs),
               SizedBox(
-                height: verdictHeight,
+                height: reserveVerdict ? verdictHeight : 0,
                 // The verdict is stamped onto the desk at this theme's beat: the
                 // referee's card lands rather than fading in on the app's
                 // default motion. The empty line keeps its height either way.
@@ -660,9 +697,7 @@ class _TfScreenState extends State<TfScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
           for (final TfPlayer player in game.players)
-            Expanded(
-              child: _scoreTile(player, isWinner: winner != null && player == winner),
-            ),
+            Expanded(child: _scoreTile(player, isWinner: winner != null && player == winner)),
         ],
       ),
     );
@@ -689,6 +724,71 @@ class _TfScreenState extends State<TfScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The statement arrives: it rises into its card when a new round deals it.
+///
+/// The screen had an arrival on the verdict line only, so the sentence a player
+/// is about to judge appeared on the frame it changed while the card around it
+/// stayed put. The card does not move here either: only the words do, inside it.
+class TfStatementArrival extends StatefulWidget {
+  const TfStatementArrival({super.key, required this.statement, required this.child});
+
+  final String statement;
+  final Widget child;
+
+  static const Key statementKey = Key('tf.statement');
+
+  @override
+  State<TfStatementArrival> createState() => _TfStatementArrivalState();
+}
+
+class _TfStatementArrivalState extends State<TfStatementArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant TfStatementArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.statement != widget.statement) {
+      _settle.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _settle,
+      builder: (BuildContext context, Widget? child) {
+        final double t = AppMotion.standard.transform(_settle.value.clamp(0.0, 1.0));
+        // A short rise, in the direction the sentence reads from: up into its
+        // place, from a little below.
+        final double lift = (1 - t) * 12;
+        final double opacity = 0.10 + 0.90 * t;
+        if (lift == 0 && opacity == 1) {
+          return child!;
+        }
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: Offset(0, lift), child: child),
+        );
+      },
+      child: KeyedSubtree(key: TfStatementArrival.statementKey, child: widget.child),
     );
   }
 }

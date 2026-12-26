@@ -69,6 +69,14 @@ void main() {
         state: state,
       ),
     );
+    // The pixel scan above reads 100% full on this screen: it paints its own
+    // backdrop, so nothing matches the empty-chrome reference. The geometry is
+    // the guard that can see the void, and it is the one that gates.
+    //
+    // The boxes are everything the player is shown, not only the plates: the
+    // mode title, the turn line, the letter and the buttons are content, and a
+    // ratio that calls them empty is as useless as one that calls a void full.
+    await expectNoEmptyGaps(tester, miniContentBoxes());
   }
 
   testWidgets('chain in play', (WidgetTester tester) async {

@@ -1,10 +1,11 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/bank_picture.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/seat_store.dart';
@@ -18,13 +19,19 @@ import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RoadScreen extends StatefulWidget {
-  const RoadScreen({super.key, required this.onExit, this.game, this.seatStore});
+  const RoadScreen({super.key, required this.onExit,
+    this.onWinner, this.game, this.seatStore});
 
   /// Back to the mini-games menu.
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A race handed in by a test, so a golden can be captured in a chosen state.
   /// The screen disposes whatever race it ends up with, handed in or built.
@@ -38,7 +45,10 @@ class RoadScreen extends StatefulWidget {
   State<RoadScreen> createState() => _RoadScreenState();
 }
 
-class _RoadScreenState extends State<RoadScreen> {
+class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   /// The two tokens wear the characters the family picked for the two seats, so
   /// a lane is recognisable at a glance and the race uses the art the rest of
   /// the app already draws.
@@ -55,21 +65,21 @@ class _RoadScreenState extends State<RoadScreen> {
   /// must not dispose it, or a second pump of the same screen would use a
   /// disposed notifier.
   bool _ownsGame = false;
-  Timer? _beat;
+  GameTimer? _beat;
 
   /// False until the two names are in, so the race never starts on a default
   /// nobody chose.
   bool _started = false;
+
   /// The explanation runs before the clock does, and again on request.
   bool _intro = false;
-
 
   /// Set when a tier had no question left to deal, so the dial can say so.
   String? _tierNote;
 
   /// The question's countdown. The race is the pressure here, so the clock is
   /// one per question and it stops the moment the answer is in.
-  Timer? _clock;
+  GameTimer? _clock;
   int _left = RoadGame.questionSeconds;
   List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
@@ -192,7 +202,7 @@ class _RoadScreenState extends State<RoadScreen> {
   void _runClock() {
     _clock?.cancel();
     setState(() => _left = RoadGame.questionSeconds);
-    _clock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _clock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       final RoadGame? game = _game;
       if (game == null || !mounted || game.phase != RoadPhase.question) {
         timer.cancel();
@@ -228,14 +238,14 @@ class _RoadScreenState extends State<RoadScreen> {
   void _afterAnswer(RoadGame game, {required bool right}) {
     _beat?.cancel();
     if (game.phase == RoadPhase.finished) {
-      _beat = Timer(const Duration(milliseconds: 700), () {
+      _beat = GameTimer(const Duration(milliseconds: 700), () {
         MiniSound.fire(MiniCue.roadWin);
       });
       return;
     }
     // Long enough to read the answer on a wrong one, short enough to keep a
     // family's turn moving on a right one.
-    _beat = Timer(Duration(milliseconds: right ? 900 : 1400), () {
+    _beat = GameTimer(Duration(milliseconds: right ? 900 : 1400), () {
       if (mounted) {
         game.settle();
       }
@@ -252,7 +262,8 @@ class _RoadScreenState extends State<RoadScreen> {
       theme: kMiniThemes['road']!,
       child: MiniIntroReplay(
         identity: identity,
-        visible: _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
+        visible:
+            _game == null || _game!.phase == RoadPhase.tier || _game!.phase == RoadPhase.finished,
         onReplay: () => setState(() {
           _intro = true;
         }),
@@ -294,6 +305,7 @@ class _RoadScreenState extends State<RoadScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == RoadPhase.finished, seat: game.winner == null ? null : game.racers.indexOf(game.winner!));
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             // Two lanes at their floor: a name line and a track the token fits
@@ -339,7 +351,9 @@ class _RoadScreenState extends State<RoadScreen> {
                       children: <Widget>[
                         for (int i = 0; i < game.racers.length; i++) ...<Widget>[
                           if (i > 0) const SizedBox(height: AppSpacing.sm),
-                          Expanded(child: MiniEnterItem(index: 2, lift: 0.6, child: _lane(game, i))),
+                          Expanded(
+                            child: MiniEnterItem(index: 2, lift: 0.6, child: _lane(game, i)),
+                          ),
                         ],
                       ],
                     ),
@@ -611,13 +625,16 @@ class _RoadScreenState extends State<RoadScreen> {
         if (question.prompt != null && question.prompt!.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Text(
-              question.prompt!,
-              textAlign: TextAlign.center,
-              style: AppTypography.textTheme.headlineMedium?.copyWith(
-                fontSize: AppTypeSize.questionLarge,
-                fontWeight: kMiniThemes['road']!.type.heroWeight,
-                height: 1.4,
+            child: RoadQuestionArrival(
+              question: question.prompt!,
+              child: Text(
+                question.prompt!,
+                textAlign: TextAlign.center,
+                style: AppTypography.textTheme.headlineMedium?.copyWith(
+                  fontSize: AppTypeSize.questionLarge,
+                  fontWeight: kMiniThemes['road']!.type.heroWeight,
+                  height: 1.4,
+                ),
               ),
             ),
           ),
@@ -859,6 +876,69 @@ class _RoadScreenState extends State<RoadScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The question arrives: it rises into its card when the next one is dealt.
+///
+/// The screen dealt its questions with no motion at all, so the sentence a player
+/// has to answer appeared on the frame it changed while the card around it stayed
+/// put. The card does not move here either - only the words do, inside it.
+class RoadQuestionArrival extends StatefulWidget {
+  const RoadQuestionArrival({super.key, required this.question, required this.child});
+
+  final String question;
+  final Widget child;
+
+  static const Key questionKey = Key('road.question');
+
+  @override
+  State<RoadQuestionArrival> createState() => _RoadQuestionArrivalState();
+}
+
+class _RoadQuestionArrivalState extends State<RoadQuestionArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant RoadQuestionArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.question != widget.question) {
+      _settle.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _settle,
+      builder: (BuildContext context, Widget? child) {
+        final double t = AppMotion.standard.transform(_settle.value.clamp(0.0, 1.0));
+        final double lift = (1 - t) * 12;
+        final double opacity = 0.10 + 0.90 * t;
+        if (lift == 0 && opacity == 1) {
+          return child!;
+        }
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: Offset(0, lift), child: child),
+        );
+      },
+      child: KeyedSubtree(key: RoadQuestionArrival.questionKey, child: widget.child),
     );
   }
 }

@@ -2,6 +2,8 @@ import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/core/bank/bank_image_assets.dart';
 import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
+import 'package:family_quiz/core/widgets/game_ui.dart';
 import 'package:family_quiz/features/quiz/quiz_game.dart';
 import 'package:family_quiz/features/quiz/quiz_mode.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
@@ -50,6 +52,30 @@ void main() {
     fail('no question matched');
   }
 
+  testWidgets('the live scoreboard leaves the turn and score intact', (WidgetTester tester) async {
+    await useViewport(tester, const Size(320, 568));
+    final QuizGame game = newGame();
+    expect(game.openQuestion(0, 0), isTrue);
+    expect(game.award(), isTrue);
+    final int turn = game.turn;
+    final int score = game.team(0).score;
+    await tester.pumpWidget(
+      quizFrame(
+        QuizBoardScreen(game: game, onToast: (_) {}),
+        state: state,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('الإحصائيات'));
+    await tester.pumpAndSettle();
+    expect(find.text('آخر الأدوار'), findsOneWidget);
+    await tester.tap(find.byType(DismissControl));
+    await tester.pumpAndSettle();
+    expect(game.turn, turn);
+    expect(game.team(0).score, score);
+    expect(game.phase, QuizPhase.board);
+  });
+
   testWidgets('setup starts a board, a tile opens a question, the verdict returns', (
     WidgetTester tester,
   ) async {
@@ -59,9 +85,10 @@ void main() {
 
     expect(find.text(QuizStrings.setupTitle), findsOneWidget);
     // The redesigned setup screen's start button counts what is picked
-    // («يلا نبدأ، ٧ تصنيفات») instead of reading «ابدأ المسابقة».
-    final Finder start = find.widgetWithText(FilledButton, 'يلا نبدأ، ٧ تصنيفات');
-    await tester.scrollUntilVisible(start, 320, scrollable: find.byType(Scrollable).first);
+    // («يلا نبدأ، ٧ تصنيفات») instead of reading «ابدأ المسابقة», and it is a
+    // GameButton in a bar that is part of the layout, so it needs no scrolling.
+    final Finder start = find.widgetWithText(GameButton, 'يلا نبدأ، ٧ تصنيفات');
+    expect(start, findsOneWidget);
     await tester.tap(start);
     await tester.pumpAndSettle();
 
@@ -447,10 +474,10 @@ void main() {
 
   testWidgets('a card that continues below the fold says so', (WidgetTester tester) async {
     await useViewport(tester, const Size(320, 568));
-    // Which questions a seed deals depends on what is in the bank, so the test
-    // asks for the question it needs rather than for a seed: it walks seeds until
-    // one of them deals a board holding a long question. Hard-coding seed 12 held
-    // until the bank moved to v524, where that board's longest prompt is under 60
+    // Which questions a seed deals depends on what is in the bank, so this asks
+    // for the question it needs rather than for a seed: it walks seeds until one
+    // deals a board holding a long question. Hard-coding seed 12 held until the
+    // bank moved past v501, where that board's longest prompt is under 60
     // characters - a test that failed on a bank copy for a reason that had
     // nothing to do with the fold.
     QuizGame? found;

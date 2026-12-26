@@ -2,6 +2,7 @@ import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
 import 'package:family_quiz/core/widgets/ornament.dart';
+import 'package:family_quiz/core/widgets/round_review.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/referee/referee_pose.dart';
@@ -56,9 +57,24 @@ class QuizResultScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            TextButton(
-              onPressed: game.backToSetup,
-              child: Text(QuizStrings.backToSetup, style: AppTypography.textTheme.bodyMedium),
+            Row(
+              children: <Widget>[
+                Expanded(child: RoundReview(entries: _review())),
+                Expanded(
+                  child: TextButton(
+                    onPressed: game.backToSetup,
+                    // 40 px of ink was under the floor: the way out of the
+                    // result screen is a target like any other.
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                    child: FittedBox(
+                      child: Text(
+                        QuizStrings.backToSetup,
+                        style: AppTypography.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -131,12 +147,37 @@ class QuizResultScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: AppTypography.display(size: 30),
                         ),
-                        if (game.tiebreakWinner != null)
+                        if (game.tiebreakWinner != null) ...<Widget>[
                           Text(
                             QuizStrings.afterTiebreak,
                             textAlign: TextAlign.center,
-                            style: AppTypography.textTheme.labelSmall,
+                            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
                           ),
+                          // The tie-break team is picked with one tap on a
+                          // screen where a mis-tap decides the night, so the
+                          // way back sits where the finger just was. It is
+                          // here only while the deciding point exists, and
+                          // `undo()` takes the point with the card - a tie
+                          // card reading 61 to 60 under the word «تعادل!» is
+                          // the defect this exists to prevent.
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: game.canUndo ? game.undo : null,
+                              icon: const Icon(Icons.undo_rounded, size: 16),
+                              label: Text(
+                                QuizStrings.undoTiebreak,
+                                style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
+                              ),
+                              style: TextButton.styleFrom(
+                                // 44 px of ink, the floor every other control
+                                // on this screen was measured against.
+                                minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                                foregroundColor: AppColors.creamDim,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -184,6 +225,22 @@ class QuizResultScreen extends StatelessWidget {
       ),
     );
   }
+
+  List<ReviewEntry> _review() => <ReviewEntry>[
+    for (final QuizLogEntry entry in game.log)
+      ReviewEntry(
+        heading: '${entry.category}  ·  ${game.team(entry.team).name}',
+        detail: <String>[
+          if (entry.player.isNotEmpty) entry.player,
+          '${arabicDigits('${entry.seconds}')} ث',
+          if (entry.stealTeam case final int team)
+            '${game.team(team).name} خطف ${arabicDigits('${entry.stealPoints}')} نقطة'
+          else
+            '${arabicDigits('${entry.points}')} نقطة',
+        ].join('  ·  '),
+        success: entry.correct,
+      ),
+  ];
 
   Widget _tieButton(BuildContext context, int index) {
     final QuizTeam team = game.team(index);
@@ -300,7 +357,7 @@ class QuizResultScreen extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         children: <Widget>[
-          Text(label, style: AppTypography.textTheme.labelSmall),
+          Text(label, style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
@@ -310,7 +367,10 @@ class QuizResultScreen extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          Text(detail, style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass)),
+          Text(
+            detail,
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(color: AppColors.brass),
+          ),
         ],
       ),
     );

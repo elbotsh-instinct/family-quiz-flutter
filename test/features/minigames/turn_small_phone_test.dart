@@ -5,6 +5,7 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_screen.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,7 +59,15 @@ void main() {
     expect(rung, findsOneWidget, reason: 'السلّم مش موجود على ٣٢٠');
     final Rect ladder = tester.getRect(rung);
     expect(ladder.height, greaterThan(0), reason: 'السلّم ارتفاعه صفر');
-    expect(ladder.height, lessThanOrEqualTo(40), reason: 'السلّم مش مضغوط');
+    // The rung used to be pinned at 34 while the plate around it kept the whole
+    // band, and that is what left the ladder plate 32% full on this phone. It
+    // now takes the band, so what is asserted is the fill the plate ends up
+    // with, not a compression that produced the void.
+    final Rect ladderPlate = tester.getRect(
+      find.ancestor(of: rung, matching: find.byType(MiniPlate)).first,
+    );
+    expect(ladder.height / ladderPlate.height, greaterThanOrEqualTo(0.5),
+        reason: 'السلّم بيسيب فراغ جوه اللوحة');
 
     // Laid out inside the phone, not clipped off the bottom of it.
     expect(ladder.top, greaterThanOrEqualTo(0));
@@ -86,12 +95,8 @@ void main() {
     await pumpChain(tester, const Size(412, 915));
     expect(tester.takeException(), isNull);
     final Rect glyph = tester.getRect(find.byKey(const Key('turn.prompt')).first);
-    // ١٨٤ كان صندوق السطر مش الحرف: ارتفاع السطر كان ٠٫٩٢ من حجم الخط، فكان
-    // الصندوق بيحمل شريط من خلفية الطبق تحت الحبر - الشريط اللي لقاه مسح
-    // الامتلاء عند ٢٦٤..٣١٣. الصندوق بقى ٠٫٧٢ على التليفون الطويل، والحبر زي
-    // ما هو: حجم الخط لسه ٢٠٠، والحبر ٠٫٩١٨ منه، يعني ١٨٤ برضه.
-    expect(glyph.height, closeTo(144, 4),
-        reason: 'صندوق الحرف على ٤١٢ بقى ٠٫٧٢ من حجم الخط بدل ٠٫٩٢');
+    expect(glyph.height, closeTo(184, 4),
+        reason: 'الحرف على ٤١٢ اتغيّر مع إصلاح ٣٢٠');
     final Rect ladder = tester.getRect(find.byKey(const Key('turn.ladder.ص')));
     expect(ladder.height, greaterThan(40));
   });

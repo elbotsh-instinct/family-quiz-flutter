@@ -57,3 +57,6 @@ test/**/failures/
 full_3x.png
 frame_before.png
 frame_after.png
+
+# Golden output from capture tests: evidence for a report, never a commit.
+test/build/

@@ -32,8 +32,9 @@ class QuizLifelineBar extends StatelessWidget {
   /// Compact density: shorter buttons and no explanation row, for a short phone.
   final bool dense;
 
-  /// Compact density has no room for the ring's controls in the header, so the
-  /// restart control lives at the end of this row instead of disappearing.
+  /// The restart control. It lives here at every size, because the same control
+  /// in two places depending on the screen is how a family stops knowing where
+  /// anything is.
   final VoidCallback? onRestart;
 
   @override
@@ -45,28 +46,38 @@ class QuizLifelineBar extends StatelessWidget {
     final QuizTeam team = game.team(current.team);
 
     final bool choicesUsable = game.choicesAllowed && !current.halved && team.choicesLeft > 0;
-    final bool hintUsable = game.hintAllowed && !current.hinted && team.hintLeft > 0;
+    // [QuizGame.hintAllowed] carries the row's own hint text, so the chip goes
+    // off rather than live on a row the bank has nothing for.
+    final bool hintPossible = game.hintAllowed;
+    final bool hintUsable = hintPossible && !current.hinted && team.hintLeft > 0;
     final bool changeUsable = game.canChange();
 
     return Row(
       children: <Widget>[
-        Expanded(
-          child: _Lifeline(
-            icon: Icons.list_rounded,
-            label: QuizStrings.lfChoices,
-            sub: QuizStrings.lfChoicesSub,
-            remaining: team.choicesLeft,
-            state: current.halved
-                ? _LifelineState.active
-                : choicesUsable
-                ? _LifelineState.available
-                : _LifelineState.spent,
-            onTap: onChoices,
-            onExplain: () => onExplain(0),
-            dense: dense,
+        // Absent, not greyed, when the item cannot use it: «من أنا» has no
+        // choices, and a «صح أم خطأ» item carries its two options in its own
+        // text. A disabled button in that slot reads as "you spent this",
+        // which is untrue, and a bar of three where one can never be pressed
+        // is a bar the family stops reading.
+        if (game.choicesAllowed) ...<Widget>[
+          Expanded(
+            child: _Lifeline(
+              icon: Icons.list_rounded,
+              label: QuizStrings.lfChoices,
+              sub: QuizStrings.lfChoicesSub,
+              remaining: team.choicesLeft,
+              state: current.halved
+                  ? _LifelineState.active
+                  : choicesUsable
+                  ? _LifelineState.available
+                  : _LifelineState.spent,
+              onTap: onChoices,
+              onExplain: () => onExplain(0),
+              dense: dense,
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.sm),
+        ],
         Expanded(
           child: _Lifeline(
             icon: Icons.swap_horiz_rounded,
@@ -86,17 +97,24 @@ class QuizLifelineBar extends StatelessWidget {
             label: QuizStrings.lfHint,
             sub: QuizStrings.lfHintSub,
             remaining: team.hintLeft,
+            // Three different reasons a chip can be pressed or not, and they
+            // are not the same message. [off] is the row: this question has no
+            // hint to sell, so the chip sits there drawn off and says nothing
+            // it cannot back. [spent] is the team: the hint was used, or there
+            // is none left - the only case where «اتستخدم» is true.
             state: current.hinted
                 ? _LifelineState.active
                 : hintUsable
                 ? _LifelineState.available
+                : !game.hasHintText
+                ? _LifelineState.off
                 : _LifelineState.spent,
             onTap: onHint,
             onExplain: () => onExplain(2),
             dense: dense,
           ),
         ),
-        if (dense && onRestart != null) ...<Widget>[
+        if (onRestart != null) ...<Widget>[
           const SizedBox(width: AppSpacing.xs),
           _restart(onRestart!),
         ],
@@ -104,8 +122,7 @@ class QuizLifelineBar extends StatelessWidget {
     );
   }
 
-  /// Compact density keeps the restart control without putting it back in the
-  /// header: it rides at the end of this row instead of disappearing.
+  /// The one restart control on the question screen, at every size.
   Widget _restart(VoidCallback onTap) {
     return Semantics(
       button: true,
@@ -116,8 +133,10 @@ class QuizLifelineBar extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: onTap,
+          // 48, not 34: the audit found this control at 34 px wide on the
+          // question screen, which is a finger and a half on a tablet.
           child: const SizedBox(
-            width: 34,
+            width: 48,
             height: 56,
             child: Icon(Icons.refresh_rounded, size: 18, color: AppColors.creamDim),
           ),
@@ -127,7 +146,11 @@ class QuizLifelineBar extends StatelessWidget {
   }
 }
 
-enum _LifelineState { available, active, spent }
+/// [off] and [spent] look the same on purpose - both are unpressable - and
+/// differ only in the line under the label: [off] keeps the chip's own price,
+/// because nothing was used and «اتستخدم» would be a lie, while [spent] says
+/// «اتستخدم» because that is exactly what happened.
+enum _LifelineState { available, active, spent, off }
 
 class _Lifeline extends StatelessWidget {
   const _Lifeline({
@@ -153,6 +176,7 @@ class _Lifeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool available = state == _LifelineState.available;
     final bool active = state == _LifelineState.active;
+    final bool off = state == _LifelineState.off;
     // Brass for both live states; the difference is the fill and the word under
     // the icon («شغال» against the price). Green stays the colour of «صح» on
     // this screen: one colour, one meaning, which is the rule the board was
@@ -210,8 +234,8 @@ class _Lifeline extends StatelessWidget {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.textTheme.labelSmall?.copyWith(
-                          fontSize: AppTypeSize.tiny,
+                        style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+                          fontSize: AppType.caption,
                           color: foreground,
                           fontWeight: FontWeight.w700,
                         ),
@@ -223,11 +247,13 @@ class _Lifeline extends StatelessWidget {
                             ? (remaining > 1
                                   ? '×${arabicDigits('$remaining')}'
                                   : sub)
+                            : off
+                            ? sub
                             : QuizStrings.lfUsed,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.textTheme.labelSmall?.copyWith(
-                          fontSize: AppTypeSize.micro,
+                        style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+                          fontSize: AppType.caption,
                           color: available || active ? accent : AppColors.creamMuted,
                         ),
                       ),

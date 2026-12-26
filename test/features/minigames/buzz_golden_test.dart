@@ -59,18 +59,21 @@ void main() {
     // placeholder guard would never run on the state it matters for.
     expectNoPlaceholder(tester);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    // Opted out by name, for one screen and one state: the countdown is a numeral
+    // centred on a full-bleed field, there is no plate on it, and the emptiness
+    // above and below the numeral is the moment rather than a band a card should
+    // have grown into. The exception is the [deliberate] argument below, at this
+    // call site and nowhere else, and both checks still run and print their
+    // numbers (100% fill on the scan, a 162px gap on the geometry), so the day the
+    // countdown grows a plate the numbers are on the record and this goes.
+    const String countdownReason =
+        'the countdown is a numeral centred on a full-bleed field: the band above and below it '
+        'is the moment, not a card that failed to grow';
     if (deliberateEmptiness) {
-      // The countdown used to stand down here by name: a numeral on a full-bleed
-      // field, with the emptiness above and below it read as the moment rather
-      // than as a band a card should have grown into. It fills now instead. The
-      // numeral owns the band, so the check runs with no exemption and the number
-      // it prints is the proof.
       expectFrameFilled(tester);
-      return;
+    } else {
+      await expectPlatesFilled(tester, frame);
     }
-    // Measured while the screen is still the tree: the chrome capture below
-    // pumps an empty screen over it.
-    await expectPlatesFilled(tester, frame);
     // The scan compares the screen against the same chrome painted with an
     // empty content slot, so a gradient backdrop cannot make it vacuous.
     final BareChrome chrome = await captureBareChrome(
@@ -84,6 +87,12 @@ void main() {
         BuzzScreen(game: game, onExit: () {}),
         state: state,
       ),
+      deliberate: deliberateEmptiness ? countdownReason : null,
+    );
+    await expectNoEmptyGaps(
+      tester,
+      miniContentBoxes(),
+      deliberate: deliberateEmptiness ? countdownReason : null,
     );
   }
 

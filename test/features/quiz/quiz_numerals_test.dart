@@ -96,15 +96,14 @@ Future<void> viewport(WidgetTester tester, Size logical) async {
 void main() {
   setUpAll(loadTestFonts);
 
-  testWidgets('setup draws no Western digits, in either view', (WidgetTester tester) async {
+  testWidgets('setup draws no Western digits', (WidgetTester tester) async {
+    // There is one view now: the grid. The switch that used to sit above it is
+    // gone, so the second half of this test died with it.
     await viewport(tester, const Size(390, 844));
     final QuizGame game = QuizGame(bank: makeBank())..startGame();
     await tester.pumpWidget(frame(QuizSetupScreen(game: game)));
     await tester.pumpAndSettle();
-    expectNoLatinDigits(tester, 'the setup screen, rows view');
-    await tester.tap(find.text('جدول').first);
-    await tester.pumpAndSettle();
-    expectNoLatinDigits(tester, 'the setup screen, grid view');
+    expectNoLatinDigits(tester, 'the setup screen');
   });
 
   testWidgets('board draws no Western digits, tall tiles and short', (WidgetTester tester) async {

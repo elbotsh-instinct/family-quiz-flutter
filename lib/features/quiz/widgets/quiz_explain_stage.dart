@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/lesson_chapters.dart';
 import 'package:family_quiz/core/widgets/mode_explain_page.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/widgets/host_figure.dart';
@@ -93,15 +94,7 @@ abstract final class QuizExplainCaption {
   /// «لوحة تصنيفات» 0.24, «سهل بعشرة» 3.52, «ومتوسط بعشرين» 4.66, «وصعب
   /// بثلاثين» 6.22, «الفريقان يتناوبان» 8.01, «والخطأ...» 9.94, «والاختيارات...»
   /// 14.24. Seven clauses, seven lines, seven moments.
-  static const List<double> onsets = <double>[
-    0.24,
-    3.52,
-    4.66,
-    6.22,
-    8.01,
-    9.94,
-    14.24,
-  ];
+  static const List<double> onsets = <double>[0.24, 3.52, 4.66, 6.22, 8.01, 9.94, 14.24];
 
   static List<String> clausesOf(List<String> sentences) {
     final List<String> out = <String>[];
@@ -165,14 +158,6 @@ const int _heroRow = 3;
 const int _stealColumn = 1;
 const int _choicesColumn = 2;
 
-/// The rise the card makes as it arrives, and the margin it must keep over the
-/// content it holds. The rise has to stay smaller than the margin or the card
-/// slides out from under the tile it was built for; the assert inside the
-/// question panel is what keeps the next person from raising one without the
-/// other.
-const double _cardRise = 10;
-const double _cardMargin = 14;
-
 class QuizExplainStage extends StatelessWidget {
   const QuizExplainStage({
     super.key,
@@ -182,7 +167,6 @@ class QuizExplainStage extends StatelessWidget {
     required this.sentence,
     required this.sentenceIndex,
     this.reduceMotion = false,
-    this.bare = false,
   });
 
   /// Where the piece is, in seconds against [QuizExplainBeats.total].
@@ -192,14 +176,6 @@ class QuizExplainStage extends StatelessWidget {
   final String sentence;
   final int sentenceIndex;
   final bool reduceMotion;
-
-  /// Paint the room and nothing else.
-  ///
-  /// For the band guard's reference: the stage with no content on it, so that
-  /// everything the piece draws - the caption card included - counts as content.
-  /// A reference that draws the card says "this part does not count", which is a
-  /// hole in the mask by another name.
-  final bool bare;
 
   /// A beat as 0-1 with its own easing.
   ///
@@ -247,42 +223,17 @@ class QuizExplainStage extends StatelessWidget {
         final double w = box.maxWidth;
         final double h = box.maxHeight;
         final double s = math.min(w / 364, h / 867).clamp(0.62, 2.6);
-        // The recession belongs to the card's life, not to the section.
-        //
-        // One value, read by everything that steps back: the veil, the price
-        // heads, the marker and the board's own dim. It used to be a
-        // section-level span that ran to the end of the clip, so the veil painted
-        // a full-frame ink layer at 0.34 * recede from 9.39 to 18.24 - the whole
-        // of the 28% drop in board luminance at 14.24 (53.48 to 38.54, which the
-        // veil predicts to a decimal) - and the price heads stayed faded through
-        // the plates phase. Two dimming mechanisms on two clocks is the defect;
-        // this is the one clock.
-        final double recede = math.max(
-          _during(QuizExplainBeats.wrong - 0.05, QuizExplainBeats.choices - 0.15, edge: 0.45),
-          _during(QuizExplainBeats.plates + 0.05, QuizExplainBeats.settle, edge: 0.45),
+        // The board steps back once a tile is lifted out of it, and comes
+        // forward again for the second one.
+        final double recede = _during(
+          QuizExplainBeats.wrong - 0.55,
+          QuizExplainBeats.settle,
+          edge: 0.45,
         );
         final _Geometry g = _Geometry(w: w, h: h, s: s, recede: recede);
 
-        final double settle = 0.035 * _at(QuizExplainBeats.settle, QuizExplainBeats.total);
-
-        if (bare) {
-          // The room IS the reference: it is the piece's own backdrop, painted
-          // in every frame. A reference without it made every row differ from
-          // the reference for a reason that has nothing to do with content, and
-          // the scan read 0.0% of 867 rows on six different moments - a
-          // measurement that cannot fail. Content is everything above the room.
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: AppColors.hairline),
-              gradient: AppGradients.room,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              child: _room(g),
-            ),
-          );
-        }
+        final double focus = reduceMotion ? 0 : .035 * recede;
+        final double settle = focus + .035 * _at(QuizExplainBeats.settle, QuizExplainBeats.total);
 
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -303,14 +254,6 @@ class QuizExplainStage extends StatelessWidget {
                     fit: StackFit.expand,
                     children: <Widget>[
                       _columns(g),
-                      // Which state the board is in, for a gate that has to tell
-                      // "a card's entrance over a board at full presence" from
-                      // "an empty card over a board that has stepped back".
-                      SizedBox.shrink(
-                        key: g.recede >= 0.5
-                            ? const Key('quiz.explain.board.receded')
-                            : const Key('quiz.explain.board.resting'),
-                      ),
                       _board(g),
                       _veil(g),
                       // The scoreboard stays lit while the card is open: it is
@@ -378,7 +321,11 @@ class QuizExplainStage extends StatelessWidget {
   /// moving between them: the turn is the rule, so the turn is the motion.
   Widget _teamCards(_Geometry g) {
     final double enter = _at(0.05, 0.55, curve: AppMotion.emphasized);
-    final double pass = _at(QuizExplainBeats.teams, QuizExplainBeats.teams + 0.7, curve: AppMotion.emphasized);
+    final double pass = _at(
+      QuizExplainBeats.teams,
+      QuizExplainBeats.teams + 0.7,
+      curve: AppMotion.emphasized,
+    );
     // The scoreboard is alive, and only twice: team one takes the ٣٠ when the
     // third price is named (a question won), and team two takes the stolen ١٠
     // when the half lands. Nothing else on the screen moves a number.
@@ -386,8 +333,16 @@ class QuizExplainStage extends StatelessWidget {
     final double stolen = _at(QuizExplainBeats.half + 0.30, QuizExplainBeats.half + 0.80);
     // The bump is an event, not a state: it fades back to nothing so the number
     // stops glowing once the points have landed.
-    final double wonFlash = _during(QuizExplainBeats.hard + 0.45, QuizExplainBeats.hard + 1.15, edge: 0.18);
-    final double stolenFlash = _during(QuizExplainBeats.half + 0.30, QuizExplainBeats.half + 1.00, edge: 0.18);
+    final double wonFlash = _during(
+      QuizExplainBeats.hard + 0.45,
+      QuizExplainBeats.hard + 1.15,
+      edge: 0.18,
+    );
+    final double stolenFlash = _during(
+      QuizExplainBeats.half + 0.30,
+      QuizExplainBeats.half + 1.00,
+      edge: 0.18,
+    );
     return Positioned(
       left: g.cardsLeft,
       right: g.gutter,
@@ -413,7 +368,12 @@ class QuizExplainStage extends StatelessWidget {
                   // The mark's own window, wide enough for two pen strokes: it
                   // used to be drawn inside a 220 ms fade, so both strokes
                   // landed as a single snap.
-                  crossed: _at(QuizExplainBeats.wrong, QuizExplainBeats.wrong + 0.32, curve: Curves.easeOut) *
+                  crossed:
+                      _at(
+                        QuizExplainBeats.wrong,
+                        QuizExplainBeats.wrong + 0.32,
+                        curve: Curves.easeOut,
+                      ) *
                       (1 - _at(QuizExplainBeats.choices - 0.3, QuizExplainBeats.choices)),
                   note: 0,
                 ),
@@ -453,8 +413,10 @@ class QuizExplainStage extends StatelessWidget {
     if (enter <= 0) {
       return const SizedBox.shrink();
     }
-    final bool lost = _during(QuizExplainBeats.wrong, QuizExplainBeats.half + 0.2, edge: 0.25) > 0.35;
-    final bool won = _during(QuizExplainBeats.half + 0.4, QuizExplainBeats.choices - 0.2, edge: 0.3) > 0.35;
+    final bool lost =
+        _during(QuizExplainBeats.wrong, QuizExplainBeats.half + 0.2, edge: 0.25) > 0.35;
+    final bool won =
+        _during(QuizExplainBeats.half + 0.4, QuizExplainBeats.choices - 0.2, edge: 0.3) > 0.35;
     final CharacterBeat beat = lost
         ? CharacterBeat.loss
         : (won ? CharacterBeat.win : CharacterBeat.waiting);
@@ -475,7 +437,11 @@ class QuizExplainStage extends StatelessWidget {
   /// explanation adds: without it a column is a column, with it a column is a
   /// price.
   Widget _columns(_Geometry g) {
-    final double enter = _at(QuizExplainBeats.rows, QuizExplainBeats.rows + 0.5, curve: AppMotion.emphasized);
+    final double enter = _at(
+      QuizExplainBeats.rows,
+      QuizExplainBeats.rows + 0.5,
+      curve: AppMotion.emphasized,
+    );
     if (enter <= 0) {
       return const SizedBox.shrink();
     }
@@ -519,7 +485,6 @@ class QuizExplainStage extends StatelessWidget {
   /// board screen's own grid.
   Widget _board(_Geometry g) {
     return Positioned(
-      key: const Key('quiz.explain.board'),
       left: g.gutter,
       right: g.gutter,
       top: g.boardTop,
@@ -530,43 +495,48 @@ class QuizExplainStage extends StatelessWidget {
         child: Column(
           children: <Widget>[
             for (int row = 0; row < _categories.length; row++)
-            Padding(
-              padding: EdgeInsets.only(bottom: row == _categories.length - 1 ? 0 : g.gap),
-              child: SizedBox(
-                height: g.rowH,
-                child: _BoardRow(
-                  s: g.s,
-                  g: g,
-                  row: row,
-                  name: _categories[row],
-                  land: _at(
-                    QuizExplainBeats.deal + 0.09 * row,
-                    QuizExplainBeats.deal + 0.09 * row + 0.34,
-                    curve: AppMotion.emphasized,
+              Padding(
+                padding: EdgeInsets.only(bottom: row == _categories.length - 1 ? 0 : g.gap),
+                child: SizedBox(
+                  height: g.rowH,
+                  child: _BoardRow(
+                    s: g.s,
+                    g: g,
+                    row: row,
+                    name: _categories[row],
+                    land: _at(
+                      QuizExplainBeats.deal + 0.09 * row,
+                      QuizExplainBeats.deal + 0.09 * row + 0.34,
+                      curve: AppMotion.emphasized,
+                    ),
+                    // Each column is worth its own light: the numerals come up to
+                    // full when the column is named, and stay legible before it.
+                    columnLight: <double>[
+                      _at(QuizExplainBeats.easy, QuizExplainBeats.easy + 0.4),
+                      _at(QuizExplainBeats.medium, QuizExplainBeats.medium + 0.4),
+                      _at(QuizExplainBeats.hard, QuizExplainBeats.hard + 0.4),
+                    ],
+                    accent: accent,
+                    // The cell the piece lifts out goes once it has left.
+                    holeColumn: row == _heroRow
+                        ? (seconds < QuizExplainBeats.choices ? _stealColumn : _choicesColumn)
+                        : -1,
+                    hole: row == _heroRow
+                        ? _at(QuizExplainBeats.wrong - 0.5, QuizExplainBeats.wrong - 0.3) *
+                              (1 -
+                                  _at(
+                                    QuizExplainBeats.choices - 0.4,
+                                    QuizExplainBeats.choices - 0.2,
+                                  ))
+                        : 0,
+                    // The board steps back while a tile is out of it, and again
+                    // while the answers are open.
+                    dim:
+                        0.34 *
+                        _during(QuizExplainBeats.wrong - 0.55, QuizExplainBeats.settle, edge: 0.45),
                   ),
-                  // Each column is worth its own light: the numerals come up to
-                  // full when the column is named, and stay legible before it.
-                  columnLight: <double>[
-                    _at(QuizExplainBeats.easy, QuizExplainBeats.easy + 0.4),
-                    _at(QuizExplainBeats.medium, QuizExplainBeats.medium + 0.4),
-                    _at(QuizExplainBeats.hard, QuizExplainBeats.hard + 0.4),
-                  ],
-                  accent: accent,
-                  // The cell the piece lifts out goes once it has left.
-                  holeColumn: row == _heroRow
-                      ? (seconds < QuizExplainBeats.choices ? _stealColumn : _choicesColumn)
-                      : -1,
-                  hole: row == _heroRow
-                      ? _at(QuizExplainBeats.wrong - 0.5, QuizExplainBeats.wrong - 0.3) *
-                          (1 - _at(QuizExplainBeats.choices - 0.4, QuizExplainBeats.choices - 0.2))
-                      : 0,
-                  // One value, one clock: the board dims on the same recession
-                  // the veil, the price heads and the marker read. A second max
-                  // computed here was a second dimming mechanism.
-                  dim: 0.34 * g.recede,
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -596,107 +566,33 @@ class QuizExplainStage extends StatelessWidget {
     // The card exists while something is on it, and not between the two tiles:
     // an empty card in the middle of the frame is a plate doing nothing, and the
     // first tile has left the frame by the time the second one is lifted.
-    // The card arrives with the tile that lands on it, not a tenth of a second
-    // before: opening at wrong-0.6 while the tile lifts from wrong-0.5 put an
-    // empty card on the frame for 0.1 s, which the focus-window guard catches as
-    // 0% of the card holding anything.
-    // The card's life is the tile's life. Its exit used to be `half + 0.55`
-    // (12.73) while the first tile's exit was `choices - 0.45` (13.79), so for
-    // 1.06 s the piece showed a tile sliding away with no card behind it - the
-    // card's own exit translate carried it 48 px down and off, and the tile stood
-    // alone. Two exits for one subject will always be on screen without its
-    // container for the difference between them.
-    // A container is never on screen without its content. The card used to open
-    // at `wrong - 0.5`, the moment the tile started to fly, so for a second the
-    // frame held an open card with nothing in it while the tile was still in the
-    // air. It now opens where the tile's lift finishes (`wrong - 0.05` is 9.89:
-    // the lift runs wrong-0.5 .. wrong-0.05) and fades in over 0.15 s: the tile lands, and the card materialises around it. Same
-    // rule as the exit, which now leaves with the tile: one subject, one clock,
-    // both ends.
-    final double first = _at(QuizExplainBeats.wrong - 0.05, QuizExplainBeats.wrong + 0.10, curve: AppMotion.emphasized) *
-        (1 - _at(QuizExplainBeats.choices - 0.45, QuizExplainBeats.choices - 0.15));
-    // The card arrives with what it holds, not before. It used to open at
-    // «والاختيارات» - a second and a half before the first answer plate flips
-    // up - and since it has no children of its own it sat there as an empty
-    // card: 29% of the frame with nothing in it for 2.0 s, the only real void in
-    // the clip. Gating it on the plates means the card and its content arrive
-    // together, which is what the comment above always claimed.
-    final double second = _at(QuizExplainBeats.plates + 0.05, QuizExplainBeats.plates + 0.30, curve: AppMotion.emphasized);
+    final double first =
+        _at(
+          QuizExplainBeats.wrong - 0.6,
+          QuizExplainBeats.wrong - 0.1,
+          curve: AppMotion.emphasized,
+        ) *
+        (1 - _at(QuizExplainBeats.half + 0.55, QuizExplainBeats.half + 0.95));
+    final double second = _at(
+      QuizExplainBeats.choices - 0.45,
+      QuizExplainBeats.choices - 0.1,
+      curve: AppMotion.emphasized,
+    );
     final double appear = math.max(first, second);
     if (appear <= 0) {
       return const SizedBox.shrink();
     }
-    // The card hugs what it holds. With the tile in it that is the tile; once
-    // the tile has left and only the four answer plates are on it, the card
-    // shrinks to the plates and the label above them. It used to keep the full
-    // tile-sized height to the end of the clip, so for the last second and a
-    // half a player saw a big box with a row of buttons at the bottom of it.
-    final bool platesPhase = seconds >= QuizExplainBeats.choices;
-    // In the tile phase the card's top hugs the tile too. It used to sit at
-    // `panelTop`, 50 s above the tile's own top, holding a band of card that
-    // carried nothing until the medal arrived - 46% of the card was air, which
-    // the focus-window guard measures as a fill of 54.2%.
-    assert(
-      _cardRise < _cardMargin,
-      'the card rise ($_cardRise) must be smaller than the margin it keeps over '
-      'its content ($_cardMargin), or the card slides out from under the tile it '
-      'holds at one end of its life',
-    );
-    final double cardTop =
-        platesPhase ? g.platesTop - 44 * g.s : g.focusRect.top - _cardMargin * g.s;
-    // The bottom edge lands on a grid boundary. Sized to the plates alone it
-    // fell across the middle of the next row of tiles, so a sliver of a cell and
-    // half a category name showed under the card's edge - a large empty box
-    // traded for a cut-off row, which is the more obvious defect of the two. The
-    // card now runs to the next row boundary, so every row behind it is either
-    // fully covered or fully visible and nothing is sliced.
-    double cardBottom = platesPhase ? g.platesTop + 84 * g.s : g.focusRect.bottom + 12 * g.s;
-    if (platesPhase) {
-      // Every boundary on THIS board, and the edge lands on the row's bottom
-      // rather than the next row's top. The loop came across as `row < 4`, which
-      // reaches the next boundary on a three-row board and stops short on a
-      // seven-row one: the card's bottom landed at 663.9, inside row 5
-      // (619.6..691.1) and 27 px above its bottom, cutting 44 px off the «ألغاز»
-      // row. Snapping to the next row's top instead would slice the plates.
-      double snapped = g.boardTop + _categories.length * (g.rowH + g.gap) - g.gap;
-      for (int row = 0; row < _categories.length; row++) {
-        final double top = g.boardTop + row * (g.rowH + g.gap);
-        if (top >= cardBottom - 1) {
-          snapped = top - g.gap;
-          break;
-        }
-      }
-      cardBottom = snapped;
-    }
-    // The card is a plate, not a slab. On the family's tablet the frame is 1.6:1
-    // and the piece is portrait-shaped, so a card running gutter to gutter was
-    // 1256 px wide and 180 tall - a letterbox strip with a tile floating in it.
-    // Capping the width against its own height leaves the portrait frame
-    // untouched (it is already narrower than the cap) and centres the plate on
-    // the wide one.
-    final double cardH = cardBottom - cardTop;
-    // The card hugs what it holds, in width as well as height. While the tile is
-    // the only thing on it, a card at the frame's full width is a wide dark strip
-    // with one object in it and air on both sides - the same defect the height
-    // had before it was gated on the plates. Once the four answer plates are on
-    // it, it needs the width they need.
-    final double cardW = platesPhase
-        ? math.min(g.w - g.gutter * 2, cardH * 3.2)
-        : math.min(g.w - g.gutter * 2, g.focusRect.width + 56 * g.s);
+    final double answers = _at(QuizExplainBeats.choices - 0.45, QuizExplainBeats.choices - 0.1);
     return Positioned(
-      left: (g.w - cardW) / 2,
-      width: cardW,
-      top: cardTop,
-      height: cardH,
+      left: g.gutter,
+      right: g.gutter,
+      top: g.panelTop,
+      height: g.panelHFor(answers),
       child: Opacity(
         opacity: appear,
         child: Transform.translate(
-          offset: Offset(0, _cardRise * g.s * (1 - appear)),
+          offset: Offset(0, 46 * g.s * (1 - appear)),
           child: Container(
-            // Named so a guard can measure the card itself and not only the
-            // frame it sits in: on a focus beat the composition gives the frame
-            // to the plate, and what has to be full is the plate.
-            key: const Key('quiz.explain.card'),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -721,7 +617,9 @@ class QuizExplainStage extends StatelessWidget {
   Widget _focus(_Geometry g) {
     final bool first = seconds < QuizExplainBeats.choices;
     final int column = first ? _stealColumn : _choicesColumn;
-    final double liftFrom = first ? QuizExplainBeats.wrong - 0.5 : QuizExplainBeats.halveQuestion - 0.85;
+    final double liftFrom = first
+        ? QuizExplainBeats.wrong - 0.5
+        : QuizExplainBeats.halveQuestion - 0.85;
     // Spring, not easeOutQuint: the tile has to arrive and settle. An eased
     // lift stops dead at its landing point, which is what made every move in
     // the piece start at full speed and finish with nothing.
@@ -732,17 +630,27 @@ class QuizExplainStage extends StatelessWidget {
 
     // The first tile goes when the answers open; the second stays, because it is
     // the last thing said.
-    final double away = first ? _at(QuizExplainBeats.choices - 0.45, QuizExplainBeats.choices - 0.15) : 0;
+    final double away = first
+        ? _at(QuizExplainBeats.choices - 0.45, QuizExplainBeats.choices - 0.15)
+        : 0;
     final double roll = first
         ? 0
-        : _at(QuizExplainBeats.halveQuestion, QuizExplainBeats.halveQuestion + QuizExplainBeats.roll, curve: AppMotion.emphasized);
+        : _at(
+            QuizExplainBeats.halveQuestion,
+            QuizExplainBeats.halveQuestion + QuizExplainBeats.roll,
+            curve: AppMotion.emphasized,
+          );
 
     final Rect source = g.scaledTileRect(_heroRow, column);
     final Rect middle = g.focusRect;
     final Rect rect = Rect.lerp(source, middle, lift)!;
 
     // The half: out of the tile, across the frame, under the card it belongs to.
-    final double out = _at(QuizExplainBeats.steal, QuizExplainBeats.steal + 1.05, curve: Curves.easeInOutCubic);
+    final double out = _at(
+      QuizExplainBeats.steal,
+      QuizExplainBeats.steal + 1.05,
+      curve: Curves.easeInOutCubic,
+    );
     final Rect card = g.teamCardRect(1);
     final Rect from = Rect.fromCenter(center: middle.center, width: 46 * g.s, height: 26 * g.s);
     final Rect to = Rect.fromCenter(
@@ -760,7 +668,6 @@ class QuizExplainStage extends StatelessWidget {
           child: Opacity(
             opacity: (lift * (1 - away)).clamp(0.0, 1.0),
             child: _FocusTile(
-              key: const Key('quiz.explain.focus'),
               s: g.s,
               roll: roll,
               from: arabicDigits(first ? '20' : '30'),
@@ -787,7 +694,11 @@ class QuizExplainStage extends StatelessWidget {
   /// The choices lifeline: the medal, the four answer plates, and the question's
   /// number halving above them.
   Widget _choices(_Geometry g) {
-    final double medal = _at(QuizExplainBeats.choices, QuizExplainBeats.choices + 0.45, curve: AppMotion.emphasized);
+    final double medal = _at(
+      QuizExplainBeats.choices,
+      QuizExplainBeats.choices + 0.45,
+      curve: AppMotion.emphasized,
+    );
     if (medal <= 0) {
       return const SizedBox.shrink();
     }
@@ -837,7 +748,10 @@ class QuizExplainStage extends StatelessWidget {
           top: g.focusRect.top - 6 * g.s,
           right: g.focusRect.left - 22 * g.s,
           child: Opacity(
-            opacity: _at(QuizExplainBeats.halveQuestion + 0.20, QuizExplainBeats.halveQuestion + 0.45),
+            opacity: _at(
+              QuizExplainBeats.halveQuestion + 0.20,
+              QuizExplainBeats.halveQuestion + 0.45,
+            ),
             child: _HalfChip(s: g.s, accent: accent),
           ),
         ),
@@ -853,9 +767,8 @@ class QuizExplainStage extends StatelessWidget {
     return Positioned(
       left: g.gutter,
       right: g.gutter,
-      bottom: g.captionBottom,
+      bottom: 10 * g.s,
       child: Container(
-        key: const Key('quiz.explain.caption'),
         padding: EdgeInsets.fromLTRB(14 * g.s, 10 * g.s, 14 * g.s, 12 * g.s),
         decoration: BoxDecoration(
           color: AppColors.ink.withValues(alpha: 0.62),
@@ -874,12 +787,26 @@ class QuizExplainStage extends StatelessWidget {
                   decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
                 ),
                 SizedBox(width: 6 * g.s),
-                Text(
-                  title,
-                  style: AppTypography.textTheme.labelSmall?.copyWith(
-                    fontSize: AppTypeSize.tinyPlus * g.s,
-                    fontWeight: FontWeight.w800,
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.textTheme.labelSmall?.copyWith(
+                      fontSize: AppTypeSize.tinyPlus * g.s,
+                      fontWeight: FontWeight.w800,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: LessonChapters(
+                    onsets: QuizExplainCaption.onsets,
+                    seconds: seconds,
+                    duration: QuizExplainBeats.total,
                     color: accent,
+                    reduced: reduceMotion,
                   ),
                 ),
               ],
@@ -951,26 +878,10 @@ class _Geometry {
   double get headerTop => boardTop - 28 * s;
   double get headerH => 22 * s;
   double get boardTop => teamTop + hostH + 36 * s;
-  /// The first row of tiles. Ported with the card fix: the card's bottom edge
-  /// lands on this grid so it never slices a row in half.
-  double get gridTop => boardTop + headerH + gap;
   double get labelW => 92 * s;
 
-  /// The board takes every row the caption does not need.
-  ///
-  /// It used to be `h * 0.965 - 86 * s - boardTop - 10 * s`: a guessed
-  /// reservation that was 57 px larger than the caption actually is, so the last
-  /// row of the board ended 65 px above the caption's card and the stage was
-  /// taller than what it held. The board now stops one gap above the caption's
-  /// own top edge, and both numbers come from the tokens the caption draws with
-  /// rather than from a guess.
-  double get boardH => (h - captionBottom - captionH - gap - boardTop).clamp(200.0, h);
-
-  /// The caption's bottom margin and its own height: its padding, the title row
-  /// and the two lines it reserves. Measured against the drawn card at 412x915
-  /// this is within 2 px, and it moves with `s` the way the card does.
-  double get captionBottom => 10 * s;
-  double get captionH => 100 * s;
+  /// The board takes the middle of the frame; the caption owns the bottom.
+  double get boardH => (h * 0.965 - 86 * s - boardTop - 10 * s).clamp(200.0, h);
   double get rowH => (boardH - gap * (_categories.length - 1)) / _categories.length;
   // Three tiles and three gaps: one between the label and the first tile,
   // then one between each pair. The count is what keeps the row inside the
@@ -991,12 +902,7 @@ class _Geometry {
     final double cx = gutter + (w - gutter * 2) / 2;
     double mapX(double x) => cx + (x - cx) * boardScale;
     double mapY(double y) => boardTop + (y - boardTop) * boardScale;
-    return Rect.fromLTRB(
-      mapX(cell.left),
-      mapY(cell.top),
-      mapX(cell.right),
-      mapY(cell.bottom),
-    );
+    return Rect.fromLTRB(mapX(cell.left), mapY(cell.top), mapX(cell.right), mapY(cell.bottom));
   }
 
   /// Where the lifted tile lives while it is the subject: centred, above the
@@ -1088,7 +994,10 @@ class _TeamCard extends StatelessWidget {
         ),
         boxShadow: <BoxShadow>[
           if (active > 0.05)
-            BoxShadow(color: color.withValues(alpha: 0.25 * active), blurRadius: 18 * s),
+            BoxShadow(
+              color: color.withValues(alpha: 0.25 * active),
+              blurRadius: 18 * s,
+            ),
         ],
       ),
       child: Stack(
@@ -1399,7 +1308,10 @@ class _Cell extends StatelessWidget {
           boxShadow: <BoxShadow>[
             BoxShadow(color: AppColors.shadow, blurRadius: 8 * s, offset: Offset(0, 3 * s)),
             if (light > 0.05)
-              BoxShadow(color: accent.withValues(alpha: 0.20 * light), blurRadius: 16 * s),
+              BoxShadow(
+                color: accent.withValues(alpha: 0.20 * light),
+                blurRadius: 16 * s,
+              ),
           ],
         ),
         child: Container(
@@ -1428,7 +1340,6 @@ class _Cell extends StatelessWidget {
 /// The tile the shot is about: bigger, brighter, carrying a number that rolls.
 class _FocusTile extends StatelessWidget {
   const _FocusTile({
-    super.key,
     required this.s,
     required this.roll,
     required this.from,
@@ -1502,7 +1413,12 @@ class _FocusTile extends StatelessWidget {
 /// Two numerals, one sliding up out of the other. The halving is a mechanism,
 /// not a fade: the digits move, so the eye can follow which way the number went.
 class _NumberRoll extends StatelessWidget {
-  const _NumberRoll({required this.from, required this.to, required this.t, required this.fontSize});
+  const _NumberRoll({
+    required this.from,
+    required this.to,
+    required this.t,
+    required this.fontSize,
+  });
 
   final String from;
   final String to;
@@ -1637,7 +1553,10 @@ class _Medal extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: accent.withValues(alpha: 0.7 + 0.3 * lit)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: accent.withValues(alpha: 0.22 + 0.2 * lit), blurRadius: 20 * s),
+          BoxShadow(
+            color: accent.withValues(alpha: 0.22 + 0.2 * lit),
+            blurRadius: 20 * s,
+          ),
         ],
       ),
       child: Row(
@@ -1662,7 +1581,12 @@ class _Medal extends StatelessWidget {
 /// One of the four answers the lifeline opens: a plate that flips up from below
 /// on its own beat.
 class _ChoicePlate extends StatelessWidget {
-  const _ChoicePlate({required this.width, required this.s, required this.index, required this.open});
+  const _ChoicePlate({
+    required this.width,
+    required this.s,
+    required this.index,
+    required this.open,
+  });
 
   final double width;
   final double s;

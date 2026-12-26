@@ -1,9 +1,10 @@
+
 import 'dart:async';
 import 'dart:math';
-
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
@@ -18,12 +19,18 @@ import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
+import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BuzzScreen extends StatefulWidget {
-  const BuzzScreen({super.key, required this.onExit, this.game, this.seatStore});
+  const BuzzScreen({super.key, required this.onExit,
+    this.onWinner, this.game, this.seatStore});
 
   final VoidCallback onExit;
+
+  /// Who won, when this game can say. The evening commits it on exit, so a
+  /// family that walks away still gets the round counted, once.
+  final ValueChanged<int?>? onWinner;
 
   /// A round handed in by a test, so a golden can be captured in a chosen state.
   final BuzzGame? game;
@@ -36,7 +43,10 @@ class BuzzScreen extends StatefulWidget {
   State<BuzzScreen> createState() => _BuzzScreenState();
 }
 
-class _BuzzScreenState extends State<BuzzScreen> {
+class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen> {
+  @override
+  ValueChanged<int?>? get winnerCallback => widget.onWinner;
+
   List<CharacterId> _cast = kDefaultSeatCast;
 
   /// The two seats the family picked, so the tokens wear the characters they
@@ -67,9 +77,9 @@ class _BuzzScreenState extends State<BuzzScreen> {
   bool _prepared = false;
   List<String> _names = <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo];
 
-  Timer? _countdownTick;
-  Timer? _questionPause;
-  Timer? _answerClock;
+  GameTimer? _countdownTick;
+  GameTimer? _questionPause;
+  GameTimer? _answerClock;
   int _count = 3;
   int _answerLeft = _answerSeconds;
 
@@ -157,7 +167,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
     _stopClocks();
     setState(() => _count = 3);
     MiniSound.fire(MiniCue.buzzTick);
-    _countdownTick = Timer.periodic(const Duration(milliseconds: 700), (Timer timer) {
+    _countdownTick = GameTimer.periodic(const Duration(milliseconds: 700), (GameTimer timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -169,7 +179,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
       }
       timer.cancel();
       _countdownTick = null;
-      _questionPause = Timer(Duration(milliseconds: 300 + _random.nextInt(700)), () {
+      _questionPause = GameTimer(Duration(milliseconds: 300 + _random.nextInt(700)), () {
         if (!mounted) {
           return;
         }
@@ -203,7 +213,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
   void _startAnswerClock() {
     _answerClock?.cancel();
     setState(() => _answerLeft = _answerSeconds);
-    _answerClock = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+    _answerClock = GameTimer.periodic(const Duration(seconds: 1), (GameTimer timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -311,6 +321,7 @@ class _BuzzScreenState extends State<BuzzScreen> {
     return ListenableBuilder(
       listenable: game,
       builder: (BuildContext context, Widget? child) {
+        reportOutcome(finished: game.phase == BuzzPhase.finished, seat: game.winner == null ? null : game.players.indexOf(game.winner!));
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final double plateMax = (constraints.maxHeight * 0.52).clamp(
@@ -569,14 +580,18 @@ class _BuzzScreenState extends State<BuzzScreen> {
                   }
                   setState(g.start);
                 },
+                // The one control a family must press: filled, dark on light,
+                // like every other primary action in the game. It used to be a
+                // brass wash with brass text, the lowest contrast on the screen.
                 child: Container(
                   height: 56,
                   alignment: Alignment.center,
-                  color: AppColors.brass.withValues(alpha: 0.18),
+                  color: AppColors.brass,
                   child: Text(
                     MinigamesStrings.buzzStart,
                     style: AppTypography.textTheme.titleMedium?.copyWith(
-                      color: AppColors.brassSoft,
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -593,41 +608,23 @@ class _BuzzScreenState extends State<BuzzScreen> {
       case BuzzPhase.ready:
         return const SizedBox.shrink();
       case BuzzPhase.countdown:
-        // The numeral is the whole state, so it owns the band: a countdown that
-        // is one huge number should look like one huge number, not a number in a
-        // box with empty margins. It is drawn at a reference size and scaled to
-        // the box by FittedBox, which fits both dimensions at once.
-        //
-        // It used to be sized as `maxHeight * 0.98` clamped to `maxWidth * 0.92`.
-        // The width clamp was written for a two-digit numeral and capped a
-        // one-digit numeral at 0.92 of the phone's width, which is 379 px of type
-        // in a 735 px band: the content used 315 px, 43% of its band, and the
-        // frame's fill check said so.
-        // The box is the band, not the numeral's own size: FittedBox only
-        // scales when something constrains it, and a Centre around it hands it a
-        // loose box, so it drew at the reference size and the content measured
-        // 110 px of 735 - worse than the clamp it replaced. The SizedBox is the
-        // measurement.
+        // The numeral is the whole state, so it is sized from the field it is
+        // given rather than from the type scale: at a fixed 120 it sat in the
+        // middle of a full-bleed field with a quarter of the field empty above it
+        // and another quarter below.
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            // The band is finite on a phone and infinite inside a scroll view;
-            // an infinite SizedBox is a layout assertion, so the fallback is the
-            // screen it is drawn on.
-            final Size screen = MediaQuery.sizeOf(context);
-            final double width = constraints.maxWidth.isFinite ? constraints.maxWidth : screen.width;
-            final double height = constraints.maxHeight.isFinite ? constraints.maxHeight : screen.height;
-            return SizedBox(
-              width: width,
-              height: height,
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: Text(
-                  arNum(_count),
-                  style: AppTypography.textTheme.displayLarge?.copyWith(
-                    fontSize: AppTypeSize.countdown,
-                    height: 0.92,
-                    color: AppColors.brassSoft,
-                  ),
+            final double size = (constraints.maxHeight * 0.98).clamp(
+              AppTypeSize.countdown,
+              constraints.maxWidth * 0.92,
+            );
+            return Center(
+              child: Text(
+                arNum(_count),
+                style: AppTypography.textTheme.displayLarge?.copyWith(
+                  fontSize: size,
+                  height: 0.92,
+                  color: AppColors.brassSoft,
                 ),
               ),
             );
@@ -916,9 +913,15 @@ class _BuzzScreenState extends State<BuzzScreen> {
                       // so what is in it grows with it: the name on top, the tap
                       // word as the biggest thing in the card, the score under it.
                       final double h = constraints.maxHeight;
-                      final double name = (h * 0.16).clamp(18.0, 36.0);
-                      final double tap = (h * 0.34).clamp(26.0, 110.0);
-                      final double score = (h * 0.18).clamp(16.0, 44.0);
+                      // The fractions are of the card the reader sees, so the
+                      // reader's scale is divided back out: without it the three
+                      // lines take 0.68 of the card at 1.0 and 0.88 of it at 1.3,
+                      // and the card overflows by 11 dp on a 412x915 phone at a
+                      // normal text bump.
+                      final double ts = MediaQuery.textScalerOf(context).scale(1);
+                      final double name = (h * 0.16).clamp(18.0, 36.0) / ts;
+                      final double tap = (h * 0.34).clamp(26.0, 110.0) / ts;
+                      final double score = (h * 0.18).clamp(16.0, 44.0) / ts;
                       return SizedBox.expand(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,

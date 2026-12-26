@@ -92,12 +92,6 @@ abstract final class MiniCue {
   ];
 }
 
-/// What each placement plays.
-///
-/// Every name in [MiniCue] is here, including the ones whose own sound has not
-/// been made yet: those are null on purpose, and the game is silent at that
-/// moment rather than borrowing a sound from another moment. A name dropped
-/// from this map is a cue nobody will ever remember to add back.
 const Map<String, SoundCue?> kMiniCueSound = <String, SoundCue?>{
   // The caption arrives, the player skips: the app's own tap, not an effect.
   MiniCue.captionIn: SoundCue.tap,
@@ -132,24 +126,19 @@ const Map<String, SoundCue?> kMiniCueSound = <String, SoundCue?>{
 
   // ---- أطول سلسلة: the rail
   MiniCue.chainTile: SoundCue.fxTile,
-  // The slot slide is still missing.
-  MiniCue.chainSlot: null,
+  MiniCue.chainSlot: SoundCue.slot,
   MiniCue.chainWrong: SoundCue.fxBuzzWrong,
 
   // ---- مين أنا: the room
   MiniCue.whoPass: SoundCue.fxPageTurn,
   MiniCue.whoTick: SoundCue.fxTick,
-  // The cheer when the word gets through needs a real crowd recording, which
-  // is not something to synthesise. Silent until it lands.
-  MiniCue.whoCorrect: null,
+  MiniCue.whoCorrect: SoundCue.cheer,
 
   // ---- أتوبيس كومبليت: the paper
-  // The paper slide is still missing.
-  MiniCue.busSheet: null,
+  MiniCue.busSheet: SoundCue.sheet,
   MiniCue.busStamp: SoundCue.fxPress,
   MiniCue.busPencil: SoundCue.fxPen,
-  // A palm flat on the table is still missing.
-  MiniCue.busSlap: null,
+  MiniCue.busSlap: SoundCue.palm,
 
   // ---- every game: the room erupts
   MiniCue.gameWin: SoundCue.win,

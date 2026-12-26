@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/quiz/quiz_strings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,21 +17,14 @@ class QuizTimerRing extends StatelessWidget {
     required this.total,
     required this.running,
     required this.onToggle,
-    required this.onRestart,
     this.size = 84,
-    this.showControls = true,
   });
 
   final int seconds;
   final int total;
   final bool running;
   final VoidCallback onToggle;
-  final VoidCallback onRestart;
   final double size;
-
-  /// The two buttons next to the ring. Compact density drops them: the ring is
-  /// small enough there that they would push the header row past a 320dp card.
-  final bool showControls;
 
   @override
   Widget build(BuildContext context) {
@@ -45,38 +39,58 @@ class QuizTimerRing extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             GestureDetector(
-              onTap: showControls ? null : onToggle,
+              onTap: onToggle,
               behavior: HitTestBehavior.opaque,
               child: Semantics(
-                button: !showControls,
-                label: showControls
-                    ? null
-                    : (running ? QuizStrings.pauseTimer : QuizStrings.resumeTimer),
+                button: true,
+                // Its own node: the ring is a control, not a caption for the
+                // number inside it. The seconds ride along as the hint so a
+                // screen reader still says how long is left.
+                container: true,
+                excludeSemantics: true,
+                label: running ? QuizStrings.pauseTimer : QuizStrings.resumeTimer,
+                hint: arabicDigits('$seconds'),
                 child: SizedBox(
                   width: size,
                   height: size,
                   child: Stack(
                     alignment: Alignment.center,
                     children: <Widget>[
-                      CustomPaint(
-                        size: Size.square(size),
-                        painter: _RingPainter(fraction: fraction, color: color),
-                      ),
-                      Text(
-                        arabicDigits('$seconds'),
-                        style: AppTypography.textTheme.titleLarge?.copyWith(
-                          fontSize: size * 0.34,
-                          height: 1,
-                          color: urgent ? AppColors.danger : AppColors.cream,
-                          fontWeight: FontWeight.w800,
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: fraction, end: fraction),
+                        duration: gameMotionEnabled(context) && running && seconds > 0
+                            ? AppMotion.base
+                            : Duration.zero,
+                        builder: (BuildContext context, double value, Widget? child) => CustomPaint(
+                          size: Size.square(size),
+                          painter: _RingPainter(fraction: value, color: color),
                         ),
                       ),
-                      if (!showControls && !running)
-                        Icon(
-                          Icons.pause_rounded,
-                          size: size * 0.26,
+                      GameMotion(
+                        event: urgent ? seconds : null,
+                        beat: MotionBeat.pulse,
+                        onMount: false,
+                        child: Text(
+                          arabicDigits('$seconds'),
+                          style: AppTypography.textTheme.titleLarge?.copyWith(
+                            fontSize: size * 0.34,
+                            height: 1,
+                            color: urgent ? AppColors.danger : AppColors.cream,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      // The glyph says what a tap will do, and it is the only
+                      // control: the ring is 96 px, so the target is the thing
+                      // that is already drawn rather than a chip beside it.
+                      Positioned(
+                        bottom: size * .10,
+                        child: Icon(
+                          running ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          size: size * 0.16,
                           color: AppColors.brass.withValues(alpha: 0.9),
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -87,55 +101,17 @@ class QuizTimerRing extends StatelessWidget {
               QuizStrings.questionClock,
               maxLines: 1,
               style: AppTypography.textTheme.labelSmall?.copyWith(
-                fontSize: AppTypeSize.tiny,
+                fontSize: AppType.caption,
                 color: AppColors.creamMuted,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
-        if (showControls) ...<Widget>[
-          const SizedBox(width: AppSpacing.xs),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _control(
-                icon: running ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                label: running ? QuizStrings.pauseTimer : QuizStrings.resumeTimer,
-                onTap: onToggle,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _control(
-                icon: Icons.refresh_rounded,
-                label: QuizStrings.restartTimer,
-                onTap: onRestart,
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
 
-  Widget _control({required IconData icon, required String label, required VoidCallback onTap}) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: AppColors.surface.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          onTap: onTap,
-          child: SizedBox(
-            width: 30,
-            height: 26,
-            child: Icon(icon, size: 16, color: AppColors.creamDim),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _RingPainter extends CustomPainter {

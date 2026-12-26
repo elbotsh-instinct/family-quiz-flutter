@@ -573,7 +573,12 @@ void main() {
         find.byKey(const Key('turn.ladder.ص')),
       );
       expect(current.height, greaterThan(0), reason: 'السلّم اختفى على ٣٢٠');
-      expect(current.height, lessThanOrEqualTo(40), reason: 'لازم يكون مضغوط');
+      // The rung takes the band now: pinning it at 34 left the plate 32% full.
+      final Rect ladderPlate = tester.getRect(
+        find.ancestor(of: find.byKey(const Key('turn.ladder.ص')), matching: find.byType(MiniPlate)).first,
+      );
+      expect(current.height / ladderPlate.height, greaterThanOrEqualTo(0.5),
+          reason: 'السلّم بيسيب فراغ جوه اللوحة');
       // والترتيب من اليمين لليسار: ص ض ط ظ ع
       final int at = kArabicAlphabet.indexOf('ص');
       double previous = 10000;

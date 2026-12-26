@@ -5,7 +5,10 @@ import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/l10n/numbers.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/core/widgets/bank_picture.dart';
+import 'package:family_quiz/core/widgets/dismiss_control.dart';
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/core/widgets/screen_frame.dart';
 import 'package:family_quiz/features/quiz/quiz_category_copy.dart';
 import 'package:family_quiz/features/quiz/quiz_category_style.dart';
@@ -43,9 +46,18 @@ class QuizQuestionScreen extends StatefulWidget {
 class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   int? _countdown;
   bool _queued = false;
-  Timer? _beat;
+  GameTimer? _beat;
 
   final ScrollController _scroll = ScrollController();
+  /// The choices block, so the purchase can bring it into view.
+  final GlobalKey _choicesAnchor = GlobalKey();
+  /// The stem's own scroll, used only when the options are pinned.
+  final ScrollController _stemScroll = ScrollController();
+  bool _stemScrolls = false;
+  /// How many steps the stem has given up to fit the pinned band. The question
+  /// shrinks before it is ever truncated: a smaller question is still a whole
+  /// question, and a cut clause is not.
+  int _stemStep = 0;
   bool _moreBelow = false;
 
   @override
@@ -71,9 +83,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       blendMode: BlendMode.dstIn,
       shaderCallback: (Rect bounds) {
         if (!_moreBelow) {
-          return const LinearGradient(
-            colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
-          ).createShader(bounds);
+          return const LinearGradient(colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFFFFF)])
+              .createShader(bounds);
         }
         const double fade = 26;
         final double height = bounds.height;
@@ -137,7 +148,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       return;
     }
     setState(() => _countdown = 3);
-    _beat = Timer(const Duration(milliseconds: 420), _beatTick);
+    _beat = GameTimer(const Duration(milliseconds: 420), _beatTick);
   }
 
   void _beatTick() {
@@ -162,7 +173,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     }
     if (count > 1) {
       setState(() => _countdown = count - 1);
-      _beat = Timer(const Duration(milliseconds: 420), _beatTick);
+      _beat = GameTimer(const Duration(milliseconds: 420), _beatTick);
       return;
     }
     setState(() {
@@ -210,6 +221,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           children: <Widget>[
             QuizSlimScoreBar(game: game),
             SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
+            _headerBlock(context, current, compact),
+            SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
             Expanded(
               child: Stack(
                 children: <Widget>[
@@ -220,6 +233,25 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                         // content at the top, so the question always starts right under
                         // the header. The verdict row below never moves either way.
                         _scheduleCue();
+                        // Pinned only where the band can hold four rows, the
+                        // reveal row and a stem worth reading: 188 px at
+                        // 320x568 cannot, and pinning there cost the stem
+                        // entirely. Below the line the card keeps scrolling,
+                        // which at least keeps the question on the screen.
+                        final bool canPin = constraints.maxHeight >= 300;
+                        if (canPin &&
+                            (current.halved || current.question.optionsAreVerdicts)) {
+                          // The options were bought. They are a fixed cost and
+                          // must never be clipped or scrolled to: the stem takes
+                          // what is left, in its own region, with a fade at both
+                          // edges when it does not fit.
+                          return _optionsBand(
+                            context,
+                            current,
+                            compact,
+                            constraints.maxHeight,
+                          );
+                        }
                         return SingleChildScrollView(
                           controller: _scroll,
                           child: ConstrainedBox(
@@ -233,14 +265,23 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                             // of the room it was given, so the leftover is two small
                             // gaps instead of one 400 px block.
                             child: Column(
+                              // The card fills the band and spreads its own
+                              // content: the question sits in the middle of the
+                              // room it was given, the reveal row at its foot.
+                              // Anchored at the top: the team pills and the timer
+                              // row are one header block, not two blocks with
+                              // 170 px between them. What is left over is spent
+                              // by the question below, not by the gap above it.
+                              // The card sits at the foot of its band, so what is
+                              // left over is air above the question - the one
+                              // place on this screen where empty space belongs to
+                              // something - instead of a gap between the reveal
+                              // button and the lifelines below it.
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: <Widget>[
                                 _card(context, current, compact),
-                                if (current.answerVisible)
-                                  _answerSheet(current)
-                                else if (current.challengeStep == 0)
-                                  _revealRow(compact),
+                                ..._foot(context, current, compact, constraints.maxHeight),
                               ],
                             ),
                           ),
@@ -275,14 +316,19 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               // the lifeline row with its bottom half cut off, and a cut letter
               // on a family's phone reads as a broken screen.
               const SizedBox(height: AppSpacing.sm),
-              QuizLifelineBar(
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.sizeOf(context).height > 700 ? 76 : 60,
+                ),
+                child: QuizLifelineBar(
                 dense: compact,
-                onRestart: compact ? game.restartTimer : null,
+                onRestart: game.restartTimer,
                 game: game,
                 onChoices: _askChoices,
                 onChange: _askChange,
                 onHint: _askHint,
                 onExplain: widget.onExplainLifeline,
+              ),
               ),
             ],
             if (!challenge && game.currentPoints() == 0) ...<Widget>[
@@ -295,27 +341,49 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             // واقف» had no other cause.
             const SizedBox(height: AppSpacing.xl),
             _verdictRow(current, compact),
+            // A finger's width under the verdict buttons, plus the gesture bar
+            // on the phones that have one: the row was sitting on the bottom
+            // edge, which reads as a bar that has been cut off.
+            const SizedBox(height: AppSpacing.s12),
+            SizedBox(height: MediaQuery.viewPaddingOf(context).bottom),
           ],
         ),
       ),
     );
   }
 
-  Widget _card(BuildContext context, QuizCurrent current, bool compact) {
-    final Question question = current.question;
+  /// The header block: what the question is, what it is worth, whose turn it
+  /// is and how long is left. One block at the top of the screen, because they
+  /// are one thought - and because they were two blocks with 170 px of nothing
+  /// between them when the timer lived inside the card.
+  Widget _headerBlock(BuildContext context, QuizCurrent current, bool compact) {
     final QuizTeam team = game.team(current.team);
-    final QuizCategoryStyle style = QuizCategoryStyle.of(question.category);
-
+    final QuizCategoryStyle style = QuizCategoryStyle.of(current.question.category);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
           children: <Widget>[
-            _categoryChip(style, QuizCategoryTable.labelFor(question.category), compact: compact),
+            // The tier dots are not decoration and not a copy of the points:
+            // the points pill shows what the question is worth *now*, which
+            // halves with «اختيارات» and drops 5 with a hint, so a 30-point
+            // question that has been halved and hinted reads 10 and the tier is
+            // gone. The dots say the tier itself. They are on both sizes; in
+            // compact they sit under the category chip, in the column the ring
+            // already makes tall, so they cost no height there.
+            // Under the chip, at both sizes. Beside it on the large screen the
+            // dots floated a line above the chip and read as something else
+            // entirely; under it they read as part of it, which is what they are.
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _categoryChip(style, QuizCategoryTable.labelFor(current.question.category), compact: compact),
+                const SizedBox(height: 3),
+                _difficultyDots(current.tier.index),
+              ],
+            ),
             SizedBox(width: compact ? AppSpacing.xs : AppSpacing.sm),
-            // The dots are decoration; in compact the points pill already says
-            // which tier this is, and the row has no room for both.
-            if (!compact) _difficultyDots(current.tier.index),
             if (compact)
               Expanded(
                 child: Padding(
@@ -328,14 +396,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             _pointsPill(current, compact: compact),
             if (compact) ...<Widget>[
               const SizedBox(width: AppSpacing.xs),
-              QuizTimerRing(
-                seconds: current.secondsLeft,
-                total: QuizGame.questionSeconds,
-                running: current.timerRunning,
-                onToggle: game.toggleTimer,
-                onRestart: game.restartTimer,
-                size: 72,
-                showControls: false,
+              _clockRing(
+                size: (MediaQuery.sizeOf(context).height * 0.11).clamp(72.0, 112.0),
               ),
             ],
           ],
@@ -343,32 +405,205 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         if (!compact) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // The ring is 96 tall and the line beside it is one line: level them
+            // on the middle, or the team's name floats at the top of a column
+            // of nothing.
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Expanded(child: _whoLine(current, team, compact: false)),
               ...<Widget>[
                 const SizedBox(width: AppSpacing.sm),
-                QuizTimerRing(
-                  seconds: current.secondsLeft,
-                  total: QuizGame.questionSeconds,
-                  running: current.timerRunning,
-                  onToggle: game.toggleTimer,
-                  onRestart: game.restartTimer,
-                  size: 96,
-                ),
+                _clockRing(size: 96),
               ],
             ],
           ),
         ],
-        if (!compact) ...<Widget>[
-          const SizedBox(height: AppSpacing.xs),
+      ],
+    );
+  }
+
+  /// The ring rebuilds itself when the clock ticks.
+  ///
+  /// The root used to answer every tick with a whole-subtree setState. The ring
+  /// is the only thing on this screen that reads the seconds, so it listens to
+  /// the game directly and the world above it stays still.
+  Widget _clockRing({required double size}) {
+    return ListenableBuilder(
+      listenable: game,
+      builder: (BuildContext context, Widget? _) {
+        final QuizCurrent? c = game.current;
+        if (c == null) {
+          return const SizedBox.shrink();
+        }
+        return QuizTimerRing(
+          seconds: c.secondsLeft,
+          total: QuizGame.questionSeconds,
+          running: c.timerRunning,
+          onToggle: game.toggleTimer,
+          size: size,
+        );
+      },
+    );
+  }
+
+  /// The stem above the options, in its own region.
+  ///
+  /// A long stem used to push the options under the fold, and scrolling them
+  /// back cut the first line of the stem in half with no fade. The stem is the
+  /// variable here, so it scrolls; the fade is applied only when it actually
+  /// overflows, so a stem that fits is drawn whole.
+  Widget _stemRegion(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact, {
+    bool tight = false,
+  }) {
+    final Widget scroll = SingleChildScrollView(
+      controller: _stemScroll,
+      child: _card(
+        context,
+        current,
+        compact,
+        includeChoices: false,
+        tightStem: tight,
+        stemStep: _stemStep,
+      ),
+    );
+    _measureStem();
+    if (!_stemScrolls) {
+      return scroll;
+    }
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (Rect bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          Color(0x00FFFFFF),
+          Color(0xFFFFFFFF),
+          Color(0xFFFFFFFF),
+          Color(0x00FFFFFF),
+        ],
+        stops: <double>[0, 0.12, 0.88, 1],
+      ).createShader(bounds),
+      child: scroll,
+    );
+  }
+
+  /// Options pinned, stem in what is left. The card is exactly the band tall,
+  /// so nothing here can push a row past the fold.
+  Widget _optionsBand(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact,
+    double maxHeight,
+  ) {
+    _moreBelow = false;
+    // On a short band the four rows and the reveal row together are taller than
+    // the room there is. The rows are what was paid for, so they keep the band
+    // and the reveal row travels with the stem instead of pushing a row off the
+    // bottom.
+    final bool tight = maxHeight < 300;
+    final List<Widget> foot = _foot(context, current, compact, maxHeight);
+    return SizedBox(
+      height: maxHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: _stemRegion(context, current, compact, tight: tight),
+          ),
+          Padding(
+            padding: EdgeInsets.only(top: tight ? 0 : AppSpacing.sm),
+            child: _choices(current, compact: compact, tight: tight),
+          ),
+          ...foot,
+        ],
+      ),
+    );
+  }
+
+  /// Whether the stem region actually overflows, measured after layout rather
+  /// than guessed: a stem that fits is drawn whole, and only a truncated one is
+  /// faded at both edges.
+  void _measureStem() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_stemScroll.hasClients) {
+        return;
+      }
+      final bool scrolls = _stemScroll.position.maxScrollExtent > 0.5;
+      if (scrolls && _stemStep < 3) {
+        setState(() => _stemStep += 1);
+        return;
+      }
+      if (scrolls != _stemScrolls) {
+        setState(() => _stemScrolls = scrolls);
+      }
+    });
+  }
+
+  /// What sits under the card: the answer sheet, the reveal row, or the steal
+  /// panel. Shared by the scrolling card and the pinned-options card so the two
+  /// cannot drift apart.
+  List<Widget> _foot(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact,
+    double maxHeight,
+  ) {
+    return <Widget>[
+      if (current.answerVisible)
+        GameMotion(
+          event: current.question.id,
+          beat: MotionBeat.land,
+          child: _answerSheet(
+            current,
+            // A short phone sizes the panel to its content: the band there is
+            // 241 px and a panel with a floor under it pushed the answer past
+            // the fold behind a scroll cue. A tall phone gives it a third of
+            // the band, which is the room the answer was missing.
+            minHeight: compact ? 0 : (maxHeight * .34).clamp(96.0, 220.0),
+          ),
+        )
+      else if (current.challengeStep == 0)
+        _revealRow(compact)
+      else if (current.challengeStep == 2)
+        _stealPanel(
+          current,
+          compact: compact,
+          minHeight: compact ? 0 : (maxHeight * .42).clamp(96.0, 260.0),
+        ),
+    ];
+  }
+
+  Widget _card(
+    BuildContext context,
+    QuizCurrent current,
+    bool compact, {
+    bool includeChoices = true,
+    bool tightStem = false,
+    int stemStep = 0,
+  }) {
+    final Question question = current.question;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        // «سؤال ٤ من ٦٣» is information a player uses, and it was a 10 px line
+        // on the large screen and absent on the small one. It is on both now,
+        // at the dense floor, because a count that vanishes with the width is
+        // the same defect as one nobody can read.
+        ...<Widget>[
+          SizedBox(height: compact ? 2 : AppSpacing.xs),
           Text(
             QuizStrings.progress(
               (game.questionsPlayed + 1).clamp(1, game.totalCells * 2),
               game.totalCells * 2,
             ),
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.labelSmall,
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+              fontSize: AppDense.small,
+            ),
           ),
         ],
         if (current.timeUp)
@@ -377,7 +612,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             child: Text(
               QuizStrings.timeUp,
               textAlign: TextAlign.center,
-              style: AppTypography.textTheme.labelLarge?.copyWith(color: AppColors.danger),
+              style: AppTypeSnap.of(AppTypography.textTheme.labelLarge)?.copyWith(color: AppColors.danger),
             ),
           ),
         SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
@@ -385,16 +620,54 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           _whoAmIBody(current, compact: compact)
         else ...<Widget>[
           if ((question.prompt ?? '').trim().isNotEmpty)
-            _prompt(question.prompt!.trim(), compact: compact),
+            GameMotion(
+              event: question.id,
+              child: _prompt(
+                question.prompt!.trim(),
+                compact: compact,
+                tight: tightStem,
+                step: stemStep,
+              ),
+            ),
           if (question.images.isNotEmpty) _images(question, compact: compact),
         ],
-        if (current.halved) ...<Widget>[
+        // While the options are still behind the lifeline the card says so,
+        // where the options would be. Silent, it read as a multiple-choice
+        // question that had lost its buttons, which is what a player reported.
+        if (includeChoices &&
+            !current.halved &&
+            !question.optionsAreVerdicts &&
+            question.choices.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: compact ? AppSpacing.xs : AppSpacing.sm),
+            child: Text(
+              game.team(current.team).choicesLeft > 0
+                  ? QuizStrings.choicesBehindLifeline
+                  : QuizStrings.choicesSpent,
+              textAlign: TextAlign.center,
+              style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+                fontSize: AppDense.small,
+                color: AppColors.creamDim,
+              ),
+            ),
+          ),
+        // The choices show when the lifeline bought them, and free on a
+        // «صح أم خطأ» item whose two options are already in its text: there is
+        // nothing to pay to reveal, and a card with no way to answer is worse
+        // than one with the answer on it.
+        if (includeChoices && (current.halved || question.optionsAreVerdicts)) ...<Widget>[
           SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
-          _choices(current, compact: compact),
+          KeyedSubtree(
+            key: _choicesAnchor,
+            child: GameMotion(
+              event: question.id,
+              child: _choices(current, compact: compact),
+            ),
+          ),
         ],
         if (current.hinted) ...<Widget>[
           SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
-          _hintBox(question),
+          GameMotion(event: question.id, child: _hintBox(question)),
         ],
       ],
     );
@@ -418,7 +691,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           const SizedBox(width: AppSpacing.xs),
           Text(
             name,
-            style: AppTypography.textTheme.labelMedium?.copyWith(
+            style: AppTypeSnap.of(AppTypography.textTheme.labelMedium)?.copyWith(
               color: AppColors.cream,
               fontWeight: FontWeight.w800,
             ),
@@ -470,7 +743,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         children: <Widget>[
           Text(
             QuizStrings.pointsLabel(points),
-            style: AppTypography.textTheme.labelLarge?.copyWith(
+            style: AppTypeSnap.of(AppTypography.textTheme.labelLarge)?.copyWith(
               color: AppColors.brassSoft,
               fontWeight: FontWeight.w800,
             ),
@@ -478,7 +751,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           if (suffix.isNotEmpty && !compact)
             Text(
               suffix,
-              style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.creamMuted),
+              style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(color: AppColors.creamMuted),
             ),
         ],
       ),
@@ -501,10 +774,13 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
-        style: AppTypography.textTheme.labelSmall?.copyWith(
+        // 12, not 10.5: at 320 this is the one thing in the header that names a
+        // person, and at 10.5 it ellipsised to three dots - the chip that read
+        // «...» beside the points.
+        style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
           color: answering == 0 ? AppColors.brass : AppColors.teal,
           fontWeight: FontWeight.w700,
-          fontSize: AppTypeSize.microPlus,
+          fontSize: AppType.caption,
         ),
       );
     }
@@ -530,20 +806,20 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   ),
                   child: Text(
                     QuizStrings.challengeBadge,
-                    style: AppTypography.textTheme.labelSmall?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
                       color: AppColors.warning,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
               ),
-            Flexible(child: Text(QuizStrings.answers, style: AppTypography.textTheme.bodySmall)),
+            Flexible(child: Text(QuizStrings.answers, style: AppTypeSnap.of(AppTypography.textTheme.bodySmall))),
             // A gap, not a space in the copy: «جواب:» ran straight into the team
             // name and read as one word («جواب:الفريق الأول»).
             const SizedBox(width: AppSpacing.xs),
             Text(
               game.team(answering).name,
-              style: AppTypography.textTheme.titleMedium?.copyWith(
+              style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                 color: accent,
                 fontWeight: FontWeight.w800,
               ),
@@ -553,36 +829,57 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         if (!challenge)
           Text(
             game.currentPlayer(current.team).isEmpty ? '' : '(${game.currentPlayer(current.team)})',
-            style: AppTypography.textTheme.labelSmall,
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           )
         else if (current.challengeStep == 1)
-          Text(QuizStrings.challengeNote, style: AppTypography.textTheme.labelSmall),
+          Text(QuizStrings.challengeNote, style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)),
       ],
     );
   }
 
-  Widget _prompt(String text, {required bool compact}) {
+  Widget _prompt(String text, {required bool compact, bool tight = false, int step = 0}) {
     // The question is the thing the family looks at for twenty seconds, so its
     // size comes from the screen rather than from a constant: 28 px was right
     // on a 390-wide phone and a thin line on a 1080-wide one, where the middle
     // of the screen was bare background. The long-question steps stay, because
     // a longer sentence has to fit the same card.
-    final double shortest = MediaQuery.sizeOf(context).shortestSide;
-    final double base = (shortest * 0.065).clamp(20.0, 64.0);
+    final Size screen = MediaQuery.sizeOf(context);
+    final double base = (screen.shortestSide * 0.065).clamp(20.0, 64.0);
+    // And the height steps it up. Width alone meant a 412x915 phone drew the
+    // same 26.8 px as a 412x700 one, so the taller the screen the more bare room
+    // around a question that never grew into it. Short screens are untouched:
+    // the bonus is zero below 700 and the 320 case does not lose a pixel.
+    // The question is the only thing on this screen the family is reading, so
+    // the height a tall phone has over a short one goes into it, bounded at both
+    // ends: a long question never drops below the width-driven base, and a short
+    // one never becomes a poster.
+    final double taller = ((screen.height - 700) / 14).clamp(0.0, 26.0);
     final double scale = text.length > 140
         ? 0.78
         : text.length > 90
         ? 0.88
         : 1.0;
+    // When the options are pinned and the band is short, the stem gives up one
+    // step before it gives up its lines: the family reads a smaller question,
+    // not a clipped one.
+    final double tightScale = tight ? 0.82 : 1.0;
+    // One step is a visible step, not a nudge: the point is that the family can
+    // read the whole question without scrolling for the end of it.
+    final double stepScale = switch (step) {
+      0 => 1.0,
+      1 => 0.88,
+      2 => 0.78,
+      _ => 0.70,
+    };
     return Padding(
       padding: EdgeInsets.symmetric(vertical: compact ? AppSpacing.xs : AppSpacing.sm),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: AppTypography.textTheme.headlineLarge?.copyWith(
-          fontSize: base * scale,
+        style: AppTypeSnap.of(AppTypography.textTheme.headlineLarge)?.copyWith(
+          fontSize: ((base + taller) * tightScale) * scale * stepScale,
           height: compact ? 1.3 : 1.35,
           fontWeight: FontWeight.w800,
           color: AppColors.cream,
@@ -613,7 +910,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 child: Text(
                   i - 1 < operators.length ? operators[i - 1] : QuizStrings.chainPlus,
-                  style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brass),
+                  style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(color: AppColors.brass),
                 ),
               ),
             // Flexible, so a two-picture chain shares the card's width on a
@@ -664,7 +961,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           child: Text(
             '${QuizStrings.whoPrefix} ${(question.prompt ?? '').trim()}',
             textAlign: TextAlign.center,
-            style: AppTypography.textTheme.headlineMedium?.copyWith(
+            style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(
               fontSize: AppTypeSize.questionLarge,
               height: 1.4,
               color: AppColors.cream,
@@ -686,14 +983,14 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 children: <Widget>[
                   Text(
                     QuizStrings.clueLabel(i + 1),
-                    style: AppTypography.textTheme.labelSmall?.copyWith(color: AppColors.brass),
+                    style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(color: AppColors.brass),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     question.clues[i],
-                    style: AppTypography.textTheme.bodyLarge?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.bodyLarge)?.copyWith(
                       color: AppColors.cream,
-                      fontSize: AppTypeSize.reading,
+                      fontSize: AppType.body,
                     ),
                   ),
                 ],
@@ -701,16 +998,16 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
             ),
         Text(
           '${QuizStrings.pointsIfNow} ${arabicDigits('${game.currentPoints()}')}',
-          style: AppTypography.textTheme.bodySmall,
+          style: AppTypeSnap.of(AppTypography.textTheme.bodySmall),
         ),
       ],
     );
   }
 
-  Widget _choices(QuizCurrent current, {required bool compact}) {
+  Widget _choices(QuizCurrent current, {required bool compact, bool tight = false}) {
     final Question question = current.question;
     if (question.choices.isEmpty) {
-      return Text(QuizStrings.readChoices, style: AppTypography.textTheme.bodyMedium);
+      return Text(QuizStrings.readChoices, style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium));
     }
     const List<String> alphabet = <String>['أ', 'ب', 'ج', 'د', 'هـ'];
     return Column(
@@ -718,8 +1015,14 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       children: <Widget>[
         for (int i = 0; i < current.optionOrder.length; i++)
           Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            // A short phone has to hold four of these plus the reveal row in the
+            // band, so the rows themselves give up the padding before anything
+            // is allowed to fall off the bottom.
+            margin: EdgeInsets.only(bottom: tight ? 2 : (compact ? 3 : AppSpacing.xs)),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: tight ? 2 : (compact ? 4 : AppSpacing.sm),
+            ),
             decoration: BoxDecoration(
               color: AppColors.surfaceRaised.withValues(alpha: 0.8),
               borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -740,7 +1043,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   ),
                   child: Text(
                     i < alphabet.length ? alphabet[i] : arabicDigits('${i + 1}'),
-                    style: AppTypography.textTheme.labelMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.labelMedium)?.copyWith(
                       color: AppColors.brassSoft,
                       fontWeight: FontWeight.w800,
                     ),
@@ -750,9 +1053,9 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                 Expanded(
                   child: Text(
                     question.choices[current.optionOrder[i]],
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                       color: AppColors.cream,
-                      fontSize: compact ? 14.5 : null,
+                      fontSize: AppType.body,
                     ),
                   ),
                 ),
@@ -779,7 +1082,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
           Expanded(
             child: Text(
               hint.isEmpty ? QuizStrings.giveHint : hint,
-              style: AppTypography.textTheme.bodyLarge?.copyWith(color: AppColors.cream),
+              style: AppTypeSnap.of(AppTypography.textTheme.bodyLarge)?.copyWith(color: AppColors.cream),
             ),
           ),
         ],
@@ -795,7 +1098,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     return Padding(
       padding: EdgeInsets.only(top: compact ? AppSpacing.xs : AppSpacing.sm),
       child: SizedBox(
-        height: compact ? 40 : 48,
+        // 44, not 40: on a 320 phone this is the biggest control on the screen
+        // and it was the one target under the floor. Four pixels, and the row
+        // above it has the air to give.
+        height: compact ? 44 : 48,
         child: Material(
           color: AppColors.surface.withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -819,10 +1125,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     count == null ? QuizStrings.revealAnswer : arabicDigits('$count'),
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
                       color: AppColors.cream,
                       fontWeight: FontWeight.w800,
-                      fontSize: count == null ? 16 : 22,
+                      fontSize: count == null ? AppType.body : AppType.question,
                     ),
                   ),
                 ],
@@ -834,51 +1140,150 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
     );
   }
 
-  Widget _answerSheet(QuizCurrent current) {
-    final Question question = current.question;
-    final String explanation = (question.explanation ?? '').trim();
+  /// The answer, as the hero of its panel.
+  ///
+  /// The panel takes a share of the band it sits in, and the answer is set
+  /// large and centred inside it. Before this the panel was a strip with the
+  /// answer at 19 px, and the air that followed it read as leftover rather
+  /// than as air: a filled bar is the strongest "content ends here" mark on a
+  /// screen. Growing the panel and giving the height to the answer uses the
+  /// space instead of hiding it behind a surface.
+  /// The steal, as a surface under the question.
+  ///
+  /// The challenge state hides the lifelines and has no reveal row, so the
+  /// question floated in 400 px of air with only the verdict bar under it. This
+  /// is the content that space was missing: who is answering, and what it is
+  /// worth, as a value rather than a sentence.
+  Widget _stealPanel(QuizCurrent current, {required bool compact, required double minHeight}) {
+    final bool roomy = MediaQuery.sizeOf(context).width >= 380;
+    final String answering = game.team(1 - current.team).name;
     return Container(
-      constraints: const BoxConstraints(maxHeight: 190),
+      constraints: BoxConstraints(minHeight: minHeight),
       margin: const EdgeInsets.only(top: AppSpacing.sm),
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
+        roomy ? AppSpacing.sm : 6,
+        AppSpacing.md,
+        roomy ? AppSpacing.sm : 6,
       ),
       decoration: BoxDecoration(
-        color: AppColors.success.withValues(alpha: 0.16),
+        gradient: LinearGradient(
+          colors: <Color>[
+            AppColors.warning.withValues(alpha: 0.18),
+            AppColors.surfaceRaised,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '${QuizStrings.answers} $answering',
+            style: AppTypeSnap.of(AppTypography.textTheme.titleMedium)?.copyWith(
+              color: AppColors.cream,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: roomy ? AppSpacing.xs : 2),
+          Text(
+            '+${arabicDigits('${current.challengePoints}')}',
+            style: AppTypeSnap.of(AppTypography.textTheme.displayMedium)?.copyWith(
+              fontFamily: AppFonts.body,
+              fontFamilyFallback: AppFonts.fallback,
+              fontSize: roomy ? AppType.display : AppType.question,
+              height: AppType.heightOf(roomy ? AppType.display : AppType.question),
+              color: AppColors.warning,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: roomy ? AppSpacing.xs : 2),
+          Text(
+            '${QuizStrings.challengeStake} · ${QuizStrings.challengeSafe}',
+            textAlign: TextAlign.center,
+            style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+              fontSize: AppDense.small,
+              color: AppColors.creamDim,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _answerSheet(QuizCurrent current, {required double minHeight}) {
+    final Question question = current.question;
+    final String explanation = (question.explanation ?? '').trim();
+    final bool roomy = MediaQuery.sizeOf(context).width >= 380;
+    return Container(
+      // No max height: a sentence-long answer wraps to three lines at 24 on a
+      // 320 phone, and a cap here clipped it to one.
+      constraints: BoxConstraints(minHeight: minHeight),
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        roomy ? AppSpacing.sm : 6,
+        AppSpacing.sm,
+        roomy ? AppSpacing.sm : 6,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: <Color>[AppColors.tealDeep, AppColors.surfaceRaised],
+        ),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AppColors.success.withValues(alpha: 0.5)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  '${QuizStrings.answerPrefix}${question.answer}',
-                  style: AppTypography.textTheme.titleLarge?.copyWith(
-                    color: AppColors.cream,
-                    fontWeight: FontWeight.w800,
-                  ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(0, roomy ? 24 : 14, 0, roomy ? 24 : 14),
+            child: Center(
+              child: Text(
+                '${QuizStrings.answerPrefix}${question.answer}',
+                textAlign: TextAlign.center,
+                // The six-rung ladder, not the dense scale: this screen has the
+                // room, and the answer is the one thing on it to read from the
+                // far side of a table.
+                style: AppTypeSnap.of(AppTypography.textTheme.displayMedium)?.copyWith(
+                  fontFamily: AppFonts.body,
+                  fontFamilyFallback: AppFonts.fallback,
+                  // 40 on a tall phone, 24 on a short one. At 32 the panel was
+                  // mostly empty green with a word in it: the space was painted
+                  // rather than used. 40 is the display rung and it holds a
+                  // sentence at 412; a short phone keeps 24 because the band
+                  // there is 241 px and the card has to stay inside it.
+                  fontSize: roomy ? AppType.display : AppType.question,
+                  height: AppType.heightOf(roomy ? AppType.display : AppType.question),
+                  color: AppColors.cream,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              IconButton(
-                onPressed: game.hideAnswer,
-                iconSize: 18,
-                visualDensity: VisualDensity.compact,
-                tooltip: QuizStrings.lfUsed,
-                icon: const Icon(Icons.close_rounded, color: AppColors.creamMuted),
-              ),
-            ],
+            ),
+          ),
+          PositionedDirectional(
+            top: -8,
+            start: -8,
+            child: DismissControl(
+              onTap: game.hideAnswer,
+              tooltip: QuizStrings.lfUsed,
+            ),
           ),
           if (explanation.isNotEmpty)
-            Flexible(
-              child: SingleChildScrollView(
-                child: Text(explanation, style: AppTypography.textTheme.bodyMedium),
+            PositionedDirectional(
+              bottom: 0,
+              start: 0,
+              end: 0,
+              child: Text(
+                explanation,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium)?.copyWith(
+                  fontSize: AppType.body,
+                  color: AppColors.creamDim,
+                ),
               ),
             ),
         ],
@@ -917,9 +1322,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         Expanded(
           child: _button(
             label: QuizStrings.rightPoints(
-              current.challengeStep == 2
-                  ? current.challengePoints
-                  : game.currentPoints(),
+              current.challengeStep == 2 ? current.challengePoints : game.currentPoints(),
             ),
             color: AppColors.success,
             compact: compact,
@@ -976,8 +1379,12 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   }) {
     final bool neutral = color == AppColors.surfaceHigh;
     final Color ink = neutral ? AppColors.cream : color;
+    // The verdict buttons take a share of a tall phone's height: they are the
+    // two things a thumb reaches for in a hurry, and 76 was leaving 339 px of
+    // nothing elsewhere on a 915-tall screen.
+    final bool tall = MediaQuery.sizeOf(context).height > 700;
     return SizedBox(
-      height: compact ? 64 : 76,
+      height: compact ? 64 : (tall ? 88 : 76),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -1011,10 +1418,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: AppTypography.textTheme.titleLarge?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)?.copyWith(
                       color: ink,
                       fontWeight: FontWeight.w800,
-                      fontSize: AppTypeSize.button,
+                      fontSize: AppType.sectionHeader,
                     ),
                   ),
                 ),
@@ -1055,6 +1462,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
       widget.onToast(QuizStrings.lfUsed);
       return;
     }
+    // The second gate, and it stays: `hintAllowed` already carries the row's
+    // hint text, so the chip cannot reach this branch, but the deduction below
+    // must never depend on a chip's state to be safe. Same reason `useHint()`
+    // keeps its own check.
     if (!game.hasHintText) {
       widget.onToast(QuizStrings.noHint);
       return;
@@ -1085,13 +1496,14 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   /// The confirmation for a lifeline that costs no points: the same two
   /// buttons, without the from → to row that would read «١٠ ← ١٠».
   Future<bool?> _confirmPlain(String title, String body) {
-    return showDialog<bool>(
+    // The clock stops while the dialog is up: see QuizGame.underCover.
+    final Future<bool?> asked = showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
           backgroundColor: AppColors.surfaceRaised,
-          title: Text(title, style: AppTypography.textTheme.titleLarge),
-          content: Text(body, style: AppTypography.textTheme.bodyMedium),
+          title: Text(title, style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)),
+          content: Text(body, style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium)),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -1105,6 +1517,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         );
       },
     );
+    return game.underCover<bool>(() => asked);
   }
 
   /// Shown while the question on screen is worth nothing: both lifelines have
@@ -1126,8 +1539,8 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
               child: Text(
                 QuizStrings.zeroPointsNote,
                 maxLines: 2,
-                style: AppTypography.textTheme.labelSmall?.copyWith(
-                  fontSize: AppTypeSize.tiny,
+                style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)?.copyWith(
+                  fontSize: AppType.caption,
                   color: AppColors.warning,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1140,24 +1553,24 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
   }
 
   Future<bool?> _confirm(String title, String body, int from, int to) {
-    return showDialog<bool>(
+    final Future<bool?> asked = showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
           backgroundColor: AppColors.surfaceRaised,
-          title: Text(title, style: AppTypography.textTheme.titleLarge),
+          title: Text(title, style: AppTypeSnap.of(AppTypography.textTheme.titleLarge)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(body, style: AppTypography.textTheme.bodyMedium),
+              Text(body, style: AppTypeSnap.of(AppTypography.textTheme.bodyMedium)),
               const SizedBox(height: AppSpacing.md),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   Text(
                     arabicDigits('$from'),
-                    style: AppTypography.textTheme.headlineMedium?.copyWith(
+                    style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(
                       color: AppColors.creamMuted,
                       decoration: TextDecoration.lineThrough,
                     ),
@@ -1168,10 +1581,10 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
                   ),
                   Text(
                     arabicDigits('$to'),
-                    style: AppTypography.textTheme.headlineMedium?.copyWith(color: AppColors.brass),
+                    style: AppTypeSnap.of(AppTypography.textTheme.headlineMedium)?.copyWith(color: AppColors.brass),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Text(QuizStrings.pointWord, style: AppTypography.textTheme.labelSmall),
+                  Text(QuizStrings.pointWord, style: AppTypeSnap.of(AppTypography.textTheme.labelSmall)),
                 ],
               ),
             ],
@@ -1189,5 +1602,6 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
         );
       },
     );
+    return game.underCover<bool>(() => asked);
   }
 }

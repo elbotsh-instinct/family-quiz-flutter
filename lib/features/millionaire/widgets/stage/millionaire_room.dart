@@ -1,7 +1,9 @@
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_backdrop.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_glow.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_palette.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_studio_bands.dart';
+import 'package:family_quiz/features/millionaire/widgets/stage/studio_lights.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The room the game is played in, with a slot for what is played in it.
@@ -53,6 +55,21 @@ class MillionaireRoom extends StatelessWidget {
       color: MillionairePalette.navy,
       child: Stack(
         children: <Widget>[
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(.25, -.25),
+                  radius: .95,
+                  colors: <Color>[
+                    MillionairePalette.studio,
+                    MillionairePalette.navy,
+                    MillionairePalette.ink,
+                  ],
+                ),
+              ),
+            ),
+          ),
           Positioned(
             top: 0,
             left: 0,
@@ -63,13 +80,6 @@ class MillionaireRoom extends StatelessWidget {
               builder: (BuildContext context, Widget? _) => MillionaireBackdrop(
                 dim: dim.value,
                 level: level,
-                // Band one, the only frame the studio has rendered. The
-                // rung-to-band mapping is not wired yet: five light states
-                // along the ladder are the plan, and one frame is here to
-                // be looked at first.
-                // The band for this rung, from the one place that decides the
-                // split; a band the studio has not rendered falls back to the
-                // last one it has, never to a stand-in.
                 assetPath: MillionaireStudioBands.pathFor(level),
                 alignment: backdropAlignment,
               ),
@@ -84,6 +94,11 @@ class MillionaireRoom extends StatelessWidget {
               animation: dim,
               builder: (BuildContext context, Widget? _) =>
                   MillionaireAmbientGlow(dim: dim.value, beat: beat),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: StudioLights(rung: level, dim: dim, animated: gameMotionEnabled(context)),
             ),
           ),
           Positioned.fill(child: child),

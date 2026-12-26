@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_quiz/core/time/game_timer.dart';
 import 'package:family_quiz/features/characters/character_beat.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/characters/widgets/character_sprite.dart';
@@ -55,11 +56,13 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     vsync: this,
     duration: MillionaireTiming.dim,
   );
+
   /// The four bars filling, one after another. It runs from the run's state, not
   /// from the tap, so a restored run and a test both get the poll.
   late final AnimationController _bars = AnimationController(
     vsync: this,
-    duration: MillionaireTiming.audienceGrow +
+    duration:
+        MillionaireTiming.audienceGrow +
         MillionaireTiming.audienceStagger * 3 +
         MillionaireTiming.audienceSettle,
   );
@@ -92,10 +95,10 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
   /// Null when the note names no answer.
   int? _friendHighlight;
 
-  Timer? _friendTimer;
+  GameTimer? _friendTimer;
 
   /// The pause between the friend's first answer and his correction.
-  Timer? _friendFixTimer;
+  GameTimer? _friendFixTimer;
 
   late final AnimationController _bubble = AnimationController(
     vsync: this,
@@ -114,9 +117,9 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     duration: MillionaireTiming.beatGap,
   );
 
-  Timer? _silenceTimer;
-  Timer? _revealTimer;
-  Timer? _hostTimer;
+  GameTimer? _silenceTimer;
+  GameTimer? _revealTimer;
+  GameTimer? _hostTimer;
 
   /// What the host is saying about the lifeline that was just spent. Null when
   String? _hostLine;
@@ -226,7 +229,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
             .replaceAll('{name}', _game.playerName)
             .replaceAll('{amount}', millionaireMoneyWithPound(_game.amountForRung));
         _hostTimer?.cancel();
-        _hostTimer = Timer(MillionaireTiming.hostSafeHaven, () {
+        _hostTimer = GameTimer(MillionaireTiming.hostSafeHaven, () {
           if (mounted) {
             setState(() => _hostLine = null);
           }
@@ -265,7 +268,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     _dim.forward();
     _breathe.repeat(reverse: true);
     _beat.repeat();
-    _silenceTimer = Timer(MillionaireTiming.silence, _startReveal);
+    _silenceTimer = GameTimer(MillionaireTiming.silence, _startReveal);
   }
 
   void _resetBeats() {
@@ -312,16 +315,13 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
           backgroundColor: MillionairePalette.navy,
           title: Text(
             MillionaireStrings.lfConfirmTitle(medal),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: MillionairePalette.cream,
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: MillionairePalette.cream, fontWeight: FontWeight.w800),
           ),
           content: Text(
             MillionaireStrings.lfConfirmBody,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: MillionairePalette.cream,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: MillionairePalette.cream),
           ),
           actions: <Widget>[
             TextButton(
@@ -367,7 +367,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     final String line = lines[(_game.rung - 1) % lines.length];
     setState(() => _hostLine = MillionaireStrings.withName(line, _game.playerName));
     _hostTimer?.cancel();
-    _hostTimer = Timer(MillionaireTiming.hostSpent, () {
+    _hostTimer = GameTimer(MillionaireTiming.hostSpent, () {
       if (mounted) {
         setState(() => _hostLine = null);
       }
@@ -409,9 +409,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       return pick(MillionaireStrings.friendCorrectFor(call.register));
     }
     final String line = _spokenLine(call, pick);
-    return beat.background
-        ? '$line\n${pick(MillionaireStrings.friendBackground)}'
-        : line;
+    return beat.background ? '$line\n${pick(MillionaireStrings.friendBackground)}' : line;
   }
 
   /// One of [lines], picked by a string rather than by the rung, so the same
@@ -446,9 +444,11 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
         final List<int>? shares = _game.audience;
         if (shares != null && shares.isNotEmpty) {
           final int top = shares.indexOf(shares.reduce((int a, int b) => a > b ? a : b));
-          return pick(call.index == top
-              ? MillionaireStrings.friendWithCrowd
-              : MillionaireStrings.friendAgainstCrowd);
+          return pick(
+            call.index == top
+                ? MillionaireStrings.friendWithCrowd
+                : MillionaireStrings.friendAgainstCrowd,
+          );
         }
         return pick(lines);
       case FriendEliminated():
@@ -468,15 +468,13 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     // A correction is two notes, not one: he writes an answer, then takes it
     // back. Written as a single line it said «لأ خلاص، خد التانية» with no first
     // answer on the screen and nothing to be "التانية" about.
-    final bool corrects =
-        call is FriendAnswered && friendBeatFor(id, call.index).selfCorrect;
+    final bool corrects = call is FriendAnswered && friendBeatFor(id, call.index).selfCorrect;
     final FriendRegister? register = call is FriendAnswered ? call.register : null;
     final String first = corrects
         ? _pickFor(id, MillionaireStrings.friendReconsiderFor(register!))
         : text;
     _friendFixTimer?.cancel();
-    _friendType.duration =
-        Duration(milliseconds: first.length * MillionaireTiming.friendType);
+    _friendType.duration = Duration(milliseconds: first.length * MillionaireTiming.friendType);
     setState(() {
       _friendShown = call;
       _friendText = first;
@@ -491,21 +489,21 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       // decoy highlight is state that renders nothing: the outline's opacity is
       // gated on the pulse, and the pulse used to start only in the timer below.
       _friendPulse.forward(from: 0);
-      _friendFixTimer = Timer(
+      _friendFixTimer = GameTimer(
         Duration(milliseconds: MillionaireTiming.friendPauseMs(first.length)),
         () {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _friendText = text;
-          _friendHighlight = call.index;
-        });
-        _friendType.duration =
-            Duration(milliseconds: text.length * MillionaireTiming.friendType);
-        _friendType.forward(from: 0);
-        _friendPulse.forward(from: 0);
-      });
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _friendText = text;
+            _friendHighlight = call.index;
+          });
+          _friendType.duration = Duration(milliseconds: text.length * MillionaireTiming.friendType);
+          _friendType.forward(from: 0);
+          _friendPulse.forward(from: 0);
+        },
+      );
     } else if (call is FriendAnswered) {
       _friendPulse.forward(from: 0);
     }
@@ -514,7 +512,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
         ? const Duration(milliseconds: 1600)
         : Duration(milliseconds: MillionaireTiming.friendHoldMs(first.length, second));
     _friendTimer?.cancel();
-    _friendTimer = Timer(hold, () {
+    _friendTimer = GameTimer(hold, () {
       if (mounted) {
         setState(() {
           _friendShown = null;
@@ -583,19 +581,22 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     if (shares == null || question == null) {
       return;
     }
-    final List<String> lines =
-        MillionaireStrings.hostPollFor(millionairePollShape(shares, question.correctIndex));
+    final List<String> lines = MillionaireStrings.hostPollFor(
+      millionairePollShape(shares, question.correctIndex),
+    );
     _sayFor(lines, question.id, MillionaireTiming.audienceHost);
   }
 
   /// One of [lines], picked by the question rather than by the rung, so two
   /// questions of the same shape do not hear the same sentence.
   void _sayFor(List<String> lines, String questionId, Duration hold) {
-    final int pick =
-        (millionaireKnowability(questionId) * lines.length).floor().clamp(0, lines.length - 1);
+    final int pick = (millionaireKnowability(questionId) * lines.length).floor().clamp(
+      0,
+      lines.length - 1,
+    );
     setState(() => _hostLine = MillionaireStrings.withName(lines[pick], _game.playerName));
     _hostTimer?.cancel();
-    _hostTimer = Timer(hold, () {
+    _hostTimer = GameTimer(hold, () {
       if (mounted) {
         setState(() => _hostLine = null);
       }
@@ -625,7 +626,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
       }
     }
     final bool right = _game.chosen == _game.question?.correctIndex;
-    _revealTimer = Timer(
+    _revealTimer = GameTimer(
       MillionaireTiming.flash +
           (right ? MillionaireTiming.revealHold : MillionaireTiming.wrongHold),
       () {
@@ -698,14 +699,14 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     // 320 px phone paid the wide column's 106 for a rail that paints to 96.
     final double contentLeft = narrow ? 96 : 106;
     final bool short = size.height < 720;
-    final double hostHeight = size.height * 0.49;
+    final double hostHeight = size.height * (narrow ? .32 : (short ? .52 : .71));
     final Size hostBox = HostFigure.boxOf(hostHeight);
-    final double hostTop = size.height * 0.145;
-    final double plateHeight = narrow ? 50 : (short ? 44 : 59);
-    final double plateFont = narrow ? 13 : (short ? 13 : 15);
+    final double hostTop = stageHeight * .105;
+    final double plateHeight = narrow ? 50 : (short ? 48 : (size.height * .079).clamp(54.0, 76.0));
+    final double plateFont = narrow ? 13 : (short ? 14 : 17);
     return <Widget>[
       Positioned(
-        left: size.width * 0.73 - hostBox.width / 2,
+        left: (size.width + contentLeft - 14 - hostBox.width) / 2,
         top: hostTop,
         width: hostBox.width,
         height: (stageHeight + 8 - hostTop).clamp(0.0, hostBox.height),
@@ -758,11 +759,12 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
               child: LozengePlate(
                 key: ValueKey<String>(question.id),
                 label: question.prompt,
+                prominent: true,
                 height: narrow ? 52 : (short ? 48 : 58),
                 // A narrow phone gets a third line rather than a smaller
                 // question: a clipped question is a different question, and
                 // «أي من هذه المنتخبات العربية» alone is not the one asked.
-                maxLines: narrow ? 7 : 2,
+                maxLines: narrow ? 7 : 4,
                 // The thing everyone is reading is the largest text on the
                 // screen; the four things they choose between are below it.
                 fontSize: narrow ? 15 : (short ? 16 : 19),
@@ -779,13 +781,40 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
             // was asking about. It stays until the player locks or backs out -
             // no timer, because «نهائي» disappearing from under the finger is
             // an answer sent with no confirmation.
-            SizeTransition(
-              sizeFactor: _bubble,
-              alignment: AlignmentDirectional.topCenter,
+            // Absent when closed, clipped while it opens.
+            //
+            // This was a SizeTransition, which shrinks the bar's box to nothing
+            // and keeps laying its child out at full height: at 412 the two
+            // buttons sat 15.5 px over the top of the first answer plate even
+            // with the bar collapsed, and at 320 6.1 px. The band belongs to
+            // the plate, so a closed bar is not in the tree at all, and an
+            // opening one is clipped to the height it has reached.
+            AnimatedBuilder(
+              animation: _bubble,
+              builder: (BuildContext context, Widget? child) {
+                if (_bubble.value == 0) {
+                  return const SizedBox.shrink();
+                }
+                return ClipRect(
+                  child: Align(
+                    heightFactor: _bubble.value,
+                    alignment: AlignmentDirectional.topCenter,
+                    child: child,
+                  ),
+                );
+              },
               child: FadeTransition(
                 opacity: _bubble,
                 child: _ConfirmBar(
-                  height: narrow ? 34 : (short ? 34 : 40),
+                  // 56 holds two 44 px buttons with the bar's own 6 px of
+                  // padding above and below them: the confirm is a control a
+                  // finger has to find under a question, and it was 28.
+                  height: 56,
+                  // A 320 px phone cannot hold the sentence and two 44 px
+                  // buttons: «قرارك النهائي؟» ellipsized to «قرارك النها...»,
+                  // which is a label that says less than the two buttons it
+                  // sits beside. The buttons carry it there.
+                  showLabel: !narrow,
                   enabled: _game.chosen != null,
                   onFinal: _lock,
                   onChange: () => _bubble.reverse(),
@@ -960,6 +989,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
     final Widget plate = _ChoicePlate(
       height: height,
       fontSize: fontSize,
+      index: index,
       label: question.choices[index],
       state: _stateFor(index),
       opacity: _opacityFor(index),
@@ -990,9 +1020,7 @@ class _MillionaireQuestionScreenState extends State<MillionaireQuestionScreen>
                 // strongest edge in the frame belonged to a shape the plate does
                 // not have. The path comes from LozengeShape, the same geometry
                 // the plate is clipped and bevelled with, so the two cannot drift.
-                child: const CustomPaint(
-                  painter: _FriendPlateOutline(point: _answerPoint),
-                ),
+                child: const CustomPaint(painter: _FriendPlateOutline(point: _answerPoint)),
               ),
             ),
           ),
@@ -1088,9 +1116,14 @@ class _ConfirmBar extends StatelessWidget {
     required this.enabled,
     required this.onFinal,
     required this.onChange,
+    this.showLabel = true,
   });
 
   final double height;
+
+  /// False on a phone too narrow to hold the sentence beside two 44 px
+  /// buttons, where it ellipsized rather than read.
+  final bool showLabel;
   final bool enabled;
   final VoidCallback onFinal;
   final VoidCallback onChange;
@@ -1113,19 +1146,20 @@ class _ConfirmBar extends StatelessWidget {
         child: Row(
           children: <Widget>[
             const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                MillionaireStrings.finalQuestionShort,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: MillionairePalette.cream.withValues(alpha: 0.92),
-                  fontSize: MillionaireType.body,
-                  fontWeight: FontWeight.w700,
+            if (showLabel)
+              Expanded(
+                child: Text(
+                  MillionaireStrings.finalQuestionShort,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: MillionairePalette.cream.withValues(alpha: 0.92),
+                    fontSize: MillionaireType.body,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
+            if (showLabel) const SizedBox(width: 6) else const Spacer(),
             _BarButton(
               label: MillionaireStrings.finalAnswer,
               height: buttonHeight,
@@ -1194,7 +1228,10 @@ class _BarButton extends StatelessWidget {
 /// been spent. The bar is inside the plate's own shape, so the vote never looks
 /// like a second widget stuck onto an answer.
 class _ChoicePlate extends StatelessWidget {
+  final int index;
+
   const _ChoicePlate({
+    required this.index,
     required this.label,
     required this.state,
     required this.opacity,
@@ -1230,8 +1267,7 @@ class _ChoicePlate extends StatelessWidget {
   Widget build(BuildContext context) {
     // Nothing is on the plate until the room starts voting: a «٠٪» sitting
     // there before the first bar grows reads as a poll that already happened.
-    final int? pct =
-        share == null || shareProgress <= 0 ? null : (share! * shareProgress).round();
+    final int? pct = share == null || shareProgress <= 0 ? null : (share! * shareProgress).round();
     // The opacity is not a no-op: when the studio dims at the lock, this is what
     // eases the plates down instead of snapping them. The share is a second,
     // separate value that comes from the screen's one clock.
@@ -1240,52 +1276,53 @@ class _ChoicePlate extends StatelessWidget {
       duration: duration,
       curve: Curves.easeOut,
       builder: (BuildContext context, double value, Widget? child) => Stack(
-      alignment: Alignment.center,
-      children: <Widget>[
-        LozengePlate(
-          label: label,
-          fontSize: fontSize,
-          height: height,
-          state: state,
-          opacity: value,
-          onTap: onTap,
-          semanticLabel: pct == null ? label : '$label — ${MillionaireStrings.share(pct)}',
-        ),
-        if (pct != null)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: FractionallySizedBox(
-                  widthFactor: pct / 100,
-                  child: Container(
-                    height: 3 + barLift,
-                    margin: const EdgeInsets.only(bottom: 2),
-                    decoration: BoxDecoration(
-                      color: MillionairePalette.amber.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(2),
+        alignment: Alignment.center,
+        children: <Widget>[
+          LozengePlate(
+            label: label,
+            fontSize: fontSize,
+            height: height,
+            state: state,
+            opacity: value,
+            onTap: onTap,
+            marker: const <String>['أ', 'ب', 'ج', 'د'][index],
+            semanticLabel: pct == null ? label : '$label — ${MillionaireStrings.share(pct)}',
+          ),
+          if (pct != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: FractionallySizedBox(
+                    widthFactor: pct / 100,
+                    child: Container(
+                      height: 3 + barLift,
+                      margin: const EdgeInsets.only(bottom: 2),
+                      decoration: BoxDecoration(
+                        color: MillionairePalette.amber.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        if (pct != null)
-          Positioned(
-            top: 4,
-            left: 14,
-            child: IgnorePointer(
-              child: Text(
-                MillionaireStrings.share(pct),
-                style: const TextStyle(
-                  color: MillionairePalette.amber,
-                  fontSize: MillionaireType.label,
-                  fontWeight: FontWeight.w800,
+          if (pct != null)
+            Positioned(
+              top: 4,
+              left: 14,
+              child: IgnorePointer(
+                child: Text(
+                  MillionaireStrings.share(pct),
+                  style: const TextStyle(
+                    color: MillionairePalette.amber,
+                    fontSize: MillionaireType.label,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
       ),
     );
   }
@@ -1345,11 +1382,7 @@ class _FriendNote extends StatelessWidget {
                 height: avatar,
                 child: FittedBox(
                   fit: BoxFit.cover,
-                  child: CharacterSprite(
-                    id: character,
-                    beat: beat,
-                    height: avatar * 2,
-                  ),
+                  child: CharacterSprite(id: character, beat: beat, height: avatar * 2),
                 ),
               ),
             ),
@@ -1519,7 +1552,6 @@ class _HostSay extends StatelessWidget {
     );
   }
 }
-
 
 /// The friend's suggestion, drawn on the plate's own path.
 ///

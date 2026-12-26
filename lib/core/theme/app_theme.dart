@@ -36,6 +36,7 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       colorScheme: _scheme,
       fontFamily: AppFonts.body,
+      fontFamilyFallback: AppFonts.fallback,
       scaffoldBackgroundColor: AppColors.ink,
       canvasColor: AppColors.ink,
       splashColor: AppColors.brassWash,

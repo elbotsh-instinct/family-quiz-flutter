@@ -320,17 +320,17 @@ abstract final class RefereeStances {
 /// action rather than a strong one.
 abstract final class RefereeClips {
   static RefereeClip of(RefereeReaction reaction) => switch (reaction) {
-        RefereeReaction.idle => idle,
-        RefereeReaction.listening => listening,
-        RefereeReaction.locked => locked,
-        RefereeReaction.correct => correct,
-        RefereeReaction.wrong => wrong,
-        RefereeReaction.celebrate => celebrate,
-        RefereeReaction.defeat => defeat,
-        RefereeReaction.thinking => thinking,
-        RefereeReaction.timeout => timeout,
-        RefereeReaction.steal => steal,
-      };
+    RefereeReaction.idle => idle,
+    RefereeReaction.listening => listening,
+    RefereeReaction.locked => locked,
+    RefereeReaction.correct => correct,
+    RefereeReaction.wrong => wrong,
+    RefereeReaction.celebrate => celebrate,
+    RefereeReaction.defeat => defeat,
+    RefereeReaction.thinking => thinking,
+    RefereeReaction.timeout => timeout,
+    RefereeReaction.steal => steal,
+  };
 
   /// Time runs out. A glance up at the clock, then the shrug arrives: the hands
   /// turn over in 120 ms and the shoulders lift with them, then one small
@@ -386,7 +386,12 @@ abstract final class RefereeClips {
       ),
       RefereeKey(
         0.161,
-        RefereeStances.steal.copyWith(nearShoulder: 118, farShoulder: 80, lean: -5.6, cardAngle: 34),
+        RefereeStances.steal.copyWith(
+          nearShoulder: 118,
+          farShoulder: 80,
+          lean: -5.6,
+          cardAngle: 34,
+        ),
         curve: Curves.easeOutQuint,
       ),
       RefereeKey(
@@ -479,7 +484,11 @@ abstract final class RefereeClips {
         RefereeStances.correct.copyWith(farShoulder: 176, farElbow: 28, squash: 1.02),
         curve: Curves.easeOut,
       ),
-      RefereeKey(0.298, RefereeStances.correct.copyWith(farShoulder: 162), curve: Curves.easeOutBack),
+      RefereeKey(
+        0.298,
+        RefereeStances.correct.copyWith(farShoulder: 162),
+        curve: Curves.easeOutBack,
+      ),
       RefereeKey(0.616, RefereeStances.correct, curve: Curves.easeOut),
       RefereeKey(1, RefereeStances.correct, curve: Curves.easeOut),
     ],
@@ -499,7 +508,11 @@ abstract final class RefereeClips {
         RefereeStances.idle.copyWith(eyeOpen: 1.25, mouthOpen: 0.3, browRaise: 0.8, lift: 2),
         curve: Curves.easeOut,
       ),
-      RefereeKey(0.099, RefereeStances.wrong.copyWith(headTurn: -7, cardRed: 1, cardAngle: -40), curve: Curves.easeInOut),
+      RefereeKey(
+        0.099,
+        RefereeStances.wrong.copyWith(headTurn: -7, cardRed: 1, cardAngle: -40),
+        curve: Curves.easeInOut,
+      ),
       RefereeKey(0.155, RefereeStances.wrong.copyWith(headTurn: 8), curve: Curves.easeInOut),
       RefereeKey(0.205, RefereeStances.wrong.copyWith(headTurn: -5), curve: Curves.easeInOut),
       RefereeKey(0.26, RefereeStances.wrong.copyWith(headTurn: 3), curve: Curves.easeInOut),
@@ -532,16 +545,34 @@ abstract final class RefereeClips {
       ),
       RefereeKey(
         0.161,
-        RefereeStances.celebrate.copyWith(lift: 26, squash: 1.09, nearShoulder: 172, farShoulder: 172),
+        RefereeStances.celebrate.copyWith(
+          lift: 26,
+          squash: 1.09,
+          nearShoulder: 172,
+          farShoulder: 172,
+        ),
         curve: Curves.easeOutQuint,
       ),
       RefereeKey(
         0.236,
-        RefereeStances.celebrate.copyWith(lift: 0, squash: 0.9, nearShoulder: 156, farShoulder: 156),
+        RefereeStances.celebrate.copyWith(
+          lift: 0,
+          squash: 0.9,
+          nearShoulder: 156,
+          farShoulder: 156,
+        ),
         curve: Curves.easeIn,
       ),
-      RefereeKey(0.31, RefereeStances.celebrate.copyWith(lift: 9, squash: 1.05), curve: Curves.easeOut),
-      RefereeKey(0.528, RefereeStances.celebrate.copyWith(lift: 0, squash: 0.96), curve: Curves.easeIn),
+      RefereeKey(
+        0.31,
+        RefereeStances.celebrate.copyWith(lift: 9, squash: 1.05),
+        curve: Curves.easeOut,
+      ),
+      RefereeKey(
+        0.528,
+        RefereeStances.celebrate.copyWith(lift: 0, squash: 0.96),
+        curve: Curves.easeIn,
+      ),
       RefereeKey(0.651, RefereeStances.celebrate, curve: Curves.easeOutBack),
       RefereeKey(1, RefereeStances.celebrate, curve: Curves.easeOut),
     ],
@@ -564,10 +595,19 @@ abstract final class RefereeClips {
       ),
       RefereeKey(
         0.211,
-        RefereeStances.defeat.copyWith(nearShoulder: 40, nearElbow: 110, headTurn: -12, headPitch: 8),
+        RefereeStances.defeat.copyWith(
+          nearShoulder: 40,
+          nearElbow: 110,
+          headTurn: -12,
+          headPitch: 8,
+        ),
         curve: Curves.easeInOut,
       ),
-      RefereeKey(0.546, RefereeStances.defeat.copyWith(hipDrop: 12, spineBend: 11), curve: Curves.easeInOut),
+      RefereeKey(
+        0.546,
+        RefereeStances.defeat.copyWith(hipDrop: 12, spineBend: 11),
+        curve: Curves.easeInOut,
+      ),
       RefereeKey(0.82, RefereeStances.defeat, curve: Curves.easeOutCubic),
       RefereeKey(1, RefereeStances.defeat, curve: Curves.easeOut),
     ],
@@ -580,7 +620,11 @@ abstract final class RefereeClips {
     breathSeconds: 3.8,
     keys: <RefereeKey>[
       const RefereeKey(0, RefereeStances.idle),
-      RefereeKey(0.42, RefereeStances.thinking.copyWith(nearShoulder: 88, nearElbow: 200), curve: Curves.easeOutCubic),
+      RefereeKey(
+        0.42,
+        RefereeStances.thinking.copyWith(nearShoulder: 88, nearElbow: 200),
+        curve: Curves.easeOutCubic,
+      ),
       RefereeKey(0.62, RefereeStances.thinking, curve: Curves.easeOutBack),
       RefereeKey(1, RefereeStances.thinking, curve: Curves.easeOut),
     ],
@@ -603,14 +647,14 @@ RefereePose breathe(RefereePose base, double seconds, double period) {
   // same way and the loop stops being countable.
   final double sway = math.sin(seconds * 2 * math.pi / 7.2);
   return base.copyWith(
-    lift: base.lift + 0.9 * inhale,
-    squash: base.squash * (1 + 0.005 * inhale),
-    spineBend: base.spineBend - 0.6 * inhale,
-    nearShoulder: base.nearShoulder + 0.8 * shoulder,
-    farShoulder: base.farShoulder + 0.8 * shoulder,
-    headPitch: base.headPitch - 0.5 * head,
-    headTilt: base.headTilt + 0.5 * sway,
-    shift: base.shift + 1.2 * sway,
+    lift: base.lift + 0.42 * inhale,
+    squash: base.squash * (1 + 0.002 * inhale),
+    spineBend: base.spineBend - 0.28 * inhale,
+    nearShoulder: base.nearShoulder + 0.42 * shoulder,
+    farShoulder: base.farShoulder + 0.42 * shoulder,
+    headPitch: base.headPitch - 0.25 * head,
+    headTilt: base.headTilt + 0.25 * sway,
+    shift: base.shift + 0.52 * sway,
     whistleSwing: base.whistleSwing + 2.2 * math.sin((phase - 0.2) * 2 * math.pi),
   );
 }

@@ -1,3 +1,4 @@
+import 'package:family_quiz/core/widgets/game_motion.dart';
 import 'package:family_quiz/features/millionaire/millionaire_money.dart';
 import 'package:family_quiz/features/millionaire/millionaire_rules.dart';
 import 'package:family_quiz/features/millionaire/widgets/stage/millionaire_palette.dart';
@@ -114,8 +115,9 @@ class MillionaireLadderRail extends StatelessWidget {
                           open: open,
                           compact: compact,
                           fontSize: fontSize,
-                          height:
-                              level == rung ? rowHeight + (open ? 6 : (even ? 0 : 12)) : rowHeight,
+                          height: level == rung
+                              ? rowHeight + (open ? 6 : (even ? 0 : 12))
+                              : rowHeight,
                         ),
                       if (open)
                         Padding(
@@ -222,63 +224,71 @@ class _RailRow extends StatelessWidget {
         ? MillionairePalette.gold
         : MillionairePalette.cream.withValues(alpha: 0.85);
 
-    return Container(
-      height: height,
-      margin: const EdgeInsets.symmetric(horizontal: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: _isNow
-          ? BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[MillionairePalette.amberLit, MillionairePalette.amber],
-              ),
-              boxShadow: <BoxShadow>[
-                BoxShadow(color: MillionairePalette.amber.withValues(alpha: 0.55), blurRadius: 16),
-              ],
-            )
-          // The top prize is gold text, not a lit tab: a filled row at the
-          // million read as «you are here» while the player stood on the
-          // hundred, so two rungs claimed to be the current one.
-          : null,
-      child: Row(
-        children: <Widget>[
-          if (showValue)
-            // The amount is what this rail exists for, so it is never allowed
-            // to clip: the seven-figure rungs shrink to fit the closed width
-            // instead of losing a digit off the end.
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.center,
-                child: Text(
-                  amountText,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: valueColor,
-                    fontSize: _isNow ? fontSize : fontSize * 0.92,
-                    fontWeight: _isNow ? FontWeight.w900 : FontWeight.w800,
+    return GameMotion(
+      event: _isNow,
+      onMount: _isNow,
+      beat: MotionBeat.pulse,
+      child: Container(
+        height: height,
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: _isNow
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[MillionairePalette.amberLit, MillionairePalette.amber],
+                ),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: MillionairePalette.amber.withValues(alpha: 0.55),
+                    blurRadius: 16,
+                  ),
+                ],
+              )
+            // The top prize is gold text, not a lit tab: a filled row at the
+            // million read as «you are here» while the player stood on the
+            // hundred, so two rungs claimed to be the current one.
+            : null,
+        child: Row(
+          children: <Widget>[
+            if (showValue)
+              // The amount is what this rail exists for, so it is never allowed
+              // to clip: the seven-figure rungs shrink to fit the closed width
+              // instead of losing a digit off the end.
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: Text(
+                    amountText,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: valueColor,
+                      fontSize: _isNow ? fontSize : fontSize * 0.92,
+                      fontWeight: _isNow ? FontWeight.w900 : FontWeight.w800,
+                    ),
+                  ),
+                ),
+              )
+            else
+              Expanded(child: _Bar(color: _barColor)),
+            if (_isSafe && !open)
+              // The gold diamond marks a safe haven: gold alone read as an
+              // accident, a mark reads as a category.
+              SizedBox(
+                width: 14,
+                child: Center(
+                  child: Transform.rotate(
+                    angle: 0.7854,
+                    child: Container(width: 6, height: 6, color: MillionairePalette.gold),
                   ),
                 ),
               ),
-            )
-          else
-            Expanded(child: _Bar(color: _barColor)),
-          if (_isSafe && !open)
-            // The gold diamond marks a safe haven: gold alone read as an
-            // accident, a mark reads as a category.
-            SizedBox(
-              width: 14,
-              child: Center(
-                child: Transform.rotate(
-                  angle: 0.7854,
-                  child: Container(width: 6, height: 6, color: MillionairePalette.gold),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

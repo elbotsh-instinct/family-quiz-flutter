@@ -1,0 +1,91 @@
+name: test
+
+# A read-only workflow. It looks at the code and says whether it is green, and it can do nothing else: no secrets, no
+# signing keystore, no release, no writes. The publishing path lives in release.yml, which only runs from a v* tag or a
+# deliberate dispatch, and it carries contents: write and the family keystore.
+on:
+  workflow_dispatch:
+  pull_request:
+  # A branch is gated only if something triggers the gate. Until now this file
+  # ran on pull requests and on a manual dispatch, so a branch that was pushed
+  # and never opened as a pull request was never checked at all - which is how
+  # test/features/update sat red on phase2/final without anyone seeing it. The
+  # release branch is left out because release.yml already builds and tests it.
+  push:
+    branches-ignore:
+      - 'phase2/final'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # The version the project pins in .fvmrc and in release.yml. Not `channel: stable` on its own: the goldens are
+          # drawn by one Skia, and a floating channel lets the reference images and the toolchain drift apart without a
+          # commit.
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --fatal-infos
+
+      - name: Test
+        # `tool/verify.sh`, not a flat `flutter test`. It is the only number that
+        # counts: it runs the suite in labelled chunks and fails when a chunk ran
+        # nothing, when a chunk did not finish, when a test file belongs to no
+        # chunk, when no golden case ran, and when anything is skipped for a
+        # reason other than the `live` tag. A flat run can go green on a suite
+        # that quietly lost a chunk, and green has to mean one thing.
+        #
+        # The Analyze step above stays: it answers in seconds what verify.sh
+        # answers in minutes, and a red should name the cheapest cause first.
+        #
+        # tee so a red can be named after the fact: the job log needs admin
+        # rights to read.
+        run: |
+          set +e
+          ./tool/verify.sh 2>&1 | tee "$RUNNER_TEMP/verify.log"
+          STATUS=${PIPESTATUS[0]}
+          exit $STATUS
+
+      - name: Name what failed
+        if: always()
+        run: |
+          LOG="$RUNNER_TEMP/verify.log"
+          {
+            echo "### tool/verify.sh"
+            if [ -s "$LOG" ]; then
+              # The chunk lines, then anything the report called a FAIL, then the
+              # verdict: enough to name the failure without opening the log.
+              grep -E '^(== |   [a-z0-9-]+ +[0-9]+ passed|   TOTAL|   VERDICT)|FAIL' "$LOG" | head -60
+              echo
+              echo '```'
+              tail -5 "$LOG"
+              echo '```'
+            else
+              echo "no verify log was written"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the verify log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-log
+          path: ${{ runner.temp }}/verify.log
+          if-no-files-found: warn

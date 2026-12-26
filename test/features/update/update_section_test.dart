@@ -201,10 +201,11 @@ void main() {
     await tester.tap(find.text('ثبّت التحديث'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('تسمح لليلة الألعاب'), findsOneWidget);
-    // The way forward stays on screen: allowing the permission and pressing the
-    // button again is the whole fix.
-    expect(find.text('جرّب ثبّت تاني'), findsOneWidget);
+    expect(find.textContaining('اسمح لليلة الألعاب'), findsOneWidget);
+    // The way forward stays on screen, and the button says where it goes: it
+    // opens Android's settings, so it may not be labelled "try installing
+    // again". Once the permission is granted, the same button becomes install.
+    expect(find.text('افتح الإعدادات'), findsOneWidget);
   });
 
   testWidgets('an installer that refuses says why and keeps the file', (WidgetTester tester) async {
