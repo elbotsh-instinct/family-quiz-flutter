@@ -1,5 +1,6 @@
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:family_quiz/core/audio/sound_service.dart';
 import 'package:family_quiz/core/theme/tokens.dart';
 import 'package:family_quiz/core/theme/typography.dart';
@@ -835,154 +836,14 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
         );
       case BidPhase.naming:
         final BidPlayer bidder = game.players[game.bidder ?? 0];
-        // The clock and the number own the middle; the judge buttons sit at the
-        // bottom where the thumb is, so the screen is not a centred block with a
-        // band under it.
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            // Who has to name how many, and the clock they have: the two things
-            // the table is watching, filling the middle together.
-            // Who has to name how many, in a plate that sizes to that line, and
-            // the clock below it growing to the space it is given.
-            MiniPlate(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    MinigamesStrings.bidPlayLine(miniDisplay(bidder.name), game.bid, game.topic),
-                    textAlign: TextAlign.center,
-                    style: AppTypography.textTheme.titleLarge,
-                  ),
-                  if (kBidChecklists[game.topic] != null) ...<Widget>[
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: <Widget>[
-                        Text(
-                          MinigamesStrings.bidChecklistLabel,
-                          style: AppTypography.textTheme.labelMedium,
-                        ),
-                        const Spacer(),
-                        // Three widgets, not one string: the small number stays
-                        // on the right of «من» whatever the text around it does.
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(
-                              arNum(_ticked.length),
-                              key: const Key('bid.checklist.done'),
-                              style: AppTypography.textTheme.titleMedium?.copyWith(
-                                color: _ticked.length >= game.bid
-                                    ? AppColors.success
-                                    : AppColors.brass,
-                              ),
-                            ),
-                            Text(
-                              ' ${MinigamesStrings.bidChecklistOf} ',
-                              style: AppTypography.textTheme.labelMedium,
-                            ),
-                            Text(
-                              arNum(kBidChecklists[game.topic]!.length),
-                              key: const Key('bid.checklist.total'),
-                              style: AppTypography.textTheme.titleMedium?.copyWith(
-                                color: AppColors.creamMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    // The answer key, and the judge ticks it as the names come:
-                    // a bid is counted against the list, not against memory.
-                    ConstrainedBox(
-                      // A whole number of chip rows, so the list never ends on a
-                      // half-cut row: 34 is one chip with its gap.
-                      constraints: BoxConstraints(
-                        maxHeight:
-                            (((MediaQuery.sizeOf(context).height * 0.22).clamp(96.0, 168.0)) / 34)
-                                .floor() *
-                            34,
-                      ),
-                      child: SingleChildScrollView(
-                        child: Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: <Widget>[
-                            for (final String item in kBidChecklists[game.topic]!) _checkChip(item),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      MinigamesStrings.bidChecklistHint,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.textTheme.bodySmall?.copyWith(
-                        color: AppColors.creamMuted,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Expanded(
-              child: MiniPlate(
-                fill: true,
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints constraints) {
-                    // The clock and its hint are one group inside a plate, sized
-                    // from the space they have, so nothing between them and the
-                    // buttons is bare background.
-                    final double size = (constraints.maxHeight * 0.72).clamp(150.0, 420.0);
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        MiniClock(
-                          left: _left,
-                          total: game.seconds,
-                          size: size,
-                          label: MinigamesStrings.secondsLabel,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          MinigamesStrings.bidJudgeHint,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.textTheme.bodySmall,
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _judgeButton(
-                    MinigamesStrings.bidSuccess,
-                    Icons.check_rounded,
-                    AppColors.success,
-                    () => _judge(true),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _judgeButton(
-                    MinigamesStrings.bidFail,
-                    Icons.close_rounded,
-                    AppColors.danger,
-                    () => _judge(false),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        // The plate is the block that gives way, so the column hands it a room
+        // rather than letting it size itself: the clock's own floor and the
+        // judge buttons' floor are paid for first.
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints column) =>
+              _namingColumn(game, bidder, column.maxHeight),
         );
+
       case BidPhase.finished:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -999,6 +860,235 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
           ],
         );
     }
+  }
+
+
+  /// The naming round: who has to say what, the answer key, the clock, and the
+  /// judge's two buttons, in that order down the screen.
+  Widget _namingColumn(BidGame game, BidPlayer bidder, double room) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double width = MediaQuery.sizeOf(context).width - 2 * AppSpacing.gutter;
+    // The clock's floor is its own smallest size plus the line under it and the
+    // plate's padding; the buttons' floor is the 56 they are given. Neither is a
+    // pick - both are the clamps those blocks already carry.
+    final double clockFloor = 150 +
+        AppSpacing.sm +
+        paintedTextHeight(
+          MinigamesStrings.bidJudgeHint,
+          AppTypography.textTheme.bodySmall!,
+          width,
+          textScaler: scaler,
+        ) +
+        2 * AppSpacing.lg +
+        2;
+    const double buttonsFloor = 56 + 2;
+    final double plateMax =
+        (room - clockFloor - buttonsFloor - AppSpacing.sm - AppSpacing.md).clamp(80.0, room);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: plateMax),
+          child: MiniPlate(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints inner) =>
+                  _namingPlate(game, bidder, inner),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Expanded(
+          child: MiniPlate(
+            fill: true,
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                // The clock and its hint are one group inside a plate, sized
+                // from the space they have, so nothing between them and the
+                // buttons is bare background. The clock takes 72% of what the
+                // hint leaves, never more: a 150 floor in a plate that had less
+                // than 150 to give is what painted a band under the clock.
+                final double hintHeight = paintedTextHeight(
+                  MinigamesStrings.bidJudgeHint,
+                  AppTypography.textTheme.bodySmall!,
+                  constraints.maxWidth,
+                  textScaler: MediaQuery.textScalerOf(context),
+                );
+                final double size =
+                    ((constraints.maxHeight - AppSpacing.sm - hintHeight) * 0.72)
+                        .clamp(80.0, 420.0);
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    MiniClock(
+                      left: _left,
+                      total: game.seconds,
+                      size: size,
+                      label: MinigamesStrings.secondsLabel,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      MinigamesStrings.bidJudgeHint,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.textTheme.bodySmall,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _judgeButton(
+                MinigamesStrings.bidSuccess,
+                Icons.check_rounded,
+                AppColors.success,
+                () => _judge(true),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _judgeButton(
+                MinigamesStrings.bidFail,
+                Icons.close_rounded,
+                AppColors.danger,
+                () => _judge(false),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// The naming plate: the play line, the answer key and its hint.
+  ///
+  /// The key's box holds whole measured rows and never a fraction: the 34-step
+  /// constant it replaces was one chip row at 1.0, so at 2.0 it cut a row in half
+  /// and left the plate 188 pixels over. The header above it already says how
+  /// many names the board holds and how many are ticked, so a box that shows
+  /// fewer rows loses nothing - the box scrolls and the count is on screen.
+  Widget _namingPlate(BidGame game, BidPlayer bidder, BoxConstraints room) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double width = room.maxWidth;
+    final TextStyle playStyle = AppTypography.textTheme.titleLarge!;
+    final String playLine =
+        MinigamesStrings.bidPlayLine(miniDisplay(bidder.name), game.bid, game.topic);
+    final double play = paintedTextHeight(playLine, playStyle, width, textScaler: scaler);
+    // The header row is as tall as the taller of its two halves: the label and
+    // the two numbers beside it, which are a size up.
+    final double header = math.max(
+      paintedTextHeight(
+        MinigamesStrings.bidChecklistLabel,
+        AppTypography.textTheme.labelMedium!,
+        width,
+        textScaler: scaler,
+      ),
+      paintedTextHeight(
+        arNum(99),
+        AppTypography.textTheme.titleMedium!,
+        width,
+        textScaler: scaler,
+      ),
+    );
+    final double hint = paintedTextHeight(
+      MinigamesStrings.bidChecklistHint,
+      AppTypography.textTheme.bodySmall!,
+      width,
+      textScaler: scaler,
+    );
+    final List<String> items = kBidChecklists[game.topic] ?? const <String>[];
+    // One chip row: a name on one line, its padding and its border.
+    final double chipRow = paintedTextHeight(
+          items.isEmpty ? 'م' : items.first,
+          AppTypography.textTheme.bodyMedium!,
+          width,
+          textScaler: scaler,
+        ) +
+        2 * AppSpacing.xs +
+        2;
+    final double chipStep = chipRow + AppSpacing.xs;
+    final double plateChrome = 2 * AppSpacing.lg + 2;
+    final double before = plateChrome + play + AppSpacing.sm + header + AppSpacing.xs;
+    final double bounded = room.maxHeight.isFinite ? room.maxHeight : 4000;
+    // The hint is a caption - it says the chips can be tapped, which the tick
+    // circles on them already show - so it goes before the key loses a row.
+    final bool keepHint = bounded >= before + chipStep + AppSpacing.xs + hint;
+    final double keyRoom = bounded - before - (keepHint ? AppSpacing.xs + hint : 0);
+    final int rows = (keyRoom / chipStep).floor().clamp(1, 99);
+    final double keyHeight = rows * chipStep - AppSpacing.xs;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(playLine, textAlign: TextAlign.center, style: playStyle),
+        if (kBidChecklists[game.topic] != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: <Widget>[
+              Text(
+                MinigamesStrings.bidChecklistLabel,
+                style: AppTypography.textTheme.labelMedium,
+              ),
+              const Spacer(),
+              // Three widgets, not one string: the small number stays on the
+              // right of «من» whatever the text around it does.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    arNum(_ticked.length),
+                    key: const Key('bid.checklist.done'),
+                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                      color: _ticked.length >= game.bid ? AppColors.success : AppColors.brass,
+                    ),
+                  ),
+                  Text(
+                    ' ${MinigamesStrings.bidChecklistOf} ',
+                    style: AppTypography.textTheme.labelMedium,
+                  ),
+                  Text(
+                    arNum(items.length),
+                    key: const Key('bid.checklist.total'),
+                    style: AppTypography.textTheme.titleMedium?.copyWith(
+                      color: AppColors.creamMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          // The answer key, and the judge ticks it as the names come: a bid is
+          // counted against the list, not against memory.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: keyHeight.clamp(chipRow, 4000.0)),
+            child: SingleChildScrollView(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: <Widget>[
+                  for (final String item in items) _checkChip(item),
+                ],
+              ),
+            ),
+          ),
+          if (keepHint) ...<Widget>[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              MinigamesStrings.bidChecklistHint,
+              textAlign: TextAlign.center,
+              style: AppTypography.textTheme.bodySmall?.copyWith(
+                color: AppColors.creamMuted,
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
   }
 
   /// One player's controls. The player on turn gets the four buttons; the other
