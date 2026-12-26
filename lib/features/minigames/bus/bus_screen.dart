@@ -335,6 +335,27 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
     );
   }
 
+  /// The width «شوف الشرح» takes in the corner: its icon, its label at the
+  /// reader's scale and the button's own padding.
+  ///
+  /// The badge is an overlay, so nothing in the layout moves for it, and the
+  /// title ran under it at every scale - a collision, which is worse than a band
+  /// because a band looks like a bug and an overlap looks like bad design. No
+  /// overflow guard in the tree can see it: both children fit their own boxes.
+  double _badgeInset(BuildContext context) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(
+        text: MinigamesStrings.introReplay,
+        style: AppTypography.textTheme.labelMedium,
+      ),
+      textDirection: TextDirection.rtl,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final double width = painter.width;
+    painter.dispose();
+    return width + 18 + AppSpacing.xs * 2 + AppSpacing.sm;
+  }
+
   Widget _header(BusGame game) {
     final String label = switch (game.phase) {
       BusPhase.ready => MinigamesStrings.busName,
@@ -342,20 +363,30 @@ class _BusScreenState extends State<BusScreen> with WinnerReporter<BusScreen> {
       BusPhase.score => '${MinigamesStrings.busLetterLabel} ${game.letter}',
       BusPhase.finished => MinigamesStrings.busName,
     };
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            label,
-            // Blue on the wood behind this row is 4.42:1, under the 4.5 a word
-            // this size needs, so the header keeps the app's ink rather than
-            // taking the game's colour at a cost to reading it.
-            style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
+    return Padding(
+      // The corner the badge sits in is reserved, so the title wraps inside what
+      // is left instead of running under it.
+      padding: EdgeInsetsDirectional.only(end: _badgeInset(context)),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              label,
+              // One line: the header is a status line, and a second line at the
+              // cap costs the play screen 79 pixels of the room the letter and
+              // the categories are fighting over.
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // Blue on the wood behind this row is 4.42:1, under the 4.5 a word
+              // this size needs, so the header keeps the app's ink rather than
+              // taking the game's colour at a cost to reading it.
+              style: AppTypography.textTheme.titleMedium?.copyWith(color: AppColors.cream),
+            ),
           ),
-        ),
-        if (game.phase == BusPhase.play && game.timed)
-          MiniClock(left: _left, total: game.seconds, size: 64),
-      ],
+          if (game.phase == BusPhase.play && game.timed)
+            MiniClock(left: _left, total: game.seconds, size: 64),
+        ],
+      ),
     );
   }
 

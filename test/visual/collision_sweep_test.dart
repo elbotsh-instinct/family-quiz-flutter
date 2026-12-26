@@ -1,0 +1,204 @@
+import 'dart:math';
+
+import 'package:family_quiz/app/app_scope.dart';
+import 'package:family_quiz/core/bank/bank_loader.dart';
+import 'package:family_quiz/core/bank/bank_models.dart';
+import 'package:family_quiz/core/bank/bank_source.dart';
+import 'package:family_quiz/features/characters/character_atlas.dart';
+import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/minigames/bid/bid_game.dart';
+import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
+import 'package:family_quiz/features/minigames/bus/bus_game.dart';
+import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
+import 'package:family_quiz/features/minigames/road/road_game.dart';
+import 'package:family_quiz/features/minigames/road/road_screen.dart';
+import 'package:family_quiz/features/minigames/tf/tf_game.dart';
+import 'package:family_quiz/features/minigames/tf/tf_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/minigames/road_pinned_bank.dart';
+import '../features/quiz/quiz_frame.dart';
+import '../support/test_harness.dart';
+
+/// Two texts sharing pixels is not an overflow: every band guard in the tree
+/// passes it. This lists every pair that does, per screen, per scale.
+
+/// The state as measured, one line per case: how many pairs of texts share
+/// pixels, and which. Pinned so a new one cannot appear quietly, and so the ones
+/// that are there stay visible as work. tf has none; the others do, and the
+/// biggest is road at the cap on a 320 phone.
+final Map<String, int> kCollisionState = <String, int>{
+  'road/ 320 @1.3': 1,
+  'road/ 320 @2.0': 10,
+  'road/ 412 @1.3': 1,
+  'road/ 412 @2.0': 1,
+  'buzz/ready 320 @1.3': 1,
+  'buzz/ready 320 @2.0': 8,
+  'bid/raised 412 @2.0': 1,
+};
+
+void main() {
+  late AppState state;
+  late QuestionBank bank;
+  setUpAll(() async {
+    state = await prepareTestApp();
+    await CharacterAtlasCache.instance.preload(<CharacterId>[
+      CharacterId.girl,
+      CharacterId.youngMan,
+    ]);
+    bank = await BankLoader.load(StringBankSource(roadPinnedBankJson(), label: 'road-pinned'));
+  });
+
+  Widget screen(String id, String phase) {
+    switch (id) {
+      case 'tf':
+        return quizFrame(
+          TfScreen(
+            game: TfGame(
+              perRound: 10,
+              random: Random(5),
+              players: <TfPlayer>[
+                TfPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+                TfPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+              ],
+            )..start(),
+            onExit: () {},
+          ),
+          state: state,
+        );
+      case 'buzz':
+        final BuzzGame g = BuzzGame(
+          random: Random(9),
+          players: <BuzzPlayer>[
+            BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+            BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+          ],
+        );
+        if (phase == 'armed') {
+          g.start();
+          g.arm();
+        }
+        return quizFrame(BuzzScreen(game: g, onExit: () {}), state: state);
+      case 'bid':
+        final BidGame b = BidGame(
+          random: Random(2),
+          players: <BidPlayer>[
+            BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+            BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+          ],
+        );
+        if (phase == 'raised') {
+          for (int i = 0; i < 6; i++) {
+            b.raise(i.isEven ? 0 : 1, 1);
+          }
+        }
+        return quizFrame(BidScreen(game: b, onExit: () {}), state: state);
+      case 'bus':
+        final BusGame bus = BusGame(
+          random: Random(5),
+          teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
+        );
+        if (phase == 'play') {
+          bus.reveal();
+        }
+        return quizFrame(BusScreen(game: bus, onExit: () {}), state: state);
+      default:
+        return quizFrame(
+          RoadScreen(
+            game: RoadGame(
+              bank: bank,
+              trackLength: 12,
+              random: Random(7),
+              racers: <RoadRacer>[
+                RoadRacer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+                RoadRacer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+              ],
+            ),
+            onExit: () {},
+          ),
+          state: state,
+        );
+    }
+  }
+
+  const List<(String, String)> cases = <(String, String)>[
+    ('road', ''),
+    ('tf', ''),
+    ('buzz', 'ready'),
+    ('buzz', 'armed'),
+    ('bid', ''),
+    ('bid', 'raised'),
+    ('bus', ''),
+    ('bus', 'play'),
+  ];
+
+  for (final (String id, String phase) in cases) {
+    for (final Size size in <Size>[const Size(320, 568), const Size(412, 915)]) {
+      for (final double scale in <double>[1.0, 1.3, 2.0]) {
+        testWidgets('collide $id $phase ${size.width.toStringAsFixed(0)} $scale',
+            (WidgetTester tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await useViewport(tester, size);
+          await tester.pumpWidget(screen(id, phase));
+          await tester.pumpAndSettle();
+          tester.takeException();
+          final List<(Rect, String)> texts = <(Rect, String)>[];
+          for (final Element e in find.byType(Text).evaluate()) {
+            final Text t = e.widget as Text;
+            final String label = t.data ?? '';
+            if (label.trim().isEmpty) {
+              continue;
+            }
+            final Rect rect = tester.getRect(find.byWidget(t));
+            if (rect.width <= 0 || rect.height <= 0) {
+              continue;
+            }
+            // A text inside a scroll view that has been scrolled out of the
+            // viewport is still laid out at its full extent, so its box can cross
+            // another widget's box with nothing visible there. A clipped row is
+            // not a collision.
+            bool clipped = false;
+            e.visitAncestorElements((Element ancestor) {
+              if (ancestor.widget is Scrollable) {
+                final Rect box = tester.getRect(
+                  find.byElementPredicate((Element x) => x == ancestor),
+                );
+                if (!box.contains(rect.center)) {
+                  clipped = true;
+                }
+                return false;
+              }
+              return true;
+            });
+            if (clipped) {
+              continue;
+            }
+            texts.add((rect, label));
+          }
+          final List<String> hits = <String>[];
+          for (int i = 0; i < texts.length; i++) {
+            for (int j = i + 1; j < texts.length; j++) {
+              final Rect a = texts[i].$1;
+              final Rect b = texts[j].$1;
+              final Rect overlap = a.intersect(b);
+              if (overlap.width > 2 && overlap.height > 2) {
+                hits.add('${texts[i].$2} x ${texts[j].$2} '
+                    '(${overlap.width.toStringAsFixed(0)}x${overlap.height.toStringAsFixed(0)})');
+              }
+            }
+          }
+          final String key = '$id/$phase ${size.width.toStringAsFixed(0)} @$scale';
+          // ignore: avoid_print
+          print('COLLIDE $key ${hits.length} $hits');
+          expect(hits.length, kCollisionState[key] ?? 0,
+              reason: '$key: $hits');
+        });
+      }
+    }
+  }
+}
