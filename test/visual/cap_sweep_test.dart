@@ -48,12 +48,9 @@ import '../support/test_harness.dart';
 /// empty at every scale on both phones.
 final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
     <String, Map<double, Map<double, Set<String>>>>{
-  'road': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      1.3: <String>{'overflowed by 23 pixels'},
-      2.0: <String>{'overflowed by 150 pixels'},
-    },
-  },
+  // road is closed: the caption gives way, the lanes keep their floor at the
+  // reader's scale, and the card takes what is left. Clean at 1.3 and 2.0 on
+  // the 320 phone, and its 1.0 goldens did not move.
   'tf': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
       1.3: <String>{'overflowed by 5.4 pixels'},

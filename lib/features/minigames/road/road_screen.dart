@@ -18,6 +18,7 @@ import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/theme/mini_sound.dart';
 import 'package:family_quiz/features/minigames/theme/mini_theme.dart';
 import 'package:family_quiz/features/minigames/widgets/duel_names.dart';
+import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:family_quiz/features/minigames/winner_reporter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -308,13 +309,28 @@ class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen>
         reportOutcome(finished: game.phase == RoadPhase.finished, seat: game.winner == null ? null : game.racers.indexOf(game.winner!));
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            // Two lanes at their floor: a name line and a track the token fits
-            // inside. Everything above that floor goes to the card.
-            const double laneFloor = 64;
+            // What a lane cannot do without at this reader's scale: its own
+            // padding and the line its name sits on. The track gives way inside
+            // that, which is what makes this a floor and not a preference. 64 was
+            // a floor for 1.0 only; at 1.3 the lane was handed 48 and overflowed
+            // by 23.
+            final double laneFloor = AppSpacing.sm * 2 + AppSpacing.xs +
+                MediaQuery.textScalerOf(context).scale(30);
+            const double cardFloor = 120;
+            // The cap the card has always had, with the number it has always used,
+            // kept exactly so the phone that was already right is not re-laid-out
+            // by this change. The rule's own guarantee is the cap below, not this.
+            const double legacyLaneFloor = 64;
             const double fixedGaps = AppSpacing.sm * 3 + AppSpacing.lg;
             final double rulesHeight = game.phase == RoadPhase.tier ? 44 : 0;
-            final double cardMax = (constraints.maxHeight - fixedGaps - rulesHeight - laneFloor * 2)
-                .clamp(120.0, constraints.maxHeight);
+            final double cardCap =
+                (constraints.maxHeight - fixedGaps - rulesHeight - legacyLaneFloor * 2)
+                    .clamp(cardFloor, constraints.maxHeight);
+            // What the round cannot do without, in one number: both lanes at
+            // their floor, the gap between them, the gap above the card, and the
+            // card at its own floor. Everything above it is a block the give-way
+            // rule may take away, and the lanes take whatever is left.
+            final double floorHeight = laneFloor * 2 + AppSpacing.sm + cardFloor;
             return Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.gutter,
@@ -322,46 +338,67 @@ class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen>
                 AppSpacing.gutter,
                 AppSpacing.lg,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
+              child: MiniGiveWay(
+                blocks: <MiniBlock>[
                   // The rules explain how to play, so they belong to the race and
                   // not to the card that says who won it - and they belong to the
                   // moment before it starts, not to a question that is on the
                   // table. On a 320dp phone that paragraph was three lines of the
                   // height the four options needed.
-                  if (game.phase == RoadPhase.tier) ...<Widget>[
-                    // The Arabic body font's own line box is taller than 1.5 em,
-                    // so at the shared 1.5 the two lines of this paragraph were
-                    // drawn through each other. 1.9 is the factor that holds this
-                    // font's ascenders and descenders apart, and the top padding
-                    // is the room «شوف الشرح» needs so it does not sit on the
-                    // second line.
-                    Padding(
-                      padding: const EdgeInsets.only(top: 24),
-                      child: Text(
-                        MinigamesStrings.roadRule,
-                        style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
+                  if (game.phase == RoadPhase.tier)
+                    MiniBlock.caption(
+                      // The Arabic body font's own line box is taller than 1.5 em,
+                      // so at the shared 1.5 the two lines of this paragraph were
+                      // drawn through each other. 1.9 is the factor that holds this
+                      // font's ascenders and descenders apart, and the top padding
+                      // is the room «شوف الشرح» needs so it does not sit on the
+                      // second line.
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 24),
+                        child: Text(
+                          MinigamesStrings.roadRule,
+                          style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                  Expanded(
-                    child: Column(
-                      children: <Widget>[
-                        for (int i = 0; i < game.racers.length; i++) ...<Widget>[
-                          if (i > 0) const SizedBox(height: AppSpacing.sm),
-                          Expanded(
-                            child: MiniEnterItem(index: 2, lift: 0.6, child: _lane(game, i)),
-                          ),
-                        ],
-                      ],
+                  if (game.phase == RoadPhase.tier) const MiniBlock.gap(AppSpacing.md),
+                  MiniBlock.absorb(
+                    minHeight: floorHeight,
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints room) {
+                        // The card takes what the lanes do not need, and never
+                        // less than its own floor: the two lanes at their floor
+                        // and the gap above the card are what it cannot have.
+                        // Two caps, and the smaller wins: what the card has
+                        // always been allowed, and what the lanes' floor leaves.
+                        final double byLanes = room.maxHeight - AppSpacing.sm - laneFloor * 2;
+                        final double cardMax = (cardCap < byLanes ? cardCap : byLanes)
+                            .clamp(cardFloor, room.maxHeight);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Expanded(
+                              child: Column(
+                                children: <Widget>[
+                                  for (int i = 0; i < game.racers.length; i++) ...<Widget>[
+                                    if (i > 0) const SizedBox(height: AppSpacing.sm),
+                                    Expanded(
+                                      child: MiniEnterItem(
+                                          index: 2, lift: 0.6, child: _lane(game, i)),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxHeight: cardMax),
+                              child: SingleChildScrollView(child: _card(game)),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: cardMax),
-                    child: SingleChildScrollView(child: _card(game)),
                   ),
                 ],
               ),

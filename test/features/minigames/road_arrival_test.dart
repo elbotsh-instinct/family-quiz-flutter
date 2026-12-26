@@ -113,20 +113,10 @@ void main() {
         // ignore: avoid_print
         print('ROAD fit ${size.width.toStringAsFixed(0)}x${size.height.toStringAsFixed(0)} '
             'scale=$scale reports=$reports');
-        // The cap on the small phone is broken and was broken before this
-        // arrival - the wrapper only translates, it cannot change a layout.
-        // Pinned at the numbers the framework reports so they cannot grow
-        // quietly; the road build closes them. The big phone is held to zero.
-        if (size.width == 320) {
-          final Set<String> expected = scale == 1.0
-              ? <String>{}
-              : (scale == 1.3
-                  ? <String>{'overflowed by 23 pixels'}
-                  : <String>{'overflowed by 150 pixels'});
-          expect(reports.toSet(), expected, reason: 'the framework reports: $reports');
-        } else {
-          expect(reports, isEmpty, reason: 'the framework reports: $reports');
-        }
+        // Closed by the give-way rule: the caption goes before the card does,
+        // and the card holds at every scale on both phones. Nothing is expected
+        // to overflow here any more, on either phone.
+        expect(reports, isEmpty, reason: 'the framework reports: $reports');
       });
     }
   }

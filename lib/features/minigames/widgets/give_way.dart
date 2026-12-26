@@ -1,0 +1,402 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The order in which a round gives way when the phone cannot show all of it.
+///
+/// One rule, in one place, for every screen: the content the player must read
+/// keeps its size, and everything else gives way in this order before anything
+/// scrolls. A screen says which tier each of its blocks belongs to and does no
+/// height arithmetic of its own; `MiniGiveWay` decides.
+///
+/// 1. [gap] - decorative padding and gaps.
+/// 2. [reserved] - space held for something that is not there yet.
+/// 3. [caption] - captions and labels that are not needed to play the round.
+/// 4. [furniture] - secondary furniture that is always present, down to its own
+///    floor and never below it.
+/// 5. Only then does the content area scroll, with a visible affordance.
+///
+/// The decision is made inside a single layout pass, before anything is painted,
+/// and the level only ever goes up: a caption that has gone away does not come
+/// back and push the round down while somebody is reading it.
+enum MiniGiveTier {
+  gap,
+  reserved,
+  caption,
+  furniture,
+  content,
+  absorb,
+}
+
+/// One block on a give-way screen.
+class MiniBlock {
+  /// A decorative gap of [height]. The first thing to go.
+  const MiniBlock.gap(double height)
+      : tier = MiniGiveTier.gap,
+        child = null,
+        height = height,
+        floor = 0,
+        minHeight = 0;
+
+  /// Space held for something that is not there yet.
+  const MiniBlock.reserved({required this.child})
+      : tier = MiniGiveTier.reserved,
+        height = 0,
+        floor = 0,
+        minHeight = 0;
+
+  /// A caption or label that is not needed to play the round.
+  const MiniBlock.caption({required this.child})
+      : tier = MiniGiveTier.caption,
+        height = 0,
+        floor = 0,
+        minHeight = 0;
+
+  /// Furniture that is always present. Shrinks no lower than [floor].
+  const MiniBlock.furniture({required this.child, required this.floor})
+      : tier = MiniGiveTier.furniture,
+        height = 0,
+        minHeight = 0;
+
+  /// What the player must read. Never given way.
+  const MiniBlock.content({required this.child})
+      : tier = MiniGiveTier.content,
+        height = 0,
+        floor = 0,
+        minHeight = 0;
+
+  /// Takes whatever height is left over, never less than [minHeight]: the
+  /// board, the track, the thing the round is played on.
+  const MiniBlock.absorb({required this.child, this.minHeight = 0})
+      : tier = MiniGiveTier.absorb,
+        height = 0,
+        floor = 0;
+
+  final MiniGiveTier tier;
+  final Widget? child;
+  final double height;
+  final double floor;
+  final double minHeight;
+}
+
+/// A column that gives way in the order [MiniGiveTier] names.
+///
+/// The screen hands over its blocks; the widget owns every pixel decision. It
+/// never reports an overflow, at any level: when even the last tier does not
+/// fit, the content scrolls and a fade at the bottom says so.
+class MiniGiveWay extends StatefulWidget {
+  const MiniGiveWay({super.key, required this.blocks, this.level});
+
+  final List<MiniBlock> blocks;
+
+  /// Where the level the widget settled on is written, for tests and for the
+  /// rare screen that wants to say something about it. Updated after the frame
+  /// that decided it, never during layout.
+  final ValueNotifier<int>? level;
+
+  @override
+  State<MiniGiveWay> createState() => _MiniGiveWayState();
+}
+
+class _MiniGiveWayState extends State<MiniGiveWay> {
+  final ScrollController _scroll = ScrollController();
+  bool _scrolls = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_readMetrics);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_readMetrics);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _readMetrics() {
+    final bool scrolls = _scroll.hasClients && _scroll.position.maxScrollExtent > 0.5;
+    if (scrolls != _scrolls && mounted) setState(() => _scrolls = scrolls);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        return NotificationListener<ScrollMetricsNotification>(
+          onNotification: (ScrollMetricsNotification notification) {
+            _readMetrics();
+            return false;
+          },
+          child: Stack(
+            children: <Widget>[
+              SingleChildScrollView(
+                controller: _scroll,
+                // Nothing scrolls while the content fits: the extent is zero, so
+                // a scrollable physics is inert. When it does not fit, the same
+                // scroll view is already the one the finger uses.
+                child: _GiveWayBox(
+                  viewport: constraints.maxHeight,
+                  blocks: widget.blocks,
+                  level: widget.level,
+                ),
+              ),
+              if (_scrolls)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 32,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: <Color>[Color(0x00000000), Color(0x99000000)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _GiveWayParentData extends ContainerBoxParentData<RenderBox> {
+  MiniBlock spec = const MiniBlock.gap(0);
+  bool hidden = false;
+  double paintedHeight = 0;
+}
+
+class _GiveWayBox extends MultiChildRenderObjectWidget {
+  _GiveWayBox({
+    required this.viewport,
+    required List<MiniBlock> blocks,
+    this.level,
+  })  : blockSpecs = blocks,
+        super(
+          children: <Widget>[
+            for (final MiniBlock block in blocks)
+              // A gap carries its height in the block, not in a widget, but it
+              // still needs a child so the layout pass can give it a place in
+              // the order.
+              block.child ?? const SizedBox.shrink(),
+          ],
+        );
+
+  final double viewport;
+  final List<MiniBlock> blockSpecs;
+  final ValueNotifier<int>? level;
+
+  @override
+  _GiveWayRender createRenderObject(BuildContext context) {
+    return _GiveWayRender(
+      viewport: viewport,
+      specs: blockSpecs,
+      levelListenable: level,
+    );
+  }
+
+  @override
+  void updateRenderObject(BuildContext context, _GiveWayRender renderObject) {
+    renderObject
+      ..viewport = viewport
+      ..specs = blockSpecs
+      ..levelListenable = level;
+  }
+}
+
+/// The layout itself.
+///
+/// It measures every block on its own with a loose height, works out the
+/// smallest level that fits the viewport, then lays the blocks out at their
+/// effective heights. A block that gives way is laid out all the same and
+/// simply not painted, so nothing is ever laid out under a height it cannot
+/// hold and no level can throw.
+class _GiveWayRender extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _GiveWayParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _GiveWayParentData> {
+  _GiveWayRender({
+    required double viewport,
+    required List<MiniBlock> specs,
+    this.levelListenable,
+  })  : _viewport = viewport,
+        _specs = specs;
+
+  double _viewport;
+
+  double get viewport => _viewport;
+  set viewport(double value) {
+    if (value == _viewport) return;
+    _viewport = value;
+    markNeedsLayout();
+  }
+
+  List<MiniBlock> _specs;
+
+  List<MiniBlock> get specs => _specs;
+  set specs(List<MiniBlock> value) {
+    _specs = value;
+    markNeedsLayout();
+  }
+
+  ValueNotifier<int>? levelListenable;
+
+  int _level = 0;
+
+  /// The level this layout settled on. Only ever goes up.
+  int get level => _level;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _GiveWayParentData) {
+      child.parentData = _GiveWayParentData();
+    }
+  }
+
+  /// The height [spec] takes at [level], given the height it wants.
+  static double _effectiveHeight(MiniBlock spec, double natural, int level) {
+    switch (spec.tier) {
+      case MiniGiveTier.gap:
+        return level >= 1 ? 0 : spec.height;
+      case MiniGiveTier.reserved:
+        return level >= 2 ? 0 : natural;
+      case MiniGiveTier.caption:
+        return level >= 3 ? 0 : natural;
+      case MiniGiveTier.furniture:
+        return level >= 4 ? (spec.floor < natural ? spec.floor : natural) : natural;
+      case MiniGiveTier.content:
+        return natural;
+      case MiniGiveTier.absorb:
+        return spec.minHeight;
+    }
+  }
+
+  @override
+  void performLayout() {
+    final double width = constraints.maxWidth;
+    final double viewport = _viewport.isFinite ? _viewport : constraints.maxHeight;
+    final List<RenderBox> children = <RenderBox>[];
+    RenderBox? child = firstChild;
+    while (child != null) {
+      children.add(child);
+      child = (child.parentData! as _GiveWayParentData).nextSibling;
+    }
+    final int count = children.length;
+    final List<double> natural = List<double>.filled(count, 0);
+    double absorbMin = 0;
+
+    for (int i = 0; i < count; i++) {
+      final MiniBlock spec = _specs[i];
+      final _GiveWayParentData data = children[i].parentData! as _GiveWayParentData;
+      data.spec = spec;
+      if (spec.tier == MiniGiveTier.absorb) {
+        absorbMin += spec.minHeight;
+        continue;
+      }
+      if (spec.tier == MiniGiveTier.gap) {
+        children[i].layout(BoxConstraints.tightFor(width: width, height: 0), parentUsesSize: true);
+        natural[i] = spec.height;
+        continue;
+      }
+      children[i].layout(BoxConstraints(maxWidth: width), parentUsesSize: true);
+      natural[i] = children[i].size.height;
+    }
+
+    double others(int lvl) {
+      double sum = 0;
+      for (int i = 0; i < count; i++) {
+        if (_specs[i].tier == MiniGiveTier.absorb) continue;
+        sum += _effectiveHeight(_specs[i], natural[i], lvl);
+      }
+      return sum;
+    }
+
+    // The smallest level that fits. Level 5 is the scroll, and is what is left
+    // when nothing else does.
+    int needed = 5;
+    for (int lvl = 0; lvl <= 4; lvl++) {
+      if (others(lvl) + absorbMin <= viewport + 0.5) {
+        needed = lvl;
+        break;
+      }
+    }
+    // Never step down: a screen that has given way stays given way for the rest
+    // of the round, so nothing moves under a reader's eyes.
+    if (needed > _level) {
+      _level = needed;
+      _publishLevel(needed);
+    }
+    final int level = _level;
+
+    final bool scrolls = level >= 5;
+    final double absorbHeight = scrolls
+        ? absorbMin
+        : (viewport - others(level) > absorbMin ? viewport - others(level) : absorbMin);
+
+    double y = 0;
+    for (int i = 0; i < count; i++) {
+      final MiniBlock spec = _specs[i];
+      final _GiveWayParentData data = children[i].parentData! as _GiveWayParentData;
+      final double height =
+          spec.tier == MiniGiveTier.absorb ? absorbHeight : _effectiveHeight(spec, natural[i], level);
+      data.hidden = height <= 0 && spec.tier != MiniGiveTier.absorb;
+      if (spec.tier == MiniGiveTier.absorb) {
+        children[i].layout(BoxConstraints.tightFor(width: width, height: height), parentUsesSize: true);
+      } else if (!data.hidden && (height - natural[i]).abs() > 0.01) {
+        // Furniture at its floor: laid out no taller than the floor it declares.
+        children[i].layout(BoxConstraints(maxWidth: width, maxHeight: height), parentUsesSize: true);
+      }
+      data.paintedHeight = height;
+      data.offset = Offset(0, y);
+      y += height;
+    }
+
+    final double contentHeight = scrolls ? y : (y > viewport ? y : viewport);
+    size = constraints.constrain(Size(width, contentHeight));
+  }
+
+  void _publishLevel(int value) {
+    final ValueNotifier<int>? listenable = levelListenable;
+    if (listenable == null) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (listenable.value != value) listenable.value = value;
+    });
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    RenderBox? child = firstChild;
+    while (child != null) {
+      final _GiveWayParentData data = child.parentData! as _GiveWayParentData;
+      if (!data.hidden) context.paintChild(child, offset + data.offset);
+      child = data.nextSibling;
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    RenderBox? child = lastChild;
+    while (child != null) {
+      final _GiveWayParentData data = child.parentData! as _GiveWayParentData;
+      if (!data.hidden) {
+        final bool hit = result.addWithPaintOffset(
+          offset: data.offset,
+          position: position,
+          hitTest: (BoxHitTestResult result, Offset transformed) =>
+              child!.hitTest(result, position: transformed),
+        );
+        if (hit) return true;
+      }
+      child = data.previousSibling;
+    }
+    return false;
+  }
+}

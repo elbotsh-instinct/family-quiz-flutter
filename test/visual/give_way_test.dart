@@ -1,0 +1,110 @@
+import 'package:family_quiz/features/minigames/widgets/give_way.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The rule itself, on synthetic blocks: which tier gives way, in what order,
+/// that the level never steps back down, and that no level can throw.
+void main() {
+  late ValueNotifier<int> level;
+
+  setUp(() => level = ValueNotifier<int>(0));
+  tearDown(() => level.dispose());
+
+  Widget harness({
+    required double height,
+    required double captionHeight,
+    double contentHeight = 100,
+    double absorbMin = 120,
+    double gap = 12,
+  }) {
+    return MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: height,
+          child: MiniGiveWay(
+            level: level,
+            blocks: <MiniBlock>[
+              const MiniBlock.gap(0),
+              MiniBlock.gap(gap),
+              MiniBlock.caption(
+                child: SizedBox(height: captionHeight, child: const Text('caption')),
+              ),
+              MiniBlock.content(
+                child: SizedBox(height: contentHeight, child: const Text('content')),
+              ),
+              MiniBlock.absorb(
+                minHeight: absorbMin,
+                child: const SizedBox.expand(child: Text('board')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('everything fits: level 0, nothing scrolls', (WidgetTester tester) async {
+    await tester.pumpWidget(harness(height: 600, captionHeight: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(level.value, 0);
+    final ScrollableState scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scrollable.position.maxScrollExtent, 0);
+  });
+
+  testWidgets('a little over: the decorative gap goes first, level 1', (WidgetTester tester) async {
+    // 12 + 50 + 100 + 120 = 282 wanted, 272 given: 10 over. The gap is 12.
+    await tester.pumpWidget(harness(height: 272, captionHeight: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(level.value, 1);
+    final ScrollableState scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scrollable.position.maxScrollExtent, 0);
+  });
+
+  testWidgets('still over after the gap: the caption goes, level 3', (WidgetTester tester) async {
+    // 12 + 50 + 100 + 120 = 282 wanted, 250 given: the gap is not enough, so the
+    // caption is what gives way. Level 2 has nothing reserved on this screen.
+    await tester.pumpWidget(harness(height: 250, captionHeight: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(level.value, 3);
+    final ScrollableState scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scrollable.position.maxScrollExtent, 0);
+  });
+
+  testWidgets('nothing left to give: it scrolls, level 5, and still does not throw',
+      (WidgetTester tester) async {
+    // 100 content + 120 board floor = 220, and the viewport is 150.
+    await tester.pumpWidget(harness(height: 150, captionHeight: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(level.value, 5);
+    final ScrollableState scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+  });
+
+  testWidgets('the level never steps back down', (WidgetTester tester) async {
+    await tester.pumpWidget(harness(height: 250, captionHeight: 50));
+    await tester.pumpAndSettle();
+    expect(level.value, 3);
+    // The same screen with room to spare: the caption does not come back.
+    await tester.pumpWidget(harness(height: 900, captionHeight: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(level.value, 3);
+  });
+
+  testWidgets('the board takes the leftover, never less than its floor',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(harness(height: 600, captionHeight: 50));
+    await tester.pumpAndSettle();
+    final Size board = tester.getSize(find.text('board'));
+    expect(board.height, 600 - 12 - 50 - 100);
+    await tester.pumpWidget(harness(height: 300, captionHeight: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final Size tight = tester.getSize(find.text('board'));
+    expect(tight.height, greaterThanOrEqualTo(120));
+  });
+}
