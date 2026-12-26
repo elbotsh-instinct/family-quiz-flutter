@@ -23,14 +23,21 @@ import 'package:material_ui/material_ui.dart';
 import '../features/quiz/quiz_frame.dart';
 import '../support/test_harness.dart';
 
-/// The controls a round cannot run without have to be on the glass.
+/// The controls a round cannot run without have to be on the glass, and nothing
+/// may be drawn across them.
 ///
-/// This asserts a required value, not the absence of a defect: for every ready
-/// card, at every phone size and every text scale, the control that starts the
-/// round and the way into the rules are painted and inside the screen. It is the
-/// guard that would have caught «سؤال السرعة» at 320 and 2.0, where the give-way
-/// dropped the whole ready card - title, «القواعد» and «ابدأ» with it - and left
-/// a player who needs the largest text on a screen they could not start.
+/// This asserts a required value, not the absence of a defect. For every ready
+/// card, at every phone size and every text scale:
+///
+/// 1. each essential control is present, painted, and inside the screen,
+/// 2. no two essential controls' boxes overlap,
+/// 3. no other text on the screen is drawn across an essential control's box.
+///
+/// It is the guard that would have caught «سؤال السرعة» at 320 and 2.0, where
+/// the give-way dropped the whole ready card - title, «القواعد» and «ابدأ» with
+/// it. And the third check is the one that catches what a text-against-text
+/// comparison cannot: the header badge covering the left tab's border and
+/// rounded corner while missing its label by 31 pixels.
 ///
 ///   flutter test -t golden test/visual/essential_controls_test.dart
 void main() {
@@ -45,98 +52,195 @@ void main() {
     ]);
   });
 
-  final Map<String, (String start, Widget Function() build)> cards =
-      <String, (String, Widget Function())>{
-    'buzz': (
-      MinigamesStrings.buzzStart,
-      () => BuzzScreen(
-            game: BuzzGame(
-              random: Random(9),
-              players: <BuzzPlayer>[
-                BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
-                BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
-              ],
-            ),
-            onExit: () {},
+  final Map<String, Widget Function()> cards = <String, Widget Function()>{
+    'buzz': () => BuzzScreen(
+          game: BuzzGame(
+            random: Random(9),
+            players: <BuzzPlayer>[
+              BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+              BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+            ],
           ),
-    ),
-    'bus': (
-      MinigamesStrings.busReveal,
-      () => BusScreen(
-            game: BusGame(
-              random: Random(5),
-              teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
-            ),
-            onExit: () {},
+          onExit: () {},
+        ),
+    'bus': () => BusScreen(
+          game: BusGame(
+            random: Random(5),
+            teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
           ),
-    ),
-    'bid': (
-      MinigamesStrings.bidRaise(1),
-      () {
-        // The bidding state, which carries the controls that play the round. The
-        // begin card is an intro beat that is gone by the time the tree settles,
-        // so it is asserted by its golden instead of here.
-        final BidGame game = BidGame(
-          random: Random(2),
-          players: <BidPlayer>[
-            BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
-            BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
-          ],
-        );
-        game.raise(0, 5);
-        return BidScreen(game: game, onExit: () {});
-      },
-    ),
-    'who': (
-      MinigamesStrings.whoHandOver,
-      () => WhoScreen(
-            game: WhoGame(
-              random: Random(3),
-              teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
-            ),
-            onExit: () {},
+          onExit: () {},
+        ),
+    'who': () => WhoScreen(
+          game: WhoGame(
+            random: Random(3),
+            teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
           ),
-    ),
+          onExit: () {},
+        ),
+    // The bidding state carries the controls that play the round. bid's begin
+    // card is an intro beat that is gone by the time the tree settles, so it is
+    // asserted by its golden instead of here.
+    'bid': () => BidScreen(
+          game: BidGame(
+            random: Random(2),
+            players: <BidPlayer>[
+              BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+              BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+            ],
+          )..raise(0, 5),
+          onExit: () {},
+        ),
   };
 
-  cards.forEach((String id, (String, Widget Function()) card) {
-    final String start = card.$1;
+  List<String> controlsOf(String id) => id == 'bid'
+      ? <String>[MinigamesStrings.bidRaise(1), MinigamesStrings.bidRaise(2)]
+      : id == 'buzz'
+          ? <String>[MinigamesStrings.buzzStart, MinigamesStrings.turnRulesButton]
+          : id == 'bus'
+              ? <String>[MinigamesStrings.busReveal, MinigamesStrings.turnRulesButton]
+              : <String>[MinigamesStrings.whoHandOver, MinigamesStrings.turnRulesButton];
+
+  cards.forEach((String id, Widget Function() build) {
     for (final Size size in <Size>[const Size(320, 568), const Size(412, 915)]) {
       for (final double scale in <double>[1.0, 1.3, 2.0]) {
-        testWidgets('$id ready ${size.width.toInt()} @$scale keeps its controls',
+        testWidgets('$id ${size.width.toInt()} @$scale keeps its controls clear',
             (WidgetTester tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await useViewport(tester, size);
-          await tester.pumpWidget(quizFrame(card.$2(), state: state));
+          await tester.pumpWidget(quizFrame(build(), state: state));
           await tester.pumpAndSettle();
           tester.takeException();
+          final String where = '$id ${size.width.toInt()} @$scale';
 
-          for (final String label in id == 'bid'
-              ? <String>[MinigamesStrings.bidRaise(1), MinigamesStrings.bidRaise(2)]
-              : <String>[start, MinigamesStrings.turnRulesButton]) {
+          final List<(Rect, String)> boxes = <(Rect, String)>[];
+          for (final String label in controlsOf(id)) {
             final Finder finder = find.text(label);
             expect(finder, findsOneWidget,
-                reason: '$id ready ${size.width.toInt()} @$scale: «$label» is not on the '
-                    'screen at all. A control the round cannot run without is essential: '
-                    'give-way blocks that carry one never reach zero.');
+                reason: '$where: «$label» is not on the screen at all. A control the round '
+                    'cannot run without is essential: a give-way block that carries one '
+                    'never reaches zero.');
             final RenderObject render = tester.renderObject(finder);
             expect(isPaintedInGiveWay(render), isTrue,
-                reason: '$id ready ${size.width.toInt()} @$scale: «$label» was dropped by '
-                    'the give-way. Its block is in a tier that is allowed to disappear, '
-                    'and a control is not.');
+                reason: '$where: «$label» was dropped by the give-way. Its block is in a '
+                    'tier that is allowed to disappear, and a control is not.');
             final Rect rect = tester.getRect(finder);
-            expect(rect.width > 0 && rect.height > 0, isTrue,
-                reason: '$id ready ${size.width.toInt()} @$scale: «$label» has no box');
+            expect(rect.width > 0 && rect.height > 0, isTrue, reason: '$where: «$label» has no box');
             expect(
               rect.top >= -0.5 &&
                   rect.bottom <= size.height + 0.5 &&
                   rect.left >= -0.5 &&
                   rect.right <= size.width + 0.5,
               isTrue,
-              reason: '$id ready ${size.width.toInt()} @$scale: «$label» is at $rect, '
-                  'outside the ${size.width.toInt()}x${size.height.toInt()} screen',
+              reason: '$where: «$label» is at $rect, outside the '
+                  '${size.width.toInt()}x${size.height.toInt()} screen',
             );
+            // The control's own surface: the nearest thing that is actually
+            // pressed. A Material is too coarse - the card's plate is one, and
+            // it spans the whole card.
+            final Finder pressable =
+                find.ancestor(of: finder, matching: find.byType(InkWell)).first;
+            final Finder surface = pressable.evaluate().isEmpty
+                ? find.ancestor(of: finder, matching: find.byType(Material)).first
+                : pressable;
+            final Rect surfaceRect = tester.getRect(surface);
+            // A control scrolled out of its own scroll view is laid out at its
+            // full extent, so its box can cross another control's box with
+            // nothing visible there. Bus's card scrolls at the cap and carries
+            // «القواعد» below its viewport; that is the card saying there is more
+            // under it, not two controls fighting for one place.
+            Rect? viewport;
+            finder.evaluate().first.visitAncestorElements((Element ancestor) {
+              if (ancestor.widget is Scrollable) {
+                final RenderObject r = ancestor.renderObject!;
+                if (r is RenderBox && r.hasSize) {
+                  viewport = r.localToGlobal(Offset.zero) & r.size;
+                }
+                return false;
+              }
+              return true;
+            });
+            final Rect? clip = viewport;
+            if (clip != null && !clip.overlaps(surfaceRect)) {
+              continue;
+            }
+            boxes.add((surfaceRect, label));
+          }
+
+          // The header badge against the seats. The badge is an overlay, so
+          // nothing in the layout knows it is there, and on «سؤال السرعة» at 320
+          // and 2.0 it was drawn across the left seat's border and rounded corner
+          // while missing its label by 31 pixels. A text-against-text check calls
+          // that clean, so the seat is measured as the box it draws in - the
+          // label - and every seat is checked, not the row's union.
+          final Finder badge = find.text(MinigamesStrings.introReplay);
+          final List<String> seats = id == 'buzz'
+              ? <String>[MinigamesStrings.playerOne, MinigamesStrings.playerTwo]
+              : <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo];
+          if (badge.evaluate().isNotEmpty) {
+            final Rect badgeRect = tester.getRect(badge);
+            for (final String name in seats) {
+              for (final Element e in find.text(name).evaluate()) {
+                final Rect seatRect = tester.getRect(find.byWidget(e.widget));
+                final Rect clash = badgeRect.intersect(seatRect);
+                expect(clash.width > 1 && clash.height > 1, isFalse,
+                    reason: '$where: the header badge is drawn across the seat '
+                        '«$name» - badge $badgeRect, seat $seatRect, overlap $clash. '
+                        'The badge is an overlay, so the column has to reserve its '
+                        'height and keep reserving it.');
+              }
+            }
+          }
+
+          for (int i = 0; i < boxes.length; i++) {
+            for (int j = i + 1; j < boxes.length; j++) {
+              final Rect overlap = boxes[i].$1.intersect(boxes[j].$1);
+              expect(overlap.width > 1 && overlap.height > 1, isFalse,
+                  reason: '$where: the boxes of «${boxes[i].$2}» and «${boxes[j].$2}» '
+                      'overlap by $overlap');
+            }
+          }
+
+          for (final (Rect box, String label) in boxes) {
+            for (final Element e in find.byType(Text).evaluate()) {
+              final Text t = e.widget as Text;
+              final String other = t.data ?? '';
+              if (other.trim().isEmpty) {
+                continue;
+              }
+              final RenderObject render = tester.renderObject(find.byWidget(t));
+              if (!isPaintedInGiveWay(render)) {
+                continue;
+              }
+              final Rect rect = tester.getRect(find.byWidget(t));
+              // A label inside its own box is the control's own text.
+              if (box.contains(rect.center)) {
+                continue;
+              }
+              // A text scrolled out of its scroll view is laid out at its full
+              // extent, so its rect can cross a control's box with nothing
+              // visible there. Bus's card scrolls at the cap, and the rules link
+              // sat below its viewport while its rect crossed the action bar.
+              Rect? viewport;
+              e.visitAncestorElements((Element ancestor) {
+                if (ancestor.widget is Scrollable) {
+                  final RenderObject r = ancestor.renderObject!;
+                  if (r is RenderBox && r.hasSize) {
+                    viewport = r.localToGlobal(Offset.zero) & r.size;
+                  }
+                  return false;
+                }
+                return true;
+              });
+              final Rect? clip = viewport;
+              if (clip != null && !clip.overlaps(rect)) {
+                continue;
+              }
+              final Rect overlap = box.intersect(rect);
+              expect(overlap.width > 1 && overlap.height > 1, isFalse,
+                  reason: '$where: «$other» is drawn across the box of the control '
+                      '«$label» - overlap $overlap, control box $box, text $rect');
+            }
           }
         });
       }
