@@ -87,6 +87,69 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
   },
 };
 
+/// The states the first sweep could not see.
+///
+/// Every screen above is pumped in the state it arrives in: tf has already
+/// dealt its question, but buzz sits on its rules card with no question on it,
+/// bid's raise list is empty, and bus has not drawn its letter. On those three
+/// the arrival screen is clean and the round the family actually plays is not -
+/// buzz by 199 pixels at 1.3 on the 320 phone and 439 at the cap, bus by 17 and
+/// 171, bid by 23 at 1.0 as soon as anyone raises. A harness that cannot see
+/// the population the defect lives in is the same failure as a guard that
+/// cannot fail, so the played states are pumped here too.
+///
+/// tf is absent because the first sweep already pumps its played state: its
+/// numbers there are the real ones.
+///
+/// The 1.0 promise is not held here: bid's played screen is over at 1.0 on the
+/// 320 phone with six raises, which is the finding this sweep was built for.
+/// Every number is the state as measured, pinned so it cannot grow quietly and
+/// so the work stays visible. When a state is closed, its row goes to zero and
+/// the pin comes out.
+final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
+    <String, Map<double, Map<double, Set<String>>>>{
+  'buzz/armed': <double, Map<double, Set<String>>>{
+    320: <double, Set<String>>{
+      1.3: <String>{'overflowed by 199 pixels'},
+      2.0: <String>{'overflowed by 439 pixels'},
+    },
+    412: <double, Set<String>>{
+      2.0: <String>{'overflowed by 98 pixels'},
+    },
+  },
+  'bus/play': <double, Map<double, Set<String>>>{
+    320: <double, Set<String>>{
+      1.3: <String>{'overflowed by 17 pixels'},
+      2.0: <String>{'overflowed by 171 pixels'},
+    },
+  },
+  'bid/raised6': <double, Map<double, Set<String>>>{
+    320: <double, Set<String>>{
+      1.0: <String>{'overflowed by 23 pixels'},
+      1.3: <String>{'overflowed by 14 pixels'},
+      2.0: <String>{'overflowed by 96 pixels'},
+    },
+    412: <double, Set<String>>{
+      1.3: <String>{'overflowed by 15 pixels'},
+      2.0: <String>{'overflowed by 6.0 pixels', 'overflowed by 221 pixels'},
+    },
+  },
+  'bid/naming': <double, Map<double, Set<String>>>{
+    320: <double, Set<String>>{
+      1.3: <String>{'overflowed by 55 pixels'},
+      2.0: <String>{
+        'overflowed by 15 pixels',
+        'overflowed by 28 pixels',
+        'overflowed by 23 pixels',
+        'overflowed by 188 pixels',
+      },
+    },
+    412: <double, Set<String>>{
+      2.0: <String>{'overflowed by 13 pixels'},
+    },
+  },
+};
+
 void main() {
   late AppState state;
   late QuestionBank bank;
@@ -99,7 +162,7 @@ void main() {
     bank = await BankLoader.load(StringBankSource(roadPinnedBankJson(), label: 'road-pinned'));
   });
 
-  Widget screen(String id) {
+  Widget screen(String id, [String phase = '']) {
     switch (id) {
       case 'road':
         return quizFrame(
@@ -133,44 +196,52 @@ void main() {
           state: state,
         );
       case 'buzz':
-        return quizFrame(
-          BuzzScreen(
-            game: BuzzGame(
-              random: Random(9),
-              players: <BuzzPlayer>[
-                BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
-                BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
-              ],
-            ),
-            onExit: () {},
-          ),
-          state: state,
+        final BuzzGame buzz = BuzzGame(
+          random: Random(9),
+          players: <BuzzPlayer>[
+            BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+            BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+          ],
         );
+        // The played round: the question is up and both buzzers are live. The
+        // arrival screen the first sweep pumped has no question on it at all.
+        if (phase == 'armed') {
+          buzz.start();
+          buzz.arm();
+        }
+        return quizFrame(BuzzScreen(game: buzz, onExit: () {}), state: state);
       case 'bid':
-        return quizFrame(
-          BidScreen(
-            game: BidGame(
-              random: Random(2),
-              players: <BidPlayer>[
-                BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
-                BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
-              ],
-            ),
-            onExit: () {},
-          ),
-          state: state,
+        final BidGame bid = BidGame(
+          random: Random(2),
+          players: <BidPlayer>[
+            BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+            BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+          ],
         );
+        // Six raises is the most the plate ever shows; the row count is capped
+        // at six and the rest arrive as a count.
+        if (phase == 'raised6' || phase == 'naming') {
+          for (int i = 0; i < 6; i++) {
+            bid.raise(i.isEven ? 0 : 1, 1);
+          }
+        }
+        // Naming: the other player must say the number out loud. That screen
+        // carries the prompt as well as the rows, and it is the heaviest one.
+        if (phase == 'naming') {
+          bid.stop(bid.turn);
+        }
+        return quizFrame(BidScreen(game: bid, onExit: () {}), state: state);
       case 'bus':
-        return quizFrame(
-          BusScreen(
-            game: BusGame(
-              random: Random(5),
-              teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
-            ),
-            onExit: () {},
-          ),
-          state: state,
+        final BusGame bus = BusGame(
+          random: Random(5),
+          teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
         );
+        // The played round: the letter is drawn and the seven categories are on
+        // screen. The arrival screen the first sweep pumped only had the rules.
+        if (phase == 'play') {
+          bus.reveal();
+        }
+        return quizFrame(BusScreen(game: bus, onExit: () {}), state: state);
       case 'chain':
       case 'mara':
         final TurnDuelGame g = TurnDuelGame(
@@ -233,6 +304,46 @@ void main() {
               kCapState[id]?[size.width]?[scale] ?? const <String>{};
           expect(reports.toSet(), expected,
               reason: '$id at ${size.width.toStringAsFixed(0)} scale $scale: $reports');
+        });
+      }
+    }
+  }
+
+  // The same six questions, asked of the state the round is actually played in.
+  const List<(String, String)> played = <(String, String)>[
+    ('buzz', 'armed'),
+    ('bus', 'play'),
+    ('bid', 'raised6'),
+    ('bid', 'naming'),
+  ];
+  for (final (String id, String phase) in played) {
+    for (final Size size in <Size>[const Size(320, 568), const Size(412, 915)]) {
+      for (final double scale in <double>[1.0, 1.3, 2.0]) {
+        testWidgets('$id/$phase ${size.width.toStringAsFixed(0)}x'
+            '${size.height.toStringAsFixed(0)} $scale', (WidgetTester tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await useViewport(tester, size);
+          final List<String> reports = <String>[];
+          final FlutterExceptionHandler? previous = FlutterError.onError;
+          FlutterError.onError = (FlutterErrorDetails details) {
+            final String text = details.toString();
+            if (text.contains('overflowed by')) {
+              reports.add(RegExp(r'overflowed by [0-9.]+ pixels').firstMatch(text)?.group(0) ?? '?');
+            }
+            previous?.call(details);
+          };
+          addTearDown(() => FlutterError.onError = previous);
+          await tester.pumpWidget(screen(id, phase));
+          await tester.pumpAndSettle();
+          tester.takeException();
+          // ignore: avoid_print
+          print('CAP $id/$phase ${size.width.toStringAsFixed(0)}x'
+              '${size.height.toStringAsFixed(0)} scale=$scale reports=${reports.toSet()}');
+          final Set<String> expected =
+              kPlayedState['$id/$phase']?[size.width]?[scale] ?? const <String>{};
+          expect(reports.toSet(), expected,
+              reason: '$id in $phase at ${size.width.toStringAsFixed(0)} scale $scale: $reports');
         });
       }
     }
