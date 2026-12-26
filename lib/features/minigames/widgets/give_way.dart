@@ -44,6 +44,21 @@ enum MiniGiveTier {
   reserved,
   caption,
   furniture,
+  /// A block that carries a control the round cannot run without: the control
+  /// that starts it, the ones that play it, the way into the rules.
+  ///
+  /// An essential block is never given way and never reaches zero. It keeps its
+  /// painted height, and the engine takes from the decorative blocks and the
+  /// fills first. If the essentials plus the measured floor of everything else
+  /// do not fit, the screen scrolls - visibly - rather than quietly dropping the
+  /// only door out of the room.
+  ///
+  /// This tier exists because of one screen: at 320 and 2.0 «سؤال السرعة»'s
+  /// ready card was a caption, and the give-way was doing exactly what it was
+  /// told when it took the card - with the title, the rules link and «ابدأ» on
+  /// it - and left a player who needs the largest text with a screen they could
+  /// not start.
+  essential,
   content,
   /// Content that keeps its own measured height and takes a share of whatever
   /// is left over. Its floor is its own content, never a number.
@@ -65,6 +80,15 @@ class MiniBlock {
   /// Space held for something that is not there yet.
   const MiniBlock.reserved({required this.child})
       : tier = MiniGiveTier.reserved,
+        height = 0,
+        floor = 0,
+        minHeight = 0,
+        maxHeight = double.infinity;
+
+  /// A block that carries a control the round cannot run without. Never given
+  /// way, never zero: see [MiniGiveTier.essential].
+  const MiniBlock.essential({required this.child})
+      : tier = MiniGiveTier.essential,
         height = 0,
         floor = 0,
         minHeight = 0,
@@ -360,6 +384,7 @@ class _GiveWayRender extends RenderBox
         // Furniture sits at its floor and grows back toward its own size only
         // when the absorber has taken all it is allowed. Never above either.
         return spec.floor < natural ? spec.floor : natural;
+      case MiniGiveTier.essential:
       case MiniGiveTier.content:
       case MiniGiveTier.grow:
         return natural;
@@ -489,7 +514,9 @@ class _GiveWayRender extends RenderBox
       if (spec.tier == MiniGiveTier.furniture && perFurniture > 0) {
         height = height + perFurniture;
       }
-      data.hidden = height <= 0 && spec.tier != MiniGiveTier.absorb;
+      data.hidden = height <= 0 &&
+          spec.tier != MiniGiveTier.absorb &&
+          spec.tier != MiniGiveTier.essential;
       if (spec.tier == MiniGiveTier.absorb) {
         children[i].layout(BoxConstraints.tightFor(width: width, height: height), parentUsesSize: true);
       } else if (!data.hidden && (height - natural[i]).abs() > 0.01) {

@@ -351,20 +351,27 @@ class _RoadScreenState extends State<RoadScreen> with WinnerReporter<RoadScreen>
                   // moment before it starts, not to a question that is on the
                   // table. On a 320dp phone that paragraph was three lines of the
                   // height the four options needed.
+                  // The room «شوف الشرح» needs, as its own block and in the tier
+                  // that never gives way. It used to be padding inside the
+                  // paragraph, which meant the clearance vanished the moment the
+                  // paragraph did: at 320 and 2.0 the badge was drawn through
+                  // «لاعب ١» and the counter. It is the badge's own text scale,
+                  // not 24, because 24 was measured at 1.0.
+                  if (game.phase == RoadPhase.tier)
+                    MiniBlock.content(
+                      child: SizedBox(
+                        height: MediaQuery.textScalerOf(context).scale(24),
+                      ),
+                    ),
                   if (game.phase == RoadPhase.tier)
                     MiniBlock.caption(
                       // The Arabic body font's own line box is taller than 1.5 em,
                       // so at the shared 1.5 the two lines of this paragraph were
                       // drawn through each other. 1.9 is the factor that holds this
-                      // font's ascenders and descenders apart, and the top padding
-                      // is the room «شوف الشرح» needs so it does not sit on the
-                      // second line.
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 24),
-                        child: Text(
-                          MinigamesStrings.roadRule,
-                          style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
-                        ),
+                      // font's ascenders and descenders apart.
+                      child: Text(
+                        MinigamesStrings.roadRule,
+                        style: AppTypography.textTheme.bodySmall?.copyWith(height: 1.9),
                       ),
                     ),
                   if (game.phase == RoadPhase.tier) const MiniBlock.gap(AppSpacing.md),

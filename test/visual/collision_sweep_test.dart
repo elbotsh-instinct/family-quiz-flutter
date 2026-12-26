@@ -34,20 +34,23 @@ import '../support/test_harness.dart';
 /// that are there stay visible as work. tf has none; the others do, and the
 /// biggest is road at the cap on a 320 phone.
 final Map<String, int> kCollisionState = <String, int>{
-  // Measured with the give-way's own knowledge: a block it dropped paints
-  // nothing, so a rect it still holds is not a collision. The road's ten at the
-  // cap were a dropped tier paragraph holding a rect over both lanes; what is
-  // actually on the glass there is the header badge «شوف الشرح» over the first
-  // lane's name and its counter.
-  'road/ 320 @1.3': 1,
-  'road/ 320 @2.0': 2,
-  'road/ 412 @1.3': 1,
-  'road/ 412 @2.0': 1,
-  // buzz ready is 0 everywhere now, and the reason is worse than a clean sweep:
-  // at the cap the ready card is dropped whole, so there is nothing left to
-  // collide. The card going is the defect; see buzz_ready_card_test.
-  'buzz/ready 320 @1.3': 0,
-  'buzz/ready 320 @2.0': 0,
+  // Empty, and it means what it says for the first time today: the numbers that
+  // used to be here were two different defects wearing a collision's clothes.
+  // The road's ten were a dropped caption holding a rect, and the rest were the
+  // header badge drawn through the body because the clearance it needed was a
+  // padding measured at 1.0 and given away with the paragraph.
+  //
+  // Both are fixed and both are guarded now: isPaintedInGiveWay keeps a dropped
+  // block out of this count, the clearance is its own block in a tier that never
+  // gives way and scales with the badge's text, and essential_controls_test
+  // asserts the controls themselves at every size and scale.
+  //
+  // A new key here is a real overlap. Do not add one without a photograph.
+  //
+  // The one left: bid's topic plate is handed zero height at 412 and 2.0, and a
+  // block given no room still paints its label - «المزايدة على» over the folded
+  // line, and 128% outside its own box. That is the zero-height plate on the
+  // list, not a header or a caption.
   'bid/raised 412 @2.0': 1,
 };
 

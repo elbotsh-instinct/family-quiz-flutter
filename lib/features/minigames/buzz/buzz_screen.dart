@@ -356,22 +356,34 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                   if (game.phase == BuzzPhase.ready)
                     Expanded(
                       // The buzzers are the object in this state, so they are what
-                      // the column gives the room to. The explanation card is a
-                      // caption and gives way first, and the 28 at the top is the
-                      // room «شوف الشرح» needs, which is decoration and gives way
-                      // before that. The names stay: the round is played by them.
+                      // the column gives the room to. The 28 at the top is the room
+                      // «شوف الشرح» needs, which is decoration and gives way first.
+                      // The names stay, and so does the ready card: it is the only
+                      // way to start the round.
                       child: MiniGiveWay(
                         // The column centres its parts rather than stretching
                         // one of them, which is the layout this screen has
                         // always had.
                         spreadSpare: true,
                         blocks: <MiniBlock>[
-                          // The explanation badge is 24dp tall in the same corner:
-                          // without this the row was drawn under it and «شوف الشرح»
-                          // sat on the chip's border.
-                          const MiniBlock.gap(28),
+                          // The explanation badge sits in the same corner and is
+                          // an overlay, so the column has to reserve its height -
+                          // and it has to keep reserving it. As a gap it was the
+                          // first thing to give way, and at 320 and 2.0 the badge
+                          // was drawn through «لاعب ٢». Content never gives way,
+                          // and the height is the badge's own text scale, not 28.
+                          MiniBlock.content(
+                            child: SizedBox(
+                              height: MediaQuery.textScalerOf(context).scale(28),
+                            ),
+                          ),
                           MiniBlock.content(child: _readyPlayers(game)),
-                          MiniBlock.caption(child: _readyCard(game)),
+                          // Essential, not a caption: the card carries the title,
+                          // the way into the rules and «ابدأ», which is the only
+                          // control that starts the round. As a caption it was
+                          // allowed to reach zero, and at 320 and 2.0 it did -
+                          // the screen was two buzzers and a header.
+                          MiniBlock.essential(child: _readyCard(game)),
                           MiniBlock.absorb(
                             minHeight: (constraints.maxHeight * 0.50).clamp(200.0, 470.0),
                             child: Column(
