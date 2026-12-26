@@ -378,10 +378,11 @@ class _GiveWayRender extends RenderBox
     double absorbHeight = absorbMin;
     if (!scrolls) {
       final double leftover = viewport - others(level);
-      if (leftover > absorbMin) {
-        final double absorbMax = _absorbMax();
-        absorbHeight = leftover < absorbMax ? leftover : absorbMax;
-      }
+      final double absorbMax = _absorbMax();
+      // The absorber fills what is left, up to its cap - but never below the
+      // floor it reported, which is what its own content needs.
+      final double filled = leftover < absorbMax ? leftover : absorbMax;
+      absorbHeight = filled > absorbMin ? filled : absorbMin;
     }
     double spare = scrolls ? 0 : viewport - others(level) - absorbHeight;
     if (spare < 0) spare = 0;
@@ -451,5 +452,57 @@ class _GiveWayRender extends RenderBox
       child = data.previousSibling;
     }
     return false;
+  }
+}
+
+/// Reports the height a block needs for the width it is given, without letting
+/// it overflow the box it is in.
+///
+/// The child is laid out with an unbounded height and the box keeps the size its
+/// parent gave it, so a block that is too tall paints clipped for the frame it
+/// takes the screen to give way - it never throws, and the number that comes
+/// back is the height the block really wants at that width.
+///
+/// This exists because a block's natural height is not a fact about the block:
+/// a plate that fits a statement into its room has no natural height at all, so
+/// measuring it outside the room measures a different screen. Measure it here,
+/// inside the room, and use the number as its floor.
+class MiniMeasure extends SingleChildRenderObjectWidget {
+  const MiniMeasure({super.key, required this.onHeight, required super.child});
+
+  /// Called after layout with the child's height. Never during layout.
+  final ValueChanged<double> onHeight;
+
+  @override
+  _RenderMiniMeasure createRenderObject(BuildContext context) =>
+      _RenderMiniMeasure(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMiniMeasure renderObject) {
+    renderObject.onHeight = onHeight;
+  }
+}
+
+class _RenderMiniMeasure extends RenderProxyBox {
+  _RenderMiniMeasure(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double _reported = 0;
+
+  @override
+  void performLayout() {
+    final RenderBox? child = this.child;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(BoxConstraints(maxWidth: constraints.maxWidth), parentUsesSize: true);
+    final double wanted = child.size.height;
+    size = constraints.constrain(Size(constraints.maxWidth, wanted));
+    if ((wanted - _reported).abs() > 0.01) {
+      _reported = wanted;
+      final ValueChanged<double> report = onHeight;
+      SchedulerBinding.instance.addPostFrameCallback((_) => report(wanted));
+    }
   }
 }

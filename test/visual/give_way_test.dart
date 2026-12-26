@@ -184,6 +184,27 @@ void main() {
     expect(tester.getSize(find.text('row two')).height, 54);
   });
 
+
+  testWidgets('a measure reports the height its child needs, and never overflows the box',
+      (WidgetTester tester) async {
+    double reported = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 40,
+          child: MiniMeasure(
+            onHeight: (double h) => reported = h,
+            child: const SizedBox(height: 120, child: Text('tall')),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(reported, 120);
+    expect(tester.getSize(find.byType(MiniMeasure)).height, 40);
+  });
+
   testWidgets('the board takes the leftover, never less than its floor',
       (WidgetTester tester) async {
     await tester.pumpWidget(harness(height: 600, captionHeight: 50));
