@@ -47,11 +47,10 @@ final Map<String, int> kCollisionState = <String, int>{
   //
   // A new key here is a real overlap. Do not add one without a photograph.
   //
-  // The one left: bid's topic plate is handed zero height at 412 and 2.0, and a
-  // block given no room still paints its label - «المزايدة على» over the folded
-  // line, and 128% outside its own box. That is the zero-height plate on the
-  // list, not a header or a caption.
-  'bid/raised 412 @2.0': 1,
+  // The last one went the way the others did: bid's topic plate was handed zero
+  // height at 412 and 2.0 and still painted its label over the folded line. Below
+  // its measured floor the plate is not built now, so there is nothing to paint.
+  //
 };
 
 void main() {

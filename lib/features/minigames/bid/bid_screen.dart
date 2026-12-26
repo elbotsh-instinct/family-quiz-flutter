@@ -530,6 +530,24 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     );
   }
 
+  /// The smallest band the topic plate can be drawn in and still be the topic:
+  /// its own label, its own padding, and one line of the topic at the smallest
+  /// size a family reads across a table.
+  ///
+  /// Measured, not picked. Below this the plate is not built, because a plate
+  /// with no room is a plate whose label paints outside its own box.
+  double _topicFloor(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double width = MediaQuery.sizeOf(context).width - 2 * AppSpacing.gutter;
+    final TextStyle labelStyle = AppTypography.textTheme.labelMedium!;
+    final TextStyle topicStyle =
+        AppTypography.textTheme.headlineMedium!.copyWith(fontSize: 28, height: 1.1);
+    return paintedTextHeight(MinigamesStrings.bidTopicLabel, labelStyle, width,
+            textScaler: scaler) +
+        2 * AppSpacing.sm +
+        paintedTextHeight('م', topicStyle, width, textScaler: scaler);
+  }
+
   /// The topic the table is bidding over, sized to the room it is given so the
   /// words grow into the band instead of leaving it bare.
   Widget _topicPlate(BidGame game) {
@@ -770,7 +788,22 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
               // On a phone with the room, the topic fills the band above the
               // number and the raise list is exactly as tall as its rows, so the
               // slack is inside the topic plate and not left bare at the bottom.
-              Expanded(child: MiniEnterItem(index: 0, child: _topicPlate(game))),
+              //
+              // Unless the band is smaller than the plate can be drawn in. An
+              // Expanded hands a block whatever is left, and at 412 and 2.0 that
+              // was nothing: the plate was laid out at zero height and still
+              // painted its label, 128% outside its own box and across the folded
+              // line. A block given no room paints nothing - the naming phase says
+              // the topic again anyway - so below its measured floor it is not
+              // built at all.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints band) =>
+                      band.maxHeight < _topicFloor(context)
+                          ? const SizedBox.shrink()
+                          : MiniEnterItem(index: 0, child: _topicPlate(game)),
+                ),
+              ),
               const SizedBox(height: AppSpacing.sm),
               MiniEnterItem(index: 1, child: _numberPlate(game)),
               const SizedBox(height: AppSpacing.sm),

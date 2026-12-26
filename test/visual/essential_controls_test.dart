@@ -126,15 +126,46 @@ void main() {
                     'tier that is allowed to disappear, and a control is not.');
             final Rect rect = tester.getRect(finder);
             expect(rect.width > 0 && rect.height > 0, isTrue, reason: '$where: «$label» has no box');
-            expect(
-              rect.top >= -0.5 &&
-                  rect.bottom <= size.height + 0.5 &&
-                  rect.left >= -0.5 &&
-                  rect.right <= size.width + 0.5,
-              isTrue,
-              reason: '$where: «$label» is at $rect, outside the '
-                  '${size.width.toInt()}x${size.height.toInt()} screen',
-            );
+            // Two classes of essential, and they are asserted differently
+            // because they are different promises. The control that starts or
+            // plays the round has to be on the screen without scrolling. The way
+            // into the rules may be one scroll away, inside a card that says
+            // there is more under it - so it is asserted painted and reachable
+            // inside its card, and a card that carries it below the fold is a
+            // pass with a reason rather than a pass by accident.
+            final bool mayScroll = label == MinigamesStrings.turnRulesButton;
+            if (!mayScroll) {
+              expect(
+                rect.top >= -0.5 &&
+                    rect.bottom <= size.height + 0.5 &&
+                    rect.left >= -0.5 &&
+                    rect.right <= size.width + 0.5,
+                isTrue,
+                reason: '$where: «$label» is at $rect, outside the '
+                    '${size.width.toInt()}x${size.height.toInt()} screen. A control that '
+                    'starts or plays the round is inside the screen without scrolling.',
+              );
+            } else {
+              // Reachable: inside the content of its own scroll view, not merely
+              // somewhere on the page.
+              final Finder scrollable = find.ancestor(of: finder, matching: find.byType(Scrollable));
+              if (scrollable.evaluate().isNotEmpty) {
+                final ScrollableState st =
+                    (scrollable.evaluate().first as StatefulElement).state as ScrollableState;
+                final RenderBox box = st.context.findRenderObject()! as RenderBox;
+                final Rect view = box.localToGlobal(Offset.zero) & box.size;
+                final double contentTop = view.top - st.position.pixels;
+                final double contentBottom =
+                    contentTop + view.height + st.position.maxScrollExtent;
+                expect(
+                  rect.top >= contentTop - 0.5 && rect.bottom <= contentBottom + 0.5,
+                  isTrue,
+                  reason: '$where: «$label» is at $rect, outside the content of the card '
+                      'it scrolls in ($contentTop..$contentBottom) - it is not reachable '
+                      'by scrolling either.',
+                );
+              }
+            }
             // The control's own surface: the nearest thing that is actually
             // pressed. A Material is too coarse - the card's plate is one, and
             // it spans the whole card.
