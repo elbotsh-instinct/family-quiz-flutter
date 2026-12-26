@@ -134,6 +134,15 @@ class MiniPlate extends StatelessWidget {
 ///
 /// The ring turns danger red in the last three seconds, because a number that
 /// only changes value is easy to miss across a table.
+/// The smallest a clock ring may be drawn, measured from its own children.
+///
+/// A clock is a ring with the numeral in it and its unit under it: 28 pixels of
+/// numeral plus 22 of label is 50, so a ring under 52 cannot hold both and stops
+/// reading as a clock at all. At 52 the numeral paints at 52 / 2.8 = 18.6, which
+/// is above the tree's 14-pixel body text, so the digits are still legible at
+/// arm's length. Below this the clock is a number on a page, not a countdown.
+const double kMiniClockFloor = 52;
+
 class MiniClock extends StatelessWidget {
   const MiniClock({
     super.key,

@@ -871,7 +871,7 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     // The clock's floor is its own smallest size plus the line under it and the
     // plate's padding; the buttons' floor is the 56 they are given. Neither is a
     // pick - both are the clamps those blocks already carry.
-    final double clockFloor = 150 +
+    final double clockFloor = kMiniClockFloor +
         AppSpacing.sm +
         paintedTextHeight(
           MinigamesStrings.bidJudgeHint,
@@ -915,7 +915,15 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
                 );
                 final double size =
                     ((constraints.maxHeight - AppSpacing.sm - hintHeight) * 0.72)
-                        .clamp(80.0, 420.0);
+                        .clamp(kMiniClockFloor, 420.0);
+                // The unit under the numeral is a caption: it is drawn only when
+                // the ring can hold both, because the numeral is the countdown
+                // and the unit is its name. At 2.0 in a small ring the two are
+                // 37 and 25 in 52 - so the unit goes and the countdown stays.
+                final TextScaler clockScaler = MediaQuery.textScalerOf(context);
+                final double numeral = (size / (size < 52 ? 2.8 : 2.6)) * clockScaler.scale(1) * 1.2;
+                final double unit = 12.5 * clockScaler.scale(1) * 1.2;
+                final bool keepUnit = numeral + unit <= size;
                 return Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
@@ -923,7 +931,7 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
                       left: _left,
                       total: game.seconds,
                       size: size,
-                      label: MinigamesStrings.secondsLabel,
+                      label: keepUnit ? MinigamesStrings.secondsLabel : null,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(

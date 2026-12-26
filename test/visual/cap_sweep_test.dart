@@ -132,18 +132,10 @@ final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
     },
   },
   'bid/naming': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      // 1.3 is closed: the naming plate is the block that gives way now, its
-      // play line, header and hint are measured, and the answer key's box holds
-      // whole measured rows instead of 34-pixel steps.
-      // Two of the four are closed: a long name now wraps inside its chip
-      // instead of painting a band across the row. What is left is the naming
-      // plate's own column and one plate under it.
-      2.0: <String>{'overflowed by 59 pixels', 'overflowed by 29 pixels'},
-    },
-    412: <double, Set<String>>{
-      2.0: <String>{'overflowed by 23 pixels'},
-    },
+    // Closed on both phones at every scale: the naming plate is the block that
+    // gives way, its parts are measured, the answer key holds whole rows, the
+    // hint goes before a row does, and the clock's floor is its own ring - with
+    // its unit dropping out where the ring cannot hold both.
   },
 };
 
