@@ -5,6 +5,7 @@ import 'package:family_quiz/features/characters/character_id.dart';
 import 'package:family_quiz/features/minigames/content/minigame_content.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_game.dart';
 import 'package:family_quiz/features/minigames/turn/turn_duel_screen.dart';
+import 'package:family_quiz/features/minigames/widgets/mini_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,7 +59,15 @@ void main() {
     expect(rung, findsOneWidget, reason: 'السلّم مش موجود على ٣٢٠');
     final Rect ladder = tester.getRect(rung);
     expect(ladder.height, greaterThan(0), reason: 'السلّم ارتفاعه صفر');
-    expect(ladder.height, lessThanOrEqualTo(40), reason: 'السلّم مش مضغوط');
+    // The rung used to be pinned at 34 while the plate around it kept the whole
+    // band, and that is what left the ladder plate 32% full on this phone. It
+    // now takes the band, so what is asserted is the fill the plate ends up
+    // with, not a compression that produced the void.
+    final Rect ladderPlate = tester.getRect(
+      find.ancestor(of: rung, matching: find.byType(MiniPlate)).first,
+    );
+    expect(ladder.height / ladderPlate.height, greaterThanOrEqualTo(0.5),
+        reason: 'السلّم بيسيب فراغ جوه اللوحة');
 
     // Laid out inside the phone, not clipped off the bottom of it.
     expect(ladder.top, greaterThanOrEqualTo(0));

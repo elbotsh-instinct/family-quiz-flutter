@@ -279,6 +279,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
     if (game == null) {
       return;
     }
+    _climbed = true;
     game.say();
     MiniSound.fire(widget.kind == TurnDuelKind.chain ? MiniCue.chainTile : MiniCue.maraToken);
     _runClock();
@@ -309,6 +310,7 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
     if (game == null) {
       return;
     }
+    _climbed = false;
     game.undo();
     unawaited(SoundService.instance.play(SoundCue.tap));
     _runClock();
@@ -322,6 +324,10 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
   /// builder was laid out at the cap. One screen, two scales: measured at 1.25 and
   /// drawn at 2.0, which is how the halves overflowed only above the cap.
   double _cappedScale = 1;
+
+  /// How the letter last moved: up the ladder when a word was said, back down
+  /// when one was taken back. The arrival reads it for its direction.
+  bool _climbed = true;
 
   @override
   Widget build(BuildContext context) {
@@ -816,7 +822,19 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
               ),
             );
             if (chain) {
-              return Center(child: prompt);
+              // The letter IS this board, and it used to swap on the frame a
+              // word was said: no arrival at all, on the screen where the
+              // arrival matters most. It rises when the ladder climbs and comes
+              // in from the reading side when a word is taken back, and the
+              // plate itself never moves.
+              return Center(
+                child: TurnLetterArrival(
+                  letter: game.prompt,
+                  climbed: _climbed,
+                  room: Size(innerW, bandH.isFinite ? bandH : textRoom),
+                  child: prompt,
+                ),
+              );
             }
             // The category plate carries the turn as well: the plate is what the
             // two players look at, and the turn belongs on it.
@@ -868,12 +886,15 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
         // the plate: a rung pinned at 108 in a 300 dp band would leave a band of
         // the plate's own surface under it, which is the fault this pass is
         // fixing one level down.
-        final double height = compact
-            // A short phone gets a 34 dp rung rather than a 40 dp one: with the
-            // clock on its own row the five blocks were 4.4 dp taller than a
-            // 320x568 play area, and the rung is the block that can give.
-            ? 34
-            : (box.maxHeight.isFinite ? (box.maxHeight - 34).clamp(48.0, 300.0) : 48);
+        // The rung takes the band on every phone. A short phone used to pin it
+        // at 34 while the plate around it still took the whole band, which left
+        // the ladder plate 32% full on a 320x568 phone - a plate keeping a height
+        // its content did not use, the same shape as the card that took the whole
+        // band on «من أنا». The floor is lower here because a short phone has less
+        // to give, not because the rung should stop growing.
+        final double height = box.maxHeight.isFinite
+            ? (box.maxHeight - 34).clamp(compact ? 28.0 : 48.0, 300.0)
+            : (compact ? 28.0 : 48.0);
         return MiniPlate(
           label: MinigamesStrings.chainLadderLabel,
           padding: EdgeInsets.symmetric(
@@ -1303,6 +1324,89 @@ class _TurnDuelScreenState extends State<TurnDuelScreen> with WinnerReporter<Tur
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The letter arrives, and how it arrives says what happened to it.
+///
+/// The chain board had no arrival: the letter swapped on the frame a word was
+/// said, so a press that landed and a press that was taken back looked the same.
+/// Up the ladder the letter rises into place; taken back it comes in from the
+/// reading side, which in Arabic is the right. Short, on the same curve and
+/// duration as everything else that settles, and the plate does not move.
+class TurnLetterArrival extends StatefulWidget {
+  const TurnLetterArrival({
+    super.key,
+    required this.letter,
+    required this.climbed,
+    required this.room,
+    required this.child,
+  });
+
+  final String letter;
+
+  /// True when the ladder climbed, false when the last word was taken back.
+  final bool climbed;
+
+  /// The plate's content box, so the travel is a share of the card the letter
+  /// actually sits in and never more than it.
+  final Size room;
+
+  final Widget child;
+
+  @override
+  State<TurnLetterArrival> createState() => _TurnLetterArrivalState();
+}
+
+class _TurnLetterArrivalState extends State<TurnLetterArrival>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle =
+      AnimationController(vsync: this, duration: AppMotion.fast);
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant TurnLetterArrival oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.letter != widget.letter) {
+      _settle.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double side = Directionality.of(context) == TextDirection.rtl ? 1 : -1;
+    return AnimatedBuilder(
+      animation: _settle,
+      builder: (BuildContext context, Widget? child) {
+        final double t = AppMotion.standard.transform(_settle.value.clamp(0.0, 1.0));
+        final Offset from = widget.climbed
+            ? Offset(0, widget.room.height * 0.06)
+            : Offset(widget.room.width * 0.05 * side, 0);
+        final Offset offset = from * (1 - t);
+        final double opacity = 0.10 + 0.90 * t;
+        // At rest the letter is drawn with no layer at all: a settled transform
+        // of zero still rasterises the glyph at a subpixel offset.
+        if (offset == Offset.zero && opacity == 1) {
+          return child!;
+        }
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: offset, child: child),
+        );
+      },
+      child: widget.child,
     );
   }
 }
