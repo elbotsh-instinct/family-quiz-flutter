@@ -5,6 +5,12 @@ import 'package:family_quiz/core/bank/bank_models.dart';
 import 'package:family_quiz/core/bank/bank_source.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
+import 'package:family_quiz/features/minigames/bid/bid_game.dart';
+import 'package:family_quiz/features/minigames/bid/bid_screen.dart';
+import 'package:family_quiz/features/minigames/bus/bus_game.dart';
+import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
+import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/road/road_screen.dart';
@@ -99,6 +105,59 @@ void main() {
           TurnDuelScreen(kind: TurnDuelKind.chain, game: g, onExit: () {}),
           state: state,
         );
+      case 'buzz':
+        return quizFrame(
+          BuzzScreen(
+            game: BuzzGame(
+              random: Random(9),
+              players: <BuzzPlayer>[
+                BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+                BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+              ],
+            ),
+            onExit: () {},
+          ),
+          state: state,
+        );
+      case 'bid':
+        return quizFrame(
+          BidScreen(
+            game: BidGame(
+              random: Random(2),
+              players: <BidPlayer>[
+                BidPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+                BidPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+              ],
+            ),
+            onExit: () {},
+          ),
+          state: state,
+        );
+      case 'bus':
+        return quizFrame(
+          BusScreen(
+            game: BusGame(
+              random: Random(5),
+              teams: <String>[MinigamesStrings.teamOne, MinigamesStrings.teamTwo],
+            ),
+            onExit: () {},
+          ),
+          state: state,
+        );
+      case 'mara':
+        final TurnDuelGame m = TurnDuelGame(
+          kind: TurnDuelKind.mara,
+          players: <TurnDuelPlayer>[
+            TurnDuelPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+            TurnDuelPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+          ],
+          prompts: <String>['حاجات في المطبخ'],
+        );
+        m.start();
+        return quizFrame(
+          TurnDuelScreen(kind: TurnDuelKind.mara, game: m, onExit: () {}),
+          state: state,
+        );
       default:
         final WhoGame w = WhoGame(
           random: Random(3),
@@ -110,7 +169,7 @@ void main() {
     }
   }
 
-  for (final String id in <String>['road', 'tf', 'chain', 'who']) {
+  for (final String id in <String>['road', 'tf', 'chain', 'who', 'buzz', 'bid', 'bus', 'mara']) {
     for (final Size size in <Size>[const Size(320, 568), const Size(412, 915)]) {
       testWidgets('$id keeps every label at or above the floor on '
           '${size.width.toStringAsFixed(0)}x${size.height.toStringAsFixed(0)}',
