@@ -1050,12 +1050,14 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                             // A locked-out player keeps the reason when the card
                             // has room for it: the label alone says what
                             // happened, not why.
+                            // Drawn only when the card can pay for it: the
+                            // sentence is the whole reason, never half of one,
+                            // and where the card cannot hold it the label above
+                            // still says the player is out.
                             if (showWhy)
                               Text(
                                 MinigamesStrings.buzzLockedWhy,
                                 textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: whyStyle,
                               ),
                             Text(

@@ -104,7 +104,7 @@ abstract final class MinigamesStrings {
       '${arNum(player)} بيجاوب${steal ? ' (فرصة تانية)' : ''}';
   static const String buzzArmedHint = 'اللي يعرف يدوس';
   static const String buzzLocked = 'اتحبست';
-  static const String buzzLockedWhy = 'دست قبل ما السؤال يظهر، فالجملة دي عليك خلصت';
+  static const String buzzLockedWhy = 'دست قبل السؤال';
   static const String buzzStart = 'ابدأ';
   static const String buzzTap = 'دوس!';
   static const String buzzReveal = 'اظهر الإجابة';
