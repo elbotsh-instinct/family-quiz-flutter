@@ -494,7 +494,20 @@ class _GiveWayRender extends RenderBox
     RenderBox? child = firstChild;
     while (child != null) {
       final _GiveWayParentData data = child.parentData! as _GiveWayParentData;
-      if (!data.hidden) context.paintChild(child, offset + data.offset);
+      // A block that has given way must also stop painting. A caption squeezed
+      // into less than its own text still painted its text, which then lay
+      // across the blocks below it - two children sharing pixels, which every
+      // overflow guard in the tree passes because both fit their own boxes. The
+      // clip is what makes "this block was given this much room" true on the
+      // glass as well as in the layout.
+      if (!data.hidden && child.size.height > 0) {
+        context.pushClipRect(
+          needsCompositing,
+          offset + data.offset,
+          Offset.zero & child.size,
+          (PaintingContext inner, Offset at) => inner.paintChild(child!, at),
+        );
+      }
       child = data.nextSibling;
     }
   }

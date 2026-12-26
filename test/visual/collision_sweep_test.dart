@@ -136,6 +136,29 @@ void main() {
     ('bus', 'play'),
   ];
 
+  // The guard's own test: a threshold that is too generous hides real
+  // collisions the way the band checks hid the bus header. Two texts overlapping
+  // by three pixels must red.
+  testWidgets('the guard catches a three-pixel overlap', (WidgetTester tester) async {
+    await useViewport(tester, const Size(320, 568));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: Stack(
+          children: <Widget>[
+            const Positioned(top: 100, left: 100, child: Text('أ')),
+            const Positioned(top: 100, left: 103, child: Text('ب')),
+          ],
+        ),
+      ),
+    );
+    final Rect a = tester.getRect(find.text('أ'));
+    final Rect b = tester.getRect(find.text('ب'));
+    final Rect overlap = a.intersect(b);
+    expect(overlap.width > 2 && overlap.height > 2, isTrue,
+        reason: 'a three-pixel overlap must be caught: $overlap');
+  });
+
   for (final (String id, String phase) in cases) {
     for (final Size size in <Size>[const Size(320, 568), const Size(412, 915)]) {
       for (final double scale in <double>[1.0, 1.3, 2.0]) {
