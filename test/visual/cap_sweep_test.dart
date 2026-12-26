@@ -134,12 +134,10 @@ final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
   'bid/naming': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
       1.3: <String>{'overflowed by 55 pixels'},
-      2.0: <String>{
-        'overflowed by 15 pixels',
-        'overflowed by 28 pixels',
-        'overflowed by 23 pixels',
-        'overflowed by 188 pixels',
-      },
+      // Two of the four are closed: a long name now wraps inside its chip
+      // instead of painting a band across the row. What is left is the naming
+      // plate's own column and one plate under it.
+      2.0: <String>{'overflowed by 23 pixels', 'overflowed by 188 pixels'},
     },
     412: <double, Set<String>>{
       2.0: <String>{'overflowed by 13 pixels'},

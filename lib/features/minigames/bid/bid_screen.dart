@@ -409,8 +409,6 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
     final TextStyle labelStyle = AppTypography.textTheme.labelMedium!;
     final double labelHeight =
         paintedTextHeight(MinigamesStrings.bidCount, labelStyle, innerWidth, textScaler: scaler);
-    final double chipHeight = paintedTextHeight('م', labelStyle, innerWidth, textScaler: scaler) +
-        2 * AppSpacing.sm;
     // The folded line always names the number and always carries the ceiling.
     // «المطلوب» is not a caption: without it the plate is a large figure with
     // nothing saying what the figure is. The topic joins the line only when the
@@ -1174,11 +1172,16 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
                 color: done ? AppColors.success : AppColors.creamMuted,
               ),
               const SizedBox(width: AppSpacing.xs),
-              Text(
-                item,
-                style: AppTypography.textTheme.bodyMedium?.copyWith(
-                  color: done ? AppColors.cream : AppColors.creamMuted,
-                  decoration: done ? TextDecoration.lineThrough : null,
+              // Flexible, so a long name wraps inside its pill: at 2.0 a chip
+              // whose word did not fit the plate painted a band across its row
+              // instead of breaking the line.
+              Flexible(
+                child: Text(
+                  item,
+                  style: AppTypography.textTheme.bodyMedium?.copyWith(
+                    color: done ? AppColors.cream : AppColors.creamMuted,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                  ),
                 ),
               ),
             ],
