@@ -456,12 +456,44 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
 
   /// The raises so far, as a list that hugs its own rows: one hairline between
   /// them, no gaps, and only as many as the space can hold.
+  /// How tall one raise row is at this reader's scale: the taller of the name
+  /// and the amount, plus the row's own 8 of padding. It was a constant 39, and
+  /// at 2.0 a row needs 61 - which painted the overflow band across the plate.
+  ///
+  /// A vertical overflow paints as a band across the width, which is why this
+  /// read as a horizontal problem for two runs.
+  double _raiseRowHeight() {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final TextPainter name = TextPainter(
+      text: TextSpan(
+        text: MinigamesStrings.playerOne,
+        style: AppTypography.textTheme.titleMedium,
+      ),
+      textDirection: TextDirection.rtl,
+      textScaler: scaler,
+    )..layout();
+    final TextPainter amount = TextPainter(
+      text: TextSpan(
+        text: '+${arNum(999)}',
+        style: AppTypography.textTheme.titleLarge,
+      ),
+      textDirection: TextDirection.rtl,
+      textScaler: scaler,
+    )..layout();
+    final double taller = name.height > amount.height ? name.height : amount.height;
+    name.dispose();
+    amount.dispose();
+    return taller + AppSpacing.xs * 2;
+  }
+
   Widget _raisePlate(BidGame game) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        // A row is about 39 tall with its hairline; the label, the padding and
-        // the «+N قبل كده» line take the rest of the plate.
-        const double rowHeight = 39;
+        // The row's height comes from its own text at this reader's scale, and
+        // the slot count follows from it: dividing by a constant is what left
+        // each row 22 pixels short at 2.0. The label, the padding and the
+        // «+N قبل كده» line are the 59.
+        final double rowHeight = _raiseRowHeight();
         final int slots = ((constraints.maxHeight - 59) / rowHeight).floor().clamp(1, 6);
         // A list of six is the most the plate ever draws; the rest are counted.
         final List<BidRaise> shown = game.raises.reversed.take(slots).toList();
@@ -558,8 +590,9 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
               LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints room) {
                   final int rows = game.raises.isEmpty ? 1 : game.raises.length.clamp(1, 6);
-                  // The same row height the list itself uses.
-                  final double wanted = 59 + rows * 39.0;
+                  // The same row height the list itself uses, measured from the
+                  // row's own text rather than assumed.
+                  final double wanted = 59 + rows * _raiseRowHeight();
                   // A ceiling, not a height: the plate hugs its rows and the
                   // ceiling only stops a six-row list from eating the band.
                   return ConstrainedBox(
