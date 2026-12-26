@@ -913,9 +913,15 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                       // so what is in it grows with it: the name on top, the tap
                       // word as the biggest thing in the card, the score under it.
                       final double h = constraints.maxHeight;
-                      final double name = (h * 0.16).clamp(18.0, 36.0);
-                      final double tap = (h * 0.34).clamp(26.0, 110.0);
-                      final double score = (h * 0.18).clamp(16.0, 44.0);
+                      // The fractions are of the card the reader sees, so the
+                      // reader's scale is divided back out: without it the three
+                      // lines take 0.68 of the card at 1.0 and 0.88 of it at 1.3,
+                      // and the card overflows by 11 dp on a 412x915 phone at a
+                      // normal text bump.
+                      final double ts = MediaQuery.textScalerOf(context).scale(1);
+                      final double name = (h * 0.16).clamp(18.0, 36.0) / ts;
+                      final double tap = (h * 0.34).clamp(26.0, 110.0) / ts;
+                      final double score = (h * 0.18).clamp(16.0, 44.0) / ts;
                       return SizedBox.expand(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,

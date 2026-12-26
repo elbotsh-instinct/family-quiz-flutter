@@ -66,14 +66,12 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
   },
   'buzz': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
-      1.3: <String>{'overflowed by 8.0 pixels', 'overflowed by 4.0 pixels'},
-      2.0: <String>{'overflowed by 70 pixels', 'overflowed by 179 pixels'},
+      1.3: <String>{'overflowed by 4.0 pixels'},
+      2.0: <String>{'overflowed by 179 pixels'},
     },
-    // The big phone, at the cap: this one is the family's own phone.
-    412: <double, Set<String>>{
-      1.3: <String>{'overflowed by 11 pixels'},
-      2.0: <String>{'overflowed by 124 pixels'},
-    },
+    // The big phone is clean now: the card's three lines are fractions of the
+    // box and were being multiplied by the reader's scale on top of that. 11 dp
+    // at 1.3 and 124 dp at 2.0, on the phone the family actually holds.
   },
   'bid': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
