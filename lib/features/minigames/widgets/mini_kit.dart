@@ -577,6 +577,7 @@ double fitSizeForWidestWord(
   double width, {
   required double min,
   required double max,
+  TextScaler textScaler = TextScaler.noScaling,
 }) {
   if (width <= 0 || text.trim().isEmpty) {
     return max;
@@ -593,6 +594,7 @@ double fitSizeForWidestWord(
       ),
       textDirection: TextDirection.rtl,
       textAlign: TextAlign.center,
+      textScaler: textScaler,
     )..layout();
     final double wordWidth = painter.width;
     painter.dispose();
@@ -666,6 +668,7 @@ double fitSizeForBlock(
   double height, {
   required double min,
   required double max,
+  TextScaler textScaler = TextScaler.noScaling,
 }) {
   if (width <= 0 || height <= 0 || text.trim().isEmpty) {
     return min;
@@ -681,6 +684,7 @@ double fitSizeForBlock(
       ),
       textDirection: TextDirection.rtl,
       textAlign: TextAlign.center,
+      textScaler: textScaler,
     )..layout(maxWidth: width);
     final bool fits = painter.height <= height && painter.width <= width + 0.5;
     painter.dispose();
@@ -690,7 +694,41 @@ double fitSizeForBlock(
       high = mid;
     }
   }
-  return fitSizeForWidestWord(text, style, width, min: min, max: low);
+  return fitSizeForWidestWord(
+    text,
+    style,
+    width,
+    min: min,
+    max: low,
+    textScaler: textScaler,
+  );
+}
+
+/// How tall [text] paints in [width], in the reader's own size.
+///
+/// The fit functions above search for a size; this answers the other question a
+/// plate has to ask before it spends its height: how much of it a line of text
+/// will take once the reader's scale is applied. A caption measured at 1.0 and
+/// painted at 2.0 is the same defect as a question fitted at 1.0.
+double paintedTextHeight(
+  String text,
+  TextStyle style,
+  double width, {
+  TextScaler textScaler = TextScaler.noScaling,
+  TextAlign align = TextAlign.center,
+}) {
+  if (text.trim().isEmpty || width <= 0) {
+    return 0;
+  }
+  final TextPainter painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.rtl,
+    textAlign: align,
+    textScaler: textScaler,
+  )..layout(maxWidth: width);
+  final double height = painter.height;
+  painter.dispose();
+  return height;
 }
 
 /// The biggest font size at which [text] fits a [maxWidth] box and a [maxHeight]

@@ -108,15 +108,10 @@ final Map<String, Map<double, Map<double, Set<String>>>> kCapState =
 /// the pin comes out.
 final Map<String, Map<double, Map<double, Set<String>>>> kPlayedState =
     <String, Map<double, Map<double, Set<String>>>>{
-  'buzz/armed': <double, Map<double, Set<String>>>{
-    320: <double, Set<String>>{
-      1.3: <String>{'overflowed by 199 pixels'},
-      2.0: <String>{'overflowed by 439 pixels'},
-    },
-    412: <double, Set<String>>{
-      2.0: <String>{'overflowed by 98 pixels'},
-    },
-  },
+  // buzz/armed is closed: the question is fitted to the text that actually
+  // paints, the hint under it is measured instead of assumed, and the plate
+  // takes its room from the buzzers down to their measured floor rather than
+  // from a fixed share. 199, 439 and 98 all read 0 on every case.
   'bus/play': <double, Map<double, Set<String>>>{
     320: <double, Set<String>>{
       1.3: <String>{'overflowed by 17 pixels'},
@@ -207,6 +202,14 @@ void main() {
         // arrival screen the first sweep pumped has no question on it at all.
         if (phase == 'armed') {
           buzz.start();
+          buzz.arm();
+        }
+        // A player who buzzed during the countdown is locked out, and their
+        // buzzer keeps one more line: the floor that decides how much room the
+        // plate may take is measured with that line in it.
+        if (phase == 'armed-locked') {
+          buzz.start();
+          buzz.buzz(0);
           buzz.arm();
         }
         return quizFrame(BuzzScreen(game: buzz, onExit: () {}), state: state);
@@ -312,6 +315,7 @@ void main() {
   // The same six questions, asked of the state the round is actually played in.
   const List<(String, String)> played = <(String, String)>[
     ('buzz', 'armed'),
+    ('buzz', 'armed-locked'),
     ('bus', 'play'),
     ('bid', 'raised6'),
     ('bid', 'naming'),

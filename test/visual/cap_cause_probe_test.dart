@@ -74,19 +74,23 @@ void main() {
           state: state,
         );
       case 'buzz':
-        return quizFrame(
-          BuzzScreen(
-            game: BuzzGame(
-              random: Random(9),
-              players: <BuzzPlayer>[
-                BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
-                BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
-              ],
-            ),
-            onExit: () {},
-          ),
-          state: state,
+      case 'buzz-armed':
+      case 'buzz-armed-locked':
+        final BuzzGame b = BuzzGame(
+          random: Random(9),
+          players: <BuzzPlayer>[
+            BuzzPlayer(name: MinigamesStrings.playerOne, character: CharacterId.girl),
+            BuzzPlayer(name: MinigamesStrings.playerTwo, character: CharacterId.youngMan),
+          ],
         );
+        if (id == 'buzz-armed' || id == 'buzz-armed-locked') {
+          b.start();
+          if (id == 'buzz-armed-locked') {
+            b.buzz(0);
+          }
+          b.arm();
+        }
+        return quizFrame(BuzzScreen(game: b, onExit: () {}), state: state);
       case 'bid':
         return quizFrame(
           BidScreen(
@@ -115,7 +119,7 @@ void main() {
     }
   }
 
-  for (final String id in <String>['road', 'tf', 'buzz', 'bid', 'bus']) {
+  for (final String id in <String>['buzz-armed-locked']) {
     for (final double scale in <double>[1.3, 2.0]) {
       testWidgets('$id 320 @$scale cause', (WidgetTester tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;

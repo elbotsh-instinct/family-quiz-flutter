@@ -325,10 +325,20 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
         reportOutcome(finished: game.phase == BuzzPhase.finished, seat: game.winner == null ? null : game.players.indexOf(game.winner!));
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double plateMax = (constraints.maxHeight * 0.52).clamp(
-              80.0,
-              constraints.maxHeight,
-            );
+            // The plate takes what the question needs and the buzzers give way
+            // to their floor before the question shrinks: the question is what
+            // the round is played on, and a hand aims at a buzzer that is at
+            // least as big as a hand. The 0.52 share this replaces was a taste
+            // ceiling that knew nothing about either.
+            final TextScaler scaler = MediaQuery.textScalerOf(context);
+            final double buzzerFloor = _buzzerFloor(game, constraints.maxWidth, scaler);
+            final double plateMax =
+                (constraints.maxHeight -
+                        AppSpacing.sm -
+                        AppSpacing.xl -
+                        2 * AppSpacing.md -
+                        (2 * buzzerFloor + AppSpacing.sm))
+                    .clamp(80.0, constraints.maxHeight);
             return Padding(
               // The bottom gap is the second buzzer's own edge and shadow: at
               // lg the far player's oval ended 16dp from the bottom of the
@@ -604,6 +614,32 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
     );
   }
 
+  /// The smallest a buzzer may be squeezed to, in the reader's own pixels.
+  ///
+  /// Measured, not picked: the card is clean at 102.5 and paints a band at 97.5,
+  /// and the three sizes it draws are divided by the reader's scale, so that
+  /// floor is the same at every scale. A player locked out of the question keeps
+  /// one more line, and that line is a normal label which does follow the scale,
+  /// so it is measured here and added only when somebody is locked.
+  static const double _buzzerFloorBase = 102.5;
+
+  double _buzzerFloor(BuzzGame game, double width, TextScaler scaler) {
+    if (!game.locked.any((bool locked) => locked)) {
+      return _buzzerFloorBase;
+    }
+    // Measured at the card's own inner width, not the phone's: the line wraps
+    // at 256 where it does not wrap at 320, and measuring it at the phone's
+    // width left the locked card 26 short.
+    final double inner = width - 2 * AppSpacing.gutter - 2 * AppSpacing.md;
+    return _buzzerFloorBase +
+        paintedTextHeight(
+          MinigamesStrings.buzzLockedWhy,
+          AppTypography.textTheme.labelSmall!,
+          inner,
+          textScaler: scaler,
+        );
+  }
+
   Widget _middle(BuzzGame game, {double? maxHeight}) {
     switch (game.phase) {
       case BuzzPhase.ready:
@@ -647,31 +683,64 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final TextStyle style = AppTypography.textTheme.headlineMedium!;
-              final double room = (maxHeight ?? constraints.maxHeight) - 56;
-              final double size = fitSizeForBlock(
-                miniDisplay(game.question.question),
+              final TextStyle hintStyle = AppTypography.textTheme.titleMedium!.copyWith(
+                color: AppColors.brassSoft,
+              );
+              final TextScaler scaler = MediaQuery.textScalerOf(context);
+              final String question = miniDisplay(game.question.question);
+              // The card's own padding and the gap above the hint are paid for
+              // before the question is fitted, and the hint is measured at the
+              // reader's scale rather than assumed to be 12: it paints 23 at
+              // 1.0, 30 at 1.3 and 46 at 2.0, and the fixed 56 this replaces
+              // left it 34 short at the cap.
+              const double chrome = 2 * AppSpacing.lg + AppSpacing.md;
+              final double room = maxHeight ?? constraints.maxHeight;
+              final double hint = paintedTextHeight(
+                MinigamesStrings.buzzArmedHint,
+                hintStyle,
+                constraints.maxWidth,
+                textScaler: scaler,
+              );
+              double size = fitSizeForBlock(
+                question,
                 style,
                 constraints.maxWidth,
-                room.clamp(40.0, room.isFinite ? room : 400.0),
+                (room - chrome - hint).clamp(40.0, room),
                 min: AppTypeSize.tiny,
                 max: AppTypeSize.clock,
+                textScaler: scaler,
               );
+              // The hint is a caption: when the question would have to go under
+              // the smallest size worth reading to keep it, the hint is what
+              // goes, not the question.
+              final bool keepHint = size > AppTypeSize.tiny + 0.5;
+              if (!keepHint) {
+                size = fitSizeForBlock(
+                  question,
+                  style,
+                  constraints.maxWidth,
+                  (room - chrome).clamp(40.0, room),
+                  min: AppTypeSize.tiny,
+                  max: AppTypeSize.clock,
+                  textScaler: scaler,
+                );
+              }
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(
-                    miniDisplay(game.question.question),
+                    question,
                     textAlign: TextAlign.center,
                     style: style.copyWith(fontSize: size, height: 1.25),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    MinigamesStrings.buzzArmedHint,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.textTheme.titleMedium?.copyWith(
-                      color: AppColors.brassSoft,
+                  if (keepHint) ...<Widget>[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      MinigamesStrings.buzzArmedHint,
+                      textAlign: TextAlign.center,
+                      style: hintStyle,
                     ),
-                  ),
+                  ],
                 ],
               );
             },
@@ -919,10 +988,49 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                       // lines take 0.68 of the card at 1.0 and 0.88 of it at 1.3,
                       // and the card overflows by 11 dp on a 412x915 phone at a
                       // normal text bump.
-                      final double ts = MediaQuery.textScalerOf(context).scale(1);
+                      final TextScaler scaler = MediaQuery.textScalerOf(context);
+                      final double ts = scaler.scale(1);
                       final double name = (h * 0.16).clamp(18.0, 36.0) / ts;
                       final double tap = (h * 0.34).clamp(26.0, 110.0) / ts;
                       final double score = (h * 0.18).clamp(16.0, 44.0) / ts;
+                      final TextStyle nameStyle =
+                          AppTypography.textTheme.titleMedium!.copyWith(
+                        fontSize: name,
+                        color: locked ? AppColors.creamMuted : AppColors.cream,
+                      );
+                      final TextStyle tapStyle =
+                          AppTypography.textTheme.displayLarge!.copyWith(
+                        fontSize: tap,
+                        height: 1.0,
+                        color: locked ? AppColors.danger : AppColors.brassSoft,
+                      );
+                      final TextStyle scoreStyle =
+                          AppTypography.textTheme.titleMedium!.copyWith(
+                        fontSize: score,
+                        color: AppColors.brass,
+                      );
+                      final TextStyle whyStyle =
+                          AppTypography.textTheme.labelSmall!.copyWith(color: AppColors.danger);
+                      final String tapWord =
+                          locked ? MinigamesStrings.buzzLocked : MinigamesStrings.buzzTap;
+                      // The reason is a caption and gives way: it is drawn only
+                      // when the card can pay for it, measured from the three
+                      // lines it sits between. At the cap on a 320 phone it
+                      // cannot, and the label above already says the player is
+                      // out; on the big phone it is there.
+                      final bool showWhy = locked &&
+                          h >=
+                              paintedTextHeight(player.name, nameStyle, constraints.maxWidth,
+                                      textScaler: scaler) +
+                                  paintedTextHeight(tapWord, tapStyle, constraints.maxWidth,
+                                      textScaler: scaler) +
+                                  paintedTextHeight(arNum(player.score), scoreStyle,
+                                      constraints.maxWidth,
+                                      textScaler: scaler) +
+                                  2 * AppSpacing.md +
+                                  paintedTextHeight(MinigamesStrings.buzzLockedWhy, whyStyle,
+                                      constraints.maxWidth,
+                                      textScaler: scaler);
                       return SizedBox.expand(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -932,37 +1040,28 @@ class _BuzzScreenState extends State<BuzzScreen> with WinnerReporter<BuzzScreen>
                               player.name,
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.textTheme.titleMedium?.copyWith(
-                                fontSize: name,
-                                color: locked ? AppColors.creamMuted : AppColors.cream,
-                              ),
+                              style: nameStyle,
                             ),
                             Text(
-                              locked ? MinigamesStrings.buzzLocked : MinigamesStrings.buzzTap,
+                              tapWord,
                               textAlign: TextAlign.center,
-                              style: AppTypography.textTheme.displayLarge?.copyWith(
-                                fontSize: tap,
-                                height: 1.0,
-                                color: locked ? AppColors.danger : AppColors.brassSoft,
-                              ),
+                              style: tapStyle,
                             ),
-                            // A locked-out player keeps the reason: the label
-                            // alone says what happened, not why.
-                            if (locked)
+                            // A locked-out player keeps the reason when the card
+                            // has room for it: the label alone says what
+                            // happened, not why.
+                            if (showWhy)
                               Text(
                                 MinigamesStrings.buzzLockedWhy,
                                 textAlign: TextAlign.center,
-                                style: AppTypography.textTheme.labelSmall?.copyWith(
-                                  color: AppColors.danger,
-                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: whyStyle,
                               ),
                             Text(
                               arNum(player.score),
                               textAlign: TextAlign.center,
-                              style: AppTypography.textTheme.titleMedium?.copyWith(
-                                fontSize: score,
-                                color: AppColors.brass,
-                              ),
+                              style: scoreStyle,
                             ),
                           ],
                         ),
