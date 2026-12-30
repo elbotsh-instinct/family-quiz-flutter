@@ -31,22 +31,41 @@ class GallowsFigure extends StatefulWidget {
   final HangmanStage stage;
 
   /// The frame drawing's own box: the proportions everything else is placed by.
-  static const Size box = Size(900, 1241);
+  static const Size box = Size(1086, 1448);
 
   /// Where the figure hangs, as fractions of the frame's box.
   ///
-  /// Measured off the drawing: the noose's loop is at 0.767 of the frame's
-  /// width and its top at 0.561 of its height. The figure is set so the neck
-  /// sits in the loop and the feet come down to the grass line rather than
-  /// floating in the middle of the page - this is as tall as a figure hanging
-  /// from this rope can be, because the loop is where the neck has to be and
-  /// the grass is where the feet have to stop.
-  static const double figureLeft = 0.594;
-  static const double figureTop = 0.405;
-  static const double figureWidth = 0.331;
+  /// Measured off the drawing: the noose's loop is centred at 0.697 of the
+  /// frame's width, the binding runs from 0.276 of its height to 0.295, and the
+  /// loop from 0.299 to 0.385. The loop hangs at the throat and on down to the
+  /// collarbone, and the head stands above it, so the head is not bounded by the
+  /// loop and the figure can be as tall as the space between the beam and the
+  /// grass allows. The feet hang free above the grass rather than standing on
+  /// it, because a figure on this rope is hanging.
+  static const double figureLeft = 0.6120;
+  static const double figureTop = 0.2127;
+  static const double figureWidth = 0.1700;
 
   /// The figure drawings' own proportions (520x1180 pixels).
-  static const double figureAspect = 520 / 1180;
+  static const double figureAspect = 260 / 1125;
+
+  /// The hanging loop, on its own layer above the figure.
+  ///
+  /// A pencil figure is an outline, but the paper inside it is still paper, so
+  /// a loop drawn under the figure is a loop the neck and chest hide. The loop
+  /// is the one part of the rope that hangs in front of the body, so it is drawn
+  /// last, over the figure, on the same box the frame is placed in.
+  static const String loopAsset = 'assets/hangman/loop.png';
+
+  /// The rule the two files carry: the loop belongs to the page with no figure
+  /// on it, and the knot belongs to the page with a figure.
+  ///
+  /// A noose on a neck has its loop around the neck, and the head is in front of
+  /// it, so at this size the loop is behind the head and there is nothing of it
+  /// to see below the jaw. What is left is the knot under the jaw with a strand
+  /// either side of the neck going back behind the head, and that is drawn into
+  /// the frame with the figure, not laid over it. A blank page has no body, so
+  /// there the loop hangs free and is the whole picture.
 
   @override
   State<GallowsFigure> createState() => _GallowsFigureState();
@@ -117,13 +136,16 @@ class _GallowsFigureState extends State<GallowsFigure> with TickerProviderStateM
     };
   }
 
-  /// The frame, with the rope whole or cut where the head will be.
+  /// The frame, with the noose whole or with its hanging eye taken off.
   ///
-  /// A head is in front of a rope: the rope has to end at the top of the skull
-  /// and not run down the face. The frame drawing is the same either way except
-  /// for that one stretch, so there are two files rather than a mask: the whole
-  /// rope while the page is clean, the cut one from the moment there is a head
-  /// to hide it behind.
+  /// The rope is not cut behind the head. A head drawn in pencil is an outline,
+  /// not a filled shape, so a rope that vanished at the crown and came back at
+  /// the chin would read as a rope that stopped rather than one that passed
+  /// behind. It runs through the head, down to the binding, and the eyes and
+  /// mouth are drawn on top of it - the face is in front of the rope.
+  ///
+  /// The loop below the binding is not in either of these files: it hangs in
+  /// front of the figure, so it is a layer of its own, drawn over the drawing.
   static String frameAssetFor(HangmanStage stage) {
     return stage == HangmanStage.blank
         ? 'assets/hangman/frame.png'
@@ -177,6 +199,18 @@ class _GallowsFigureState extends State<GallowsFigure> with TickerProviderStateM
                       child: child!,
                     ),
                     child: _Drawing(drawingAsset),
+                  ),
+                ),
+              if (_drawing == HangmanStage.blank)
+                Positioned.fromRect(
+                  rect: frame,
+                  child: AnimatedBuilder(
+                    animation: _frameController,
+                    builder: (BuildContext context, Widget? child) => _PencilReveal(
+                      progress: _frameController.value,
+                      child: child!,
+                    ),
+                    child: const _Drawing(GallowsFigure.loopAsset),
                   ),
                 ),
             ],

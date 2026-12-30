@@ -74,6 +74,7 @@ class _HangmanRoundScreenState extends State<HangmanRoundScreen> {
     for (final String asset in <String>[
       'assets/hangman/frame.png',
       'assets/hangman/frame-head.png',
+      GallowsFigure.loopAsset,
     ]) {
       unawaited(precacheImage(AssetImage(asset), context));
     }

@@ -39,6 +39,7 @@ const Key _shot = Key('hangman.frames');
 const List<String> _drawings = <String>[
   'assets/hangman/frame.png',
   'assets/hangman/frame-head.png',
+  'assets/hangman/loop.png',
   'assets/hangman/stage1.png',
   'assets/hangman/stage2.png',
   'assets/hangman/stage3.png',
