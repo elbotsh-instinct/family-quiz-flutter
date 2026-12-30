@@ -41,7 +41,7 @@ abstract final class HangmanStrings {
   static const String turnGuesser = 'دورك تخمّن';
   static const String categoryLabel = 'التصنيف';
   static const String guessesLeft = 'غلطات فاضلة';
-  static const String wrongMargin = 'الغلط';
+  static const String wrongMargin = 'الحروف الغلط';
   static const String hintLetters = 'دوس على الحرف';
   static const String hintDone = 'خلصت الحروف';
   static const String abandon = 'سيب الجولة';

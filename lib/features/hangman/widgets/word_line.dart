@@ -22,6 +22,7 @@ class WordLine extends StatelessWidget {
     required this.letterSize,
     this.color = PaperColors.graphite,
     this.animate = true,
+    this.smudges = true,
   });
 
   final List<HangmanSlotView> slots;
@@ -36,6 +37,11 @@ class WordLine extends StatelessWidget {
   /// False draws every revealed letter as already written, for the end of a
   /// round.
   final bool animate;
+
+  /// Whether the missing letters show the rubbed-out paper behind them. False
+  /// on a clean page: an eraser mark is what is left after a guess, and three
+  /// grey patches on a page nobody has written on read as dirt.
+  final bool smudges;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +67,7 @@ class WordLine extends StatelessWidget {
                   letterSize: letterSize,
                   color: color,
                   animate: animate,
+                  smudges: smudges,
                 ),
               ),
         ],
@@ -76,6 +83,7 @@ class _Slot extends StatelessWidget {
     required this.letterSize,
     required this.color,
     required this.animate,
+    required this.smudges,
   });
 
   final HangmanSlotView view;
@@ -83,6 +91,7 @@ class _Slot extends StatelessWidget {
   final double letterSize;
   final Color color;
   final bool animate;
+  final bool smudges;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +112,7 @@ class _Slot extends StatelessWidget {
         ),
         // A rubbed-out answer, and only where the letter is still missing: the
         // smudge belongs to the blank, not to the letter that has been found.
-        if (shown == null && index.isEven)
+        if (shown == null && smudges && index.isEven)
           Positioned(
             bottom: letterSize * 0.34,
             child: EraserSmudge(
@@ -114,7 +123,10 @@ class _Slot extends StatelessWidget {
           ),
         if (shown != null)
           Positioned(
-            bottom: letterSize * 0.04,
+            // The glyph's ink sits inside its em box rather than on the bottom
+            // of it, so the letter is dropped a little to put the ink on the
+            // line it is written on.
+            bottom: -letterSize * 0.05,
             child: HandLetter(
               key: ValueKey<String>('letter-$index-$shown'),
               letter: shown,
@@ -122,6 +134,7 @@ class _Slot extends StatelessWidget {
               color: color,
               seed: 100 + index * 31,
               animate: animate,
+              ghost: false,
             ),
           ),
       ],

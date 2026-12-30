@@ -67,6 +67,10 @@ flutter:
     # 3x2 grid. Placeholders for three of them; the final art replaces the files.
     - assets/characters/
     - assets/millionaire/
+    # The hangman drawing: nine pencil drawings - the frame once and the figure
+    # eight times, each stage erased back from the finished drawing - with the
+    # paper knocked out so the page's own sheet shows through.
+    - assets/hangman/
 
   fonts:
     # Cairo: UI and body text. Instanced from the variable font at 400/600/800.

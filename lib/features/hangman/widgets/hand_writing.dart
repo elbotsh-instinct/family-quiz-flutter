@@ -21,6 +21,7 @@ class HandLetter extends StatefulWidget {
     this.color = PaperColors.graphite,
     this.seed = 0,
     this.animate = true,
+    this.ghost = true,
   });
 
   /// The character exactly as it is to be written.
@@ -38,6 +39,13 @@ class HandLetter extends StatefulWidget {
   /// False for a letter that is already on the page - the end of a round, a
   /// printed mark - so it does not write itself in a second time.
   final bool animate;
+
+  /// Whether the hand goes back over the stroke. On by default, because a
+  /// single pass reads as a font. Off for the word: at the size the word is
+  /// written, the second pass is a smudge beside the letter, and a player
+  /// reading a word he has just won should not have to work out which marks are
+  /// the letter and which are the hand.
+  final bool ghost;
 
   @override
   State<HandLetter> createState() => _HandLetterState();
@@ -85,6 +93,7 @@ class _HandLetterState extends State<HandLetter> with SingleTickerProviderStateM
               color: widget.color,
               seed: widget.seed,
               reveal: _controller.value,
+              ghost: widget.ghost,
             ),
             size: Size.square(widget.size),
           );
@@ -100,12 +109,14 @@ class _HandLetterPainter extends CustomPainter {
     required this.color,
     required this.seed,
     required this.reveal,
+    required this.ghost,
   });
 
   final String letter;
   final Color color;
   final int seed;
   final double reveal;
+  final bool ghost;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -165,6 +176,10 @@ class _HandLetterPainter extends CustomPainter {
 
     // The second pass: the same glyph a fraction off, at low alpha, the way a
     // hand goes back over a stroke it was not happy with.
+    if (!ghost) {
+      canvas.restore();
+      return;
+    }
     canvas.save();
     canvas.translate(0.7, 0.5);
     painter.text = TextSpan(
@@ -187,7 +202,8 @@ class _HandLetterPainter extends CustomPainter {
     return oldDelegate.reveal != reveal ||
         oldDelegate.letter != letter ||
         oldDelegate.color != color ||
-        oldDelegate.seed != seed;
+        oldDelegate.seed != seed ||
+        oldDelegate.ghost != ghost;
   }
 }
 

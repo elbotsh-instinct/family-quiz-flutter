@@ -12,8 +12,18 @@ import 'package:material_ui/material_ui.dart';
 /// running the way he reads. The row is the page's own record of the round - a
 /// letter is written, crossed out, and stays there so the player can see what he
 /// has already spent without counting the drawing.
+///
+/// The band is the row's home: the page gives it the same height whether or not
+/// there is anything in it yet, and it carries its own label at the far end, so
+/// the word underneath never shifts when the first guess is made and a player
+/// who joins mid-round knows what he is looking at.
 class WrongLettersRow extends StatelessWidget {
-  const WrongLettersRow({super.key, required this.letters, required this.size});
+  const WrongLettersRow({
+    super.key,
+    required this.letters,
+    required this.size,
+    this.label,
+  });
 
   /// The wrong letters in the order they were tried.
   final List<String> letters;
@@ -21,38 +31,65 @@ class WrongLettersRow extends StatelessWidget {
   /// The face size of one letter.
   final double size;
 
+  /// What the row is, written small at its far end. Null writes no label.
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: size * 1.25,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: <Widget>[
-          for (int i = 0; i < letters.length; i++)
-            Padding(
-              padding: EdgeInsets.only(left: size * 0.16),
-              child: SizedBox(
-                width: size * 1.1,
-                height: size * 1.25,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    HandLetter(
-                      key: ValueKey<String>('wrong-$i-${letters[i]}'),
-                      letter: letters[i],
-                      size: size,
-                      seed: 700 + i * 17,
+    final String? label = this.label;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Flexible(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (int i = 0; i < letters.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(left: size * 0.16),
+                      child: SizedBox(
+                        width: size * 1.1,
+                        height: size * 1.25,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: <Widget>[
+                            HandLetter(
+                              key: ValueKey<String>('wrong-$i-${letters[i]}'),
+                              letter: letters[i],
+                              size: size,
+                              seed: 700 + i * 17,
+                            ),
+                            CustomPaint(
+                              painter: _StrikePainter(seed: 1300 + i * 23),
+                              size: Size(size * 1.02, size * 1.2),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    CustomPaint(
-                      painter: _StrikePainter(seed: 1300 + i * 23),
-                      size: Size(size * 1.02, size * 1.2),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
+          ),
+        ),
+        if (label != null) ...<Widget>[
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: size * 0.66,
+              height: 1.2,
+              color: PaperColors.printed.withValues(alpha: 0.72),
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }

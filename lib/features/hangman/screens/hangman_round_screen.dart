@@ -65,6 +65,21 @@ class _HangmanRoundScreenState extends State<HangmanRoundScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The frame is the page's furniture and it arrives before the first stroke:
+    // decoded here rather than when it is first painted, so the drawing opens on
+    // a page that already has a gallows on it instead of on a blank sheet that
+    // fills in a moment later.
+    for (final String asset in <String>[
+      'assets/hangman/frame.png',
+      'assets/hangman/frame-head.png',
+    ]) {
+      unawaited(precacheImage(AssetImage(asset), context));
+    }
+  }
+
+  @override
   void dispose() {
     widget.round.removeListener(_onRoundChanged);
     super.dispose();
@@ -115,9 +130,18 @@ class _HangmanRoundScreenState extends State<HangmanRoundScreen> {
               const double gapAboveWord = 8;
               const double gapAboveStrip = 8;
               const double stripLabel = 22;
-              final double letterSize = (constraints.maxWidth / 8.6).clamp(26.0, 42.0);
+              // One size for the word, worked out from how many letters it has
+              // and not from how many have been found: a word whose letters
+              // change size as it is guessed is a word the player has to find
+              // his place in again every time.
+              final int slots = round.view.length;
+              final double letterSize =
+                  min(40.0, (constraints.maxWidth - 16) / (slots * 1.34)).clamp(18.0, 40.0);
               final double wordHeight = letterSize * 1.9;
-              final double wrongHeight = round.wrongLetters.isEmpty ? 0 : letterSize * 1.05;
+              // The wrong letters keep a band of their own whether or not there
+              // are any yet, so the word under them never moves when the first
+              // guess is made.
+              final double wrongHeight = letterSize * 0.86;
               final double fixed =
                   headHeight + gapUnderHead + wrongHeight + gapAboveWord + wordHeight + gapAboveStrip + stripLabel;
               final double available = constraints.maxHeight - fixed;
@@ -134,16 +158,27 @@ class _HangmanRoundScreenState extends State<HangmanRoundScreen> {
                   _PageHead(round: round),
                   const SizedBox(height: 6),
                   Expanded(child: GallowsFigure(stage: round.stage)),
-                  if (round.wrongLetters.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: WrongLettersRow(letters: round.wrongLetters, size: letterSize * 0.78),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: wrongHeight,
+                    child: WrongLettersRow(
+                      letters: round.wrongLetters,
+                      // One size in the margin whatever the word's length: the
+                      // band is the page's record of the round, and a record
+                      // written at a different size every round is a different
+                      // page every round.
+                      size: 26,
+                      label: HangmanStrings.wrongMargin,
                     ),
+                  ),
                   const SizedBox(height: 8),
                   WordLine(
                     slots: over ? _revealed(round) : round.view,
                     letterSize: letterSize,
                     animate: !over,
+                    // No rubbed-out paper before the first guess: the page is
+                    // clean until he writes on it.
+                    smudges: round.tried.isNotEmpty,
                   ),
                   const SizedBox(height: 8),
                   if (!over)

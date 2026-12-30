@@ -31,7 +31,36 @@ import '../support/test_harness.dart';
 const String _out = 'build/hangman-frames';
 const Key _shot = Key('hangman.frames');
 
+/// The nine pencil drawings, decoded before anything is captured.
+///
+/// An `Image` in a widget test lays out before its bytes are decoded, so a
+/// capture taken without this holds a page with the paper and nothing drawn on
+/// it. Precaching is what a real phone does on the frame before the round.
+const List<String> _drawings = <String>[
+  'assets/hangman/frame.png',
+  'assets/hangman/frame-head.png',
+  'assets/hangman/stage1.png',
+  'assets/hangman/stage2.png',
+  'assets/hangman/stage3.png',
+  'assets/hangman/stage4.png',
+  'assets/hangman/stage5.png',
+  'assets/hangman/stage6.png',
+  'assets/hangman/stage7.png',
+  'assets/hangman/stage8.png',
+];
+
+Future<void> _precacheDrawings(WidgetTester tester) async {
+  final BuildContext context = tester.element(find.byKey(_shot));
+  await tester.runAsync(() async {
+    for (final String asset in _drawings) {
+      await precacheImage(AssetImage(asset), context);
+    }
+  });
+  await tester.pump();
+}
+
 Future<void> _write(WidgetTester tester, String name) async {
+  await _precacheDrawings(tester);
   final RenderRepaintBoundary boundary =
       tester.renderObject(find.byKey(_shot)) as RenderRepaintBoundary;
   await tester.runAsync(() async {
