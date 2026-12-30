@@ -85,3 +85,11 @@ flutter:
       fonts:
         - asset: assets/fonts/Baloo-700.ttf
           weight: 700
+    # Aref Ruqaa: the hand حبل المشنقة writes with. A copybook page with typed
+    # letters on it reads as a form with paper behind it, which is the one thing
+    # that mode must not look like, so the letters a player earns are drawn with
+    # a handwriting face instead of the UI face. One weight, one mode, OFL
+    # (assets/fonts/LICENCE-ArefRuqaa.txt); Cairo and Baloo still carry the app.
+    - family: Hand
+      fonts:
+        - asset: assets/fonts/ArefRuqaa-Regular.ttf

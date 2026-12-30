@@ -44,7 +44,7 @@ void main() {
     await pumpPhoneApp(tester, state);
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byType(ModeCard), findsNWidgets(3));
+    expect(find.byType(ModeCard), findsNWidgets(kRegisteredModes.length));
     expect(find.text('كويز العيلة'), findsOneWidget);
     expect(find.text('مسابقات المليونير'), findsOneWidget);
     expect(find.text('مينيجيمز'), findsOneWidget);
@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byType(ModeCard), findsNWidgets(3));
+    expect(find.byType(ModeCard), findsNWidgets(kRegisteredModes.length));
   });
 
   // The placeholder is no longer reachable from the registry: every registered

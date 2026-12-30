@@ -30,9 +30,9 @@ class _FakeMode extends GameMode {
 }
 
 void main() {
-  test('the shipped registry holds the three modes in display order', () {
+  test('the shipped registry holds the modes in display order', () {
     final ModeRegistry registry = buildModeRegistry();
-    expect(registry.ids, <String>['quiz', 'millionaire', 'minigames']);
+    expect(registry.ids, <String>['quiz', 'millionaire', 'minigames', 'hangman']);
     for (final GameMode mode in registry.modes) {
       expect(mode.title, isNotEmpty);
       expect(mode.subtitle, isNotEmpty);
