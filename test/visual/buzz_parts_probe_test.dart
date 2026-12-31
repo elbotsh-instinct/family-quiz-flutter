@@ -55,8 +55,8 @@ void main() {
           }
           node.visitChildren((RenderObject c) => walk(c, depth + 1));
         }
-        final RenderObject? root = tester.renderObject(find.byType(BuzzScreen));
-        if (root != null) walk(root, 0);
+        final RenderObject root = tester.renderObject(find.byType(BuzzScreen));
+        walk(root, 0);
         // ignore: avoid_print
         print('BUZZBLOCKS ${size.width.toStringAsFixed(0)} @$scale\n${out.join('\n')}');
       });

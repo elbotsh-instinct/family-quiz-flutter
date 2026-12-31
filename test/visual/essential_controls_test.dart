@@ -13,10 +13,9 @@ import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
-import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:family_quiz/features/minigames/who/who_game.dart';
 import 'package:family_quiz/features/minigames/who/who_screen.dart';
-import 'package:flutter/rendering.dart';
+import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

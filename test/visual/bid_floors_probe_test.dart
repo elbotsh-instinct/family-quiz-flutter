@@ -24,7 +24,7 @@ void main() {
     ]);
   });
 
-  for (final double height in <double>[568, 915])
+  for (final double height in <double>[568, 915]) {
   for (final double width in <double>[height < 700 ? 320 : 412]) {
     for (final double scale in <double>[1.0, 1.3, 2.0]) {
       testWidgets('floors ${width.toStringAsFixed(0)}x${height.toStringAsFixed(0)} @$scale', (WidgetTester tester) async {
@@ -53,5 +53,6 @@ void main() {
         print('FLOORS ${width.toStringAsFixed(0)}x${height.toStringAsFixed(0)} @$scale ${blocks.join(" ")}');
       });
     }
+  }
   }
 }

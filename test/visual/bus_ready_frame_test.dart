@@ -9,9 +9,9 @@ import 'dart:ui' as ui;
 import 'package:family_quiz/app/app_scope.dart';
 import 'package:family_quiz/features/characters/character_atlas.dart';
 import 'package:family_quiz/features/characters/character_id.dart';
-import 'package:family_quiz/features/minigames/minigames_strings.dart';
 import 'package:family_quiz/features/minigames/bus/bus_game.dart';
 import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
+import 'package:family_quiz/features/minigames/minigames_strings.dart';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

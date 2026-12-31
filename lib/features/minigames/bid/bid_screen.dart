@@ -611,8 +611,8 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
   /// What the raise plate spends before and after its rows, measured at the
   /// reader's scale.
   ///
-  /// [base] is the label, the gap under it and the plate's own padding;
-  /// [hiddenLine] is the «+N قبل كده» line with the hairline and gap above it.
+  /// `base` is the label, the gap under it and the plate's own padding;
+  /// `hiddenLine` is the «+N قبل كده» line with the hairline and gap above it.
   /// Both were a flat 59 in one place and a flat 39 in another, and both were
   /// short at every scale but 1.0.
   _RaisePlateChrome _raisePlateChrome(BuildContext context, double innerWidth) {
@@ -864,7 +864,7 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
   /// its cap and six rows of list, and neither is a floor.
   bool _biddingFits(double band, BidGame game, bool roomForTopic) {
     final Size screen = MediaQuery.sizeOf(context);
-    final double gap = AppSpacing.sm;
+    const double gap = AppSpacing.sm;
     final double cap =
         (screen.width / 412 * 190).clamp(120.0, 190.0) - (screen.height >= 700 ? 0 : 17);
     final int rows = game.raises.isEmpty ? 1 : game.raises.length.clamp(1, 6);
@@ -1169,7 +1169,7 @@ class _BidScreenState extends State<BidScreen> with WinnerReporter<BidScreen> {
         ) +
         2 * AppSpacing.xs;
     final double chipStep = chipRow + AppSpacing.xs;
-    final double plateChrome = 2 * AppSpacing.lg + 2;
+    const double plateChrome = 2 * AppSpacing.lg + 2;
     final double before = plateChrome + play + AppSpacing.sm + header + AppSpacing.xs;
     final double bounded = room.maxHeight.isFinite ? room.maxHeight : 4000;
     // The hint is a caption - it says the chips can be tapped, which the tick

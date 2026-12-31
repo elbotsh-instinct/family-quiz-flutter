@@ -11,8 +11,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../quiz/quiz_frame.dart';
 import '../../support/test_harness.dart';
+import '../quiz/quiz_frame.dart';
 
 /// A raise row's height follows the reader's text, so six rows at the cap fit
 /// their slots instead of painting the overflow band across the plate.

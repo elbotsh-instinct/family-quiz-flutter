@@ -27,7 +27,7 @@ void main() {
     ]);
   });
 
-  for (final bool locked in <bool>[false, true])
+  for (final bool locked in <bool>[false, true]) {
   for (final Size size in <Size>[const Size(320, 568), const Size(412, 915)]) {
     for (final double scale in <double>[1.0, 1.3, 2.0]) {
       testWidgets('buzz armed ${size.width.toStringAsFixed(0)} @$scale locked=$locked',
@@ -91,5 +91,6 @@ void main() {
             'hint=$hh buzzer=$buzzerH reports=${reports.toSet()}');
       });
     }
+  }
   }
 }

@@ -13,12 +13,11 @@ import 'package:family_quiz/features/minigames/bus/bus_screen.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_game.dart';
 import 'package:family_quiz/features/minigames/buzz/buzz_screen.dart';
 import 'package:family_quiz/features/minigames/minigames_strings.dart';
-import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:family_quiz/features/minigames/road/road_game.dart';
 import 'package:family_quiz/features/minigames/road/road_screen.dart';
 import 'package:family_quiz/features/minigames/tf/tf_game.dart';
 import 'package:family_quiz/features/minigames/tf/tf_screen.dart';
-import 'package:flutter/rendering.dart';
+import 'package:family_quiz/features/minigames/widgets/give_way.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

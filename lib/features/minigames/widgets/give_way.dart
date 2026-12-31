@@ -10,10 +10,10 @@ import 'package:material_ui/material_ui.dart';
 /// scrolls. A screen says which tier each of its blocks belongs to and does no
 /// height arithmetic of its own; `MiniGiveWay` decides.
 ///
-/// 1. [gap] - decorative padding and gaps.
-/// 2. [reserved] - space held for something that is not there yet.
-/// 3. [caption] - captions and labels that are not needed to play the round.
-/// 4. [furniture] - secondary furniture that is always present, down to its own
+/// 1. [MiniGiveTier.gap] - decorative padding and gaps.
+/// 2. [MiniGiveTier.reserved] - space held for something that is not there yet.
+/// 3. [MiniGiveTier.caption] - captions and labels that are not needed to play the round.
+/// 4. [MiniGiveTier.furniture] - secondary furniture that is always present, down to its own
 ///    floor and never below it.
 /// 5. Only then does the content area scroll, with a visible affordance.
 ///
@@ -69,10 +69,9 @@ enum MiniGiveTier {
 /// One block on a give-way screen.
 class MiniBlock {
   /// A decorative gap of [height]. The first thing to go.
-  const MiniBlock.gap(double height)
+  const MiniBlock.gap(this.height)
       : tier = MiniGiveTier.gap,
         child = null,
-        height = height,
         floor = 0,
         minHeight = 0,
         maxHeight = double.infinity;
@@ -302,8 +301,8 @@ class _GiveWayBox extends MultiChildRenderObjectWidget {
   @override
   _GiveWayRender createRenderObject(BuildContext context) {
     return _GiveWayRender(
-      viewport: viewport,
-      specs: blockSpecs,
+      viewport,
+      blockSpecs,
       levelListenable: level,
       spreadSpare: spreadSpare,
     );
@@ -330,13 +329,12 @@ class _GiveWayRender extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _GiveWayParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _GiveWayParentData> {
-  _GiveWayRender({
-    required double viewport,
-    required List<MiniBlock> specs,
+  _GiveWayRender(
+    this._viewport,
+    this._specs, {
     this.levelListenable,
     this.spreadSpare = false,
-  })  : _viewport = viewport,
-        _specs = specs;
+  });
 
   bool spreadSpare;
 
@@ -604,17 +602,17 @@ class MiniMeasure extends SingleChildRenderObjectWidget {
   final ValueChanged<double> onHeight;
 
   @override
-  _RenderMiniMeasure createRenderObject(BuildContext context) =>
-      _RenderMiniMeasure(onHeight);
+  RenderMiniMeasure createRenderObject(BuildContext context) =>
+      RenderMiniMeasure(onHeight);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderMiniMeasure renderObject) {
+  void updateRenderObject(BuildContext context, RenderMiniMeasure renderObject) {
     renderObject.onHeight = onHeight;
   }
 }
 
-class _RenderMiniMeasure extends RenderProxyBox {
-  _RenderMiniMeasure(this.onHeight);
+class RenderMiniMeasure extends RenderProxyBox {
+  RenderMiniMeasure(this.onHeight);
 
   ValueChanged<double> onHeight;
   double _reported = 0;
